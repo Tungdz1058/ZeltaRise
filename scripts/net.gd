@@ -10,7 +10,6 @@ signal event(ev: Array)
 signal snapshot(b: PackedByteArray)
 
 const PORT := 27015
-const PROTO := 1
 const RETRY_MAX := 60
 
 enum { OFF, HOST, CLIENT }
@@ -21,9 +20,10 @@ var linked := false                 # máy khách: đã được host nhận
 var my_slot := 0
 var my_name := "Người chơi"
 var my_char := 0
+var my_rig := 0                      # thiết bị của Kenza
 var last_ip := ""
 var token := ""
-var roster: Array = [{}, {}, {}, {}] # mỗi ô: {name, char, peer}; host giữ thêm {token}
+var roster: Array = [{}, {}, {}, {}] # mỗi ô: {name, char, rig, peer}; host giữ thêm {token}
 var sim: Sim
 var bytes_out := 0
 
@@ -52,6 +52,7 @@ func _load_profile() -> void:
 	c.load(_cfg_path())
 	my_name = Dev.a.get("name", c.get_value("me", "name", my_name))
 	my_char = int(Dev.a.get("char", c.get_value("me", "char", 0)))
+	my_rig = clampi(int(Dev.a.get("rig", c.get_value("me", "rig", 0))), 0, 2)
 	last_ip = c.get_value("me", "ip", "")
 	token = c.get_value("me", "token", "")
 	if token.length() != 32:
@@ -62,6 +63,7 @@ func save_profile() -> void:
 	var c := ConfigFile.new()
 	c.set_value("me", "name", my_name)
 	c.set_value("me", "char", my_char)
+	c.set_value("me", "rig", my_rig)
 	c.set_value("me", "ip", last_ip)
 	c.set_value("me", "token", token)
 	c.save(_cfg_path())
@@ -91,7 +93,7 @@ func host(alone := false) -> String:
 		return "Không mở được cổng %d. Có thể một phòng khác đang chạy trên máy này." % PORT
 	mode = HOST
 	my_slot = 0
-	roster = [{"name": my_name, "char": my_char, "peer": 1, "token": token}, {}, {}, {}]
+	roster = [{"name": my_name, "char": my_char, "rig": my_rig, "peer": 1, "token": token}, {}, {}, {}]
 	save_profile()
 	if alone:
 		start_game()
@@ -127,7 +129,7 @@ func leave() -> void:
 	if mode == HOST and not solo:
 		for r: Dictionary in roster:
 			if r.get("peer", 0) > 1:
-				_refused.rpc_id(r.peer, "Host đã đóng phòng.")
+				Door.refuse.rpc_id(r.peer, "Host đã đóng phòng.")
 		await get_tree().create_timer(0.25).timeout
 	_quit_to_menu("")
 
@@ -147,7 +149,7 @@ func _process(dt: float) -> void:
 	if _retry_at > 0.0:
 		return
 	if _tries >= (RETRY_MAX if in_game else 3):
-		_quit_to_menu("Không kết nối được tới %s.\nKiểm tra: host đã tạo phòng, cả hai cùng mạng Radmin VPN, tường lửa cho phép ZeltaRise." % last_ip)
+		_quit_to_menu("Không kết nối được tới %s.\nKiểm tra: host đã tạo phòng, cả hai cùng mạng Radmin VPN, tường lửa cho phép ZeltaRise, cả nhóm cùng phiên bản (máy này: %s)." % [last_ip, Door.version()])
 		return
 	if in_game:
 		link_changed.emit("Mất kết nối. Đang vào lại (lần %d)..." % _tries)
@@ -171,7 +173,7 @@ func _tune_peer(id: int) -> void:
 
 func _on_connected() -> void:
 	_tune_peer(1)
-	_hello.rpc_id(1, PROTO, token, my_name, my_char)
+	Door.hello.rpc_id(1, {"ver": Door.version(), "tune": Door.tune(), "token": token, "name": my_name, "char": my_char, "rig": my_rig})
 
 func _peer_in(id: int) -> void:
 	if mode != HOST:
@@ -202,13 +204,20 @@ func slot_of(peer: int) -> int:
 	return -1
 
 # ---------- Vào phòng ----------
-@rpc("any_peer", "call_remote", "reliable")
-func _hello(proto: int, tok: String, nm: String, ch: int) -> void:
+func on_hello(id: int, info: Dictionary) -> void:
 	if mode != HOST:
 		return
-	var id := multiplayer.get_remote_sender_id()
-	if proto != PROTO:
-		return _turn_away(id, "Khác phiên bản game với host. Cả nhóm cần dùng cùng một bản.")
+	var ver := str(info.get("ver", "?")).left(12)
+	if ver != Door.version():
+		_turn_away(id, "Khác phiên bản: host dùng %s, bạn dùng %s. Cả nhóm cần cùng một bản." % [Door.version(), ver])
+		return
+	if str(info.get("tune", "")) != Door.tune():
+		_turn_away(id, "File tuning.gd của bạn khác với host. Cả nhóm cần dùng cùng một file.")
+		return
+	var tok := str(info.get("token", ""))
+	var nm := str(info.get("name", ""))
+	var ch := int(info.get("char", 0)) if info.get("char") is int else 0
+	var rig := int(info.get("rig", 0)) if info.get("rig") is int else 0
 	if tok.length() != 32 or slot_of(id) >= 0:
 		return
 	var s := -1
@@ -216,7 +225,8 @@ func _hello(proto: int, tok: String, nm: String, ch: int) -> void:
 		if roster[i].get("token", "") == tok:
 			s = i
 	if s == 0:
-		return _turn_away(id, "Máy này đang làm host rồi.")
+		_turn_away(id, "Máy này đang làm host rồi.")
+		return
 	if s > 0:
 		var old: int = roster[s].peer
 		if old > 1 and old in multiplayer.get_peers():
@@ -228,8 +238,9 @@ func _hello(proto: int, tok: String, nm: String, ch: int) -> void:
 				s = i
 				break
 		if s < 0:
-			return _turn_away(id, "Phòng đã đủ 4 người.")
-		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "token": tok}
+			_turn_away(id, "Phòng đã đủ 4 người.")
+			return
+		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "rig": clampi(rig, 0, 2), "token": tok}
 	roster[s].peer = id
 	Dev.say("slot %d joined as peer %d" % [s, id])
 	_welcome.rpc_id(id, s)
@@ -239,7 +250,7 @@ func _hello(proto: int, tok: String, nm: String, ch: int) -> void:
 		_start.rpc_id(id, sim.full_state(s))
 
 func _turn_away(id: int, why: String) -> void:
-	_refused.rpc_id(id, why)
+	Door.refuse.rpc_id(id, why)
 	await get_tree().create_timer(0.5).timeout
 	if mode == HOST and id in multiplayer.get_peers():
 		multiplayer.multiplayer_peer.disconnect_peer(id)
@@ -257,7 +268,7 @@ func _char_taken(c: int) -> bool:
 func _push_roster() -> void:
 	var pub: Array = []
 	for r: Dictionary in roster:
-		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "peer": r.peer})
+		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "rig": r.rig, "peer": r.peer})
 	for id in peers():
 		_roster.rpc_id(id, pub)
 	roster_changed.emit()
@@ -270,9 +281,9 @@ func peers() -> Array[int]:
 				o.append(r.peer)
 	return o
 
-@rpc("authority", "call_remote", "reliable", 2)
-func _refused(why: String) -> void:
-	_quit_to_menu.call_deferred(why)
+func on_refused(why: String) -> void:
+	if mode == CLIENT:
+		_quit_to_menu.call_deferred(why)
 
 @rpc("authority", "call_remote", "reliable", 2)
 func _welcome(slot: int) -> void:
@@ -302,6 +313,26 @@ func _pick(c: int) -> void:
 	var s := slot_of(multiplayer.get_remote_sender_id())
 	if s > 0:
 		_set_char(s, c)
+
+## Kenza đổi thiết bị ở phòng chờ.
+func pick_rig(r: int) -> void:
+	my_rig = r
+	save_profile()
+	if mode == HOST:
+		_set_rig(0, r)
+	elif linked:
+		_rig.rpc_id(1, r)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rig(r: int) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0:
+		_set_rig(s, r)
+
+func _set_rig(s: int, r: int) -> void:
+	if not in_game and r >= 0 and r < 3:
+		roster[s].rig = r
+		_push_roster()
 
 func _set_char(s: int, c: int) -> void:
 	if in_game or c < 0 or c > 3 or _char_taken(c):
@@ -383,6 +414,18 @@ func _shot(p: Vector2, ang: float) -> void:
 	var s := slot_of(multiplayer.get_remote_sender_id())
 	if s > 0 and in_game and p.is_finite() and is_finite(ang):
 		sim.shoot(s, p, ang)
+
+func send_skill(p: Vector2, ang: float) -> void:
+	if mode == HOST:
+		Skills.use(sim, 0, p, ang)
+	elif linked:
+		_skill.rpc_id(1, p, ang)
+
+@rpc("any_peer", "call_remote", "reliable", 4)
+func _skill(p: Vector2, ang: float) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0 and in_game and p.is_finite() and is_finite(ang):
+		Skills.use(sim, s, p, ang)
 
 func ping_ms() -> int:
 	if mode == CLIENT and linked:

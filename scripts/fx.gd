@@ -4,11 +4,18 @@ extends Node2D
 var arena: Arena
 var game: Game
 var shots: Array = []   # [vị trí, vận tốc, thời gian còn lại]
+var booms: Array = []   # [vị trí, thời gian đã nổ]
 var bits: Array = []    # [vị trí, vận tốc, thời gian, màu, cỡ]
 const UP := Vector2(0, -9)
 
 func shot(p: Vector2, ang: float) -> void:
 	shots.append([p + Vector2.from_angle(ang) * 14.0, Vector2.from_angle(ang) * Tuning.BULLET_SPEED, Tuning.BULLET_LIFE])
+
+func boom(p: Vector2) -> void:
+	booms.append([p, 0.0])
+	burst(p, 0.0, 14, Color("d8f25a"), 170.0)
+	burst(p, PI, 14, Color("ffb454"), 170.0)
+	burst(p, -PI / 2, 10, Color("6f8f54"), 150.0)
 
 func burst(p: Vector2, ang: float, n: int, c: Color, spd := 90.0) -> void:
 	for i in n:
@@ -39,6 +46,9 @@ func _process(dt: float) -> void:
 			b[1] *= 0.93
 			a.append(b)
 	bits = a
+	for b: Array in booms:
+		b[1] += dt * 2.8
+	booms = booms.filter(func(b: Array) -> bool: return b[1] < 1.0)
 	queue_redraw()
 
 func _draw() -> void:
@@ -46,6 +56,14 @@ func _draw() -> void:
 		var d: Vector2 = s[1].normalized()
 		draw_line(s[0] + UP - d * 13.0, s[0] + UP, Color(1, 0.72, 0.3, 0.55), 2.0)
 		draw_line(s[0] + UP - d * 5.0, s[0] + UP, Color(1, 0.96, 0.75), 1.5)
+	for b: Array in booms:
+		var k: float = b[1]
+		var r := Tuning.BOOM_RADIUS * (0.35 + 0.65 * sqrt(k))
+		draw_set_transform(b[0] + UP * 0.5, 0.0, Vector2(1.0, 0.8))
+		draw_circle(Vector2.ZERO, r, Color(1.0, 0.75 - k * 0.4, 0.25, 0.5 * (1.0 - k)))
+		draw_circle(Vector2.ZERO, r * 0.6 * (1.0 - k), Color(1.0, 0.97, 0.75, 0.9 * (1.0 - k)))
+		draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(0.95, 1.0, 0.55, 1.0 - k), 2.5)
+		draw_set_transform(Vector2.ZERO)
 	for b: Array in bits:
 		draw_rect(Rect2(b[0], Vector2(b[4], b[4])), b[3])
 

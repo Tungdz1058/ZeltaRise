@@ -9,6 +9,9 @@ class ZV:
 	var seen := 0.0
 	var state := 0
 	var kind := 0
+	var look := 0            # hàng trong zombies.png
+	var stun := false
+	var slow := false
 	var flash := 0.0
 	var phase := 0.0
 
@@ -23,6 +26,7 @@ var actors := {}           # slot: Actor
 var zv := {}               # id: ZV
 var dead := {}             # id zombie vừa chết: bỏ qua gói tin đến muộn
 var drops := {}
+var gadgets := {}          # id: Gadget
 var phase := 0
 var round_no := 1
 var left_n := 0
@@ -34,7 +38,7 @@ var session := 0
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 var aim := 0.0
-var stamina := Tuning.STAMINA_MAX
+var stamina := 100.0
 var mag := Tuning.MAG
 var reserve := Tuning.RESERVE_MAX
 var epoch := 0
@@ -44,6 +48,8 @@ var reload_t := 0.0
 var cool := 0.0
 var kick := 0.0
 var using := false
+var cast_t := 0.0          # đang đặt thiết bị
+var skill_lock := 0.0
 var shake := 0.0
 var bot: Bot
 var watch := 0
@@ -52,6 +58,9 @@ var _clock := -INF         # chênh lệch đồng hồ với host
 var _send_t := 0.0
 var _groan := 2.0
 var _empty_t := 0.0
+var _use_on := false
+var _dark := CanvasModulate.new()
+var _was_ready := true
 
 func _ready() -> void:
 	session = boot.session
@@ -72,9 +81,7 @@ func _ready() -> void:
 	fx.game = self
 	fx.z_index = 5
 	add_child(fx)
-	var dark := CanvasModulate.new()
-	dark.color = Color(0.56, 0.59, 0.7)
-	add_child(dark)
+	add_child(_dark)
 	for l in arena.lamps:
 		var p := PointLight2D.new()
 		p.texture = load("res://assets/img/light.png")
@@ -95,18 +102,29 @@ func _ready() -> void:
 	add_child(hud)
 	for d: Array in boot.drops:
 		_add_drop(d[0], d[1], d[2])
+	for d: Array in boot.gadgets:
+		_add_gadget(d)
 	Net.event.connect(_on_event)
 	Net.snapshot.connect(_on_snapshot)
 	Net.roster_changed.connect(_sync_actors)
 	_sync_actors()
-	if DisplayServer.get_name() != "headless":
-		DisplayServer.cursor_set_custom_image(load("res://assets/img/crosshair.png"), DisplayServer.CURSOR_ARROW, Vector2(17, 17))
+	stamina = Tuning.CHAR_STAMINA[mine().chr]
+	Settings.changed.connect(_apply_settings)
+	_apply_settings()
+	Sfx.mood("battle" if phase == Sim.PLAY else "calm")
 	if Dev.has("bot"):
 		bot = Bot.new()
 		bot.g = self
 	if phase == Sim.PLAY:
 		hud.banner("ROUND %d" % round_no, "Tiêu diệt toàn bộ zombie")
 		Sfx.play("round")
+
+func _apply_settings() -> void:
+	var b: float = Settings.v.bright / 100.0
+	_dark.color = Color(0.56 * b, 0.59 * b, 0.7 * b)
+	if DisplayServer.get_name() != "headless":
+		var c := Settings.cursor()
+		DisplayServer.cursor_set_custom_image(c, DisplayServer.CURSOR_ARROW, c.get_size() * 0.5)
 
 func mine() -> Actor:
 	return actors.get(Net.my_slot)
@@ -175,17 +193,29 @@ func read_input() -> Dictionary:
 	var gun := pos + Vector2(0, -9)
 	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
-		"reload": Input.is_action_just_pressed("reload"), "use": Input.is_action_pressed("use")}
+		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "skill": Input.is_action_just_pressed("skill")}
+
+## Giữ phím, hoặc bấm một lần nếu người chơi bật trong cài đặt.
+func _use_key() -> bool:
+	if not Settings.v.use_toggle:
+		return Input.is_action_pressed("use")
+	if Input.is_action_just_pressed("use"):
+		_use_on = not _use_on
+	var self_heal := mine().state == Sim.DOWNED
+	if not self_heal and (_helping() == null or Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
+		_use_on = false
+	return _use_on
 
 func _control(dt: float) -> void:
 	var a := mine()
 	var i := read_input()
 	var live := (phase == Sim.PLAY or phase == Sim.REST) and not hud.menu_open
 	if not live:
-		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false}
+		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "skill": false}
 	using = i.use
 	cool -= dt
 	_empty_t -= dt
+	skill_lock -= dt
 	kick = maxf(0.0, kick - dt * 0.35)
 	if a.state == Sim.OUT:
 		vel = Vector2.ZERO
@@ -194,26 +224,61 @@ func _control(dt: float) -> void:
 	if a.state == Sim.DOWNED:
 		roll_t = 0.0
 		reload_t = 0.0
+		cast_t = 0.0
 		vel = i.move * (0.0 if using else Tuning.SPEED_CRAWL)
 	elif roll_t > 0.0:
 		roll_t -= dt
 		vel = roll_dir * Tuning.DODGE_SPEED * (0.45 + 0.55 * clampf(roll_t / Tuning.DODGE_TIME * 1.6, 0, 1))
 	else:
-		stamina = minf(Tuning.STAMINA_MAX, stamina + Tuning.STAMINA_REGEN * dt)
+		var tired: bool = a.chr == Skills.BUCKER and a.marks & Skills.M_AFTER
+		var rush: bool = a.chr == Skills.RENNA and a.marks & Skills.M_BOOST
+		stamina = minf(Tuning.CHAR_STAMINA[a.chr], stamina + Tuning.STAMINA_REGEN * dt * (Tuning.TIRED_REGEN if tired else 1.0))
+		var cost := Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0)
 		var busy: bool = using and _helping() != null
-		var sp := Tuning.SPEED * (Tuning.SPEED_SHOOTING if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
+		var sp: float = Tuning.SPEED * Tuning.CHAR_SPEED[a.chr] * (Tuning.RUSH_SPEED if rush else Tuning.TIRED_SPEED if tired else 1.0)
+		sp *= 0.3 if cast_t > 0.0 else 1.0
+		sp *= (Tuning.SPEED_SHOOTING if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
 		vel = vel.lerp(i.move * (0.0 if busy else sp), minf(1.0, dt * 16.0))
-		if i.dodge and stamina >= Tuning.DODGE_COST:
-			stamina -= Tuning.DODGE_COST
+		if i.dodge and stamina >= cost:
+			stamina -= cost
+			cast_t = 0.0
 			roll_t = Tuning.DODGE_TIME
 			roll_dir = i.move.normalized() if i.move.length() > 0.1 else Vector2.from_angle(aim)
 			reload_t = 0.0
 			Sfx.play("roll", pos)
 		elif not busy:
-			_gun(i, dt)
+			_skill(i, dt)
+			if cast_t <= 0.0:
+				_gun(i, dt)
+	a.cast = 1.0 - cast_t / _place_time() if cast_t > 0.0 else 0.0
 	pos = arena.slide(pos, vel * dt, 5.0)
 	a.position = pos
 	a.aim = aim
+
+func _place_time() -> float:
+	return Tuning.RIG_PLACE * Tuning.RIG_PLACE_KENZA
+
+func _skill(i: Dictionary, dt: float) -> void:
+	var a := mine()
+	if cast_t > 0.0:
+		cast_t -= dt
+		if cast_t <= 0.0:
+			Net.send_skill(pos, aim)
+		return
+	if a.ready_skill() and not _was_ready:
+		Sfx.play("ready")
+	_was_ready = a.ready_skill()
+	if not i.skill or skill_lock > 0.0:
+		return
+	if not a.ready_skill():
+		Sfx.play("empty")
+		return
+	skill_lock = 0.4
+	if a.chr == Skills.KENZA:
+		cast_t = _place_time()
+		reload_t = 0.0
+	else:
+		Net.send_skill(pos, aim)
 
 func _gun(i: Dictionary, dt: float) -> void:
 	if reload_t > 0.0:
@@ -232,7 +297,8 @@ func _gun(i: Dictionary, dt: float) -> void:
 				_empty_t = 0.4
 				Sfx.play("empty")
 			return
-		cool = maxf(cool, -0.02) + Tuning.FIRE_DELAY
+		var a := mine()
+		cool = maxf(cool, -0.02) + Tuning.FIRE_DELAY * (Tuning.RAGE_FIRE if a.chr == Skills.BUCKER and a.marks & Skills.M_BOOST else 1.0)
 		mag -= 1
 		var ang := aim + randf_range(-1, 1) * (Tuning.SPREAD + kick)
 		kick = minf(0.07, kick + 0.012)
@@ -260,7 +326,7 @@ func _camera(dt: float) -> void:
 		to += (get_global_mouse_position() - pos).limit_length(260.0) * 0.16
 	cam.position = cam.position.lerp(to + Vector2(0, -8), minf(1.0, dt * 9.0))
 	shake = maxf(0.0, shake - dt * 14.0)
-	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.6
+	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.6 * Settings.v.shake / 100.0
 	Sfx.ear = cam.position
 
 # ---------- Trạng thái từ host ----------
@@ -279,6 +345,8 @@ func _read_sim() -> void:
 		a.bleed = ceili(p.bleed)
 		a.prog = p.prog
 		a.kills = p.kills
+		a.meter = Skills.meter(p)
+		a.marks = Skills.marks(p)
 		if not a.me:
 			a.flags = p.flags
 			a.aim = p.aim
@@ -288,6 +356,8 @@ func _read_sim() -> void:
 		if z.hp > 0:
 			var v := _zv(z.id, z.kind, z.pos)
 			v.state = z.state
+			v.stun = z.stun > 0.0
+			v.slow = z.slow > 0.0
 			v.node.position = z.pos
 			v.node.flip_h = z.left
 			alive[z.id] = true
@@ -306,7 +376,7 @@ func _on_snapshot(b: PackedByteArray) -> void:
 		left_n = b.decode_u16(8)
 		rest = b[10]
 		for k in b[11]:
-			var o := 12 + k * 14
+			var o := 12 + k * 16
 			var a: Actor = actors.get(b[o])
 			if a == null:
 				continue
@@ -316,6 +386,8 @@ func _on_snapshot(b: PackedByteArray) -> void:
 			a.bleed = b[o + 10]
 			a.prog = b[o + 11] / 255.0
 			a.kills = b.decode_u16(o + 12)
+			a.meter = b[o + 14] / 255.0
+			a.marks = b[o + 15]
 			if not a.me:
 				a.aim = b[o + 5] / 256.0 * TAU
 				a.flags = b[o + 6]
@@ -330,6 +402,8 @@ func _on_snapshot(b: PackedByteArray) -> void:
 			var v := _zv(id, (b[o + 6] >> 2) & 3, p)
 			v.state = b[o + 6] & 3
 			v.node.flip_h = b[o + 6] & 16 != 0
+			v.stun = b[o + 6] & 32 != 0
+			v.slow = b[o + 6] & 64 != 0
 			v.seen = t
 			_push(v.trail, t, p)
 
@@ -369,11 +443,12 @@ func _zv(id: int, kind: int, p: Vector2) -> ZV:
 		return zv[id]
 	var v := ZV.new()
 	v.kind = kind
+	v.look = id % 3 if kind == 0 else kind + 2
 	v.phase = randf() * 4.0
 	v.node = Sprite2D.new()
 	v.node.texture = load("res://assets/img/zombies.png")
 	v.node.hframes = 6
-	v.node.vframes = 3
+	v.node.vframes = 5
 	v.node.offset = Vector2(0, -12)
 	v.node.position = p
 	var sh := Sprite2D.new()
@@ -390,17 +465,29 @@ func _drop_zv(id: int) -> void:
 
 func _draw_zombies(dt: float) -> void:
 	for v: ZV in zv.values():
-		v.phase += dt * 6.5
+		if not v.stun:
+			v.phase += dt * (11.0 if v.kind == 1 else 4.5 if v.kind == 2 else 6.5) * (0.3 if v.slow else 1.0)
 		v.flash = maxf(0.0, v.flash - dt * 9.0)
 		var f := int(v.phase) % 4
 		if v.state == Sim.WINDUP:
 			f = 4
 		elif v.state == Sim.RECOVER:
 			f = 5
-		v.node.frame = v.kind * 6 + f
+		v.node.frame = v.look * 6 + f
 		var up := v.state == Sim.RISE
 		v.node.scale.y = move_toward(v.node.scale.y, 0.35 if up else 1.0, dt * (99.0 if up else 5.0))
-		v.node.self_modulate = Color(1 + v.flash * 2.5, 1 + v.flash * 2, 1 + v.flash * 2, 0.7 if up else 1.0)
+		var tint := Color(1 + v.flash * 2.5, 1 + v.flash * 2, 1 + v.flash * 2, 0.7 if up else 1.0)
+		v.node.scale.x = 1.0
+		if v.stun:
+			tint = Color(0.75, 1.15, 1.6)
+			v.node.offset.x = randf_range(-0.6, 0.6)
+		elif v.slow:
+			tint = Color(0.6, 1.0, 1.0)
+		if v.kind == 2 and v.state == Sim.WINDUP:  # sắp nổ: phồng và nhấp nháy
+			var k := 0.5 + 0.5 * sin(v.phase * 9.0)
+			v.node.scale = Vector2(1.08 + k * 0.14, 1.04 + k * 0.1)
+			tint = Color(1.0 + k, 1.0 + k * 0.6, 0.8)
+		v.node.self_modulate = tint
 
 func zombie_near(p: Vector2) -> bool:
 	for v: ZV in zv.values():
@@ -428,6 +515,14 @@ func _add_drop(id: int, kind: int, p: Vector2) -> void:
 	var tw := s.create_tween().set_loops()
 	tw.tween_property(s, "offset:y", -8.0, 0.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(s, "offset:y", -5.0, 0.6).set_trans(Tween.TRANS_SINE)
+
+func _add_gadget(d: Array) -> void:
+	if gadgets.has(d[0]):
+		return
+	var g := Gadget.new()
+	world.add_child(g)
+	g.setup(d)
+	gadgets[d[0]] = g
 
 func nm(slot: int) -> String:
 	return actors[slot].who if actors.has(slot) else "?"
@@ -465,6 +560,43 @@ func _on_event(e: Array) -> void:
 					reserve = mini(Tuning.RESERVE_MAX, reserve + Tuning.AMMO_PICKUP)
 				hud.toast("+%d đạn" % Tuning.AMMO_PICKUP if e[3] == 0 else "+1 Medkit")
 				Sfx.play("pickup")
+		"gad":
+			_add_gadget(e.slice(1))
+			Sfx.play("barrier", e[3])
+		"gadfire":
+			if gadgets.has(e[1]):
+				gadgets[e[1]].fire()
+				Sfx.play("zap" if gadgets[e[1]].kind == Skills.PULSE else "clang", gadgets[e[1]].position)
+		"gadhp":
+			if gadgets.has(e[1]):
+				gadgets[e[1]].hit(e[2])
+				Sfx.play("clang", gadgets[e[1]].position, -6.0)
+		"gadx":
+			if gadgets.has(e[1]):
+				fx.burst(gadgets[e[1]].position, -PI / 2, 8, Color("98a2b0"))
+				gadgets[e[1]].queue_free()
+				gadgets.erase(e[1])
+		"boom":
+			fx.boom(e[1])
+			decals.add(e[1])
+			Sfx.play("boom", e[1])
+			shake = maxf(shake, 7.0 * (1.0 - minf(1.0, pos.distance_to(e[1]) / 260.0)))
+		"fuse":
+			if zv.has(e[1]):
+				Sfx.play("fuse", zv[e[1]].node.position)
+		"boost":
+			var who: Actor = actors.get(e[1])
+			if who:
+				Dev.say("boost %d" % e[1])
+				Sfx.play("rage" if who.chr == Skills.BUCKER else "dash", who.position)
+		"guard":
+			if e[1] == Net.my_slot:
+				hud.toast("Bất khuất!")
+		"reflex":
+			if e[1] == Net.my_slot:
+				stamina = minf(Tuning.CHAR_STAMINA[mine().chr], stamina + Tuning.REFLEX_STAMINA)
+				hud.toast("Phản xạ!")
+				Sfx.play("reflex")
 		"hurt", "down":
 			if actors.has(e[1]):
 				actors[e[1]].hurt()
@@ -495,6 +627,7 @@ func _on_event(e: Array) -> void:
 			phase = e[1]
 			round_no = e[2]
 			stats = e[3]
+			Sfx.mood("battle" if phase == Sim.PLAY else "calm")
 			Dev.say("phase %d round %d" % [phase, round_no])
 			match phase:
 				Sim.PLAY:
@@ -521,8 +654,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			if Net.is_host() and Net.sim:
 				Net.sim.stress(100)
 		KEY_F11:
-			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			Settings.put("fullscreen", not Settings.v.fullscreen)
 
 var _pt := 0.0
 var _pn := 0

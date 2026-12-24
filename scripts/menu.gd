@@ -19,13 +19,16 @@ func _ready() -> void:
 	add_child(cc)
 	_root = VBoxContainer.new()
 	_root.custom_minimum_size.x = 760
-	_root.add_theme_constant_override("separation", 16)
+	_root.add_theme_constant_override("separation", 12)
 	cc.add_child(_root)
 	Net.joined_lobby.connect(_lobby)
 	Net.roster_changed.connect(func() -> void:
 		if Net.mode != Net.OFF:
 			_lobby())
 	_home()
+	Sfx.mood("calm")
+	if Dev.has("settings"):
+		add_child(SettingsPanel.new())
 
 func _clear() -> void:
 	for c in _root.get_children():
@@ -33,7 +36,7 @@ func _clear() -> void:
 		c.queue_free()
 
 func _title(sub: String) -> void:
-	var t := UI.label("ZELTARISE", 72, UI.HOT)
+	var t := UI.label("ZELTARISE", 56, UI.HOT)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_root.add_child(t)
 	var s := UI.label(sub, 18, UI.DIM)
@@ -57,7 +60,7 @@ func _cards(in_lobby: bool) -> void:
 			mine = c == Net.my_char
 		var b := Button.new()
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 190
+		b.custom_minimum_size.y = 176
 		var st := UI.box(UI.PANEL, Tuning.COLORS[c] if mine else UI.LINE, 3 if mine else 2)
 		for n: String in ["normal", "disabled"]:
 			b.add_theme_stylebox_override(n, st)
@@ -84,6 +87,36 @@ func _cards(in_lobby: bool) -> void:
 			v.add_child(l)
 		row.add_child(b)
 
+## Mô tả kỹ năng của nhân vật mình đang chọn; Kenza chọn thêm thiết bị.
+func _skill_info(in_lobby: bool) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 2, 10))
+	_root.add_child(p)
+	var v := VBoxContainer.new()
+	p.add_child(v)
+	var c := Net.my_char
+	v.add_child(UI.label("%s (phím %s)" % [Tuning.SKILLS[c], Settings.key_name("skill")], 18, Tuning.COLORS[c]))
+	var t := UI.label(Tuning.SKILL_TEXT[c], 16, UI.TEXT)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(t)
+	if c != Skills.KENZA:
+		return
+	var rig: int = Net.roster[Net.my_slot].get("rig", Net.my_rig) if in_lobby else Net.my_rig
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	v.add_child(row)
+	for r in 3:
+		var b := UI.button(Tuning.RIGS[r], r == rig)
+		b.custom_minimum_size.y = 38
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			Net.pick_rig(r)
+			if not in_lobby:
+				_keep()
+				_home())
+		row.add_child(b)
+	v.add_child(UI.label(Tuning.RIG_TEXT[rig], 16, UI.DIM))
+
 func _keep() -> void:
 	if _name:
 		Net.my_name = Net.clean_name(_name.text)
@@ -96,9 +129,22 @@ func _home() -> void:
 	_busy = false
 	_title("Đấu trường sinh tồn cho 4 người")
 	_cards(false)
+	_skill_info(false)
+	var row0 := HBoxContainer.new()
+	row0.add_theme_constant_override("separation", 12)
+	_root.add_child(row0)
 	_name = UI.field(Net.my_name, "Tên của bạn")
 	_name.max_length = 16
-	_root.add_child(_name)
+	_name.size_flags_horizontal = SIZE_EXPAND_FILL
+	row0.add_child(_name)
+	var se := UI.button("Cài đặt")
+	se.custom_minimum_size.x = 170
+	se.pressed.connect(func() -> void:
+		_keep()
+		var p := SettingsPanel.new()
+		p.closed.connect(_home)
+		add_child(p))
+	row0.add_child(se)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_root.add_child(row)
@@ -128,7 +174,7 @@ func _home() -> void:
 	_note = UI.label("", 17, UI.RED)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.custom_minimum_size.y = 72
+	_note.custom_minimum_size.y = 48
 	_root.add_child(_note)
 	_say(note)
 
@@ -161,6 +207,7 @@ func _lobby() -> void:
 	_ip = null
 	_title("Phòng chờ. Bấm vào nhân vật còn trống để đổi")
 	_cards(true)
+	_skill_info(true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	if Net.is_host():

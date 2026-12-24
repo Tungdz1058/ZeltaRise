@@ -18,7 +18,20 @@ class P:
 	var aim := 0.0
 	var flags := 0
 	var state := NORMAL
-	var hp := Tuning.HP_MAX
+	var chr := 0
+	var rig := 0
+	var hp := 100
+	var max_hp := 100
+	# Kỹ năng
+	var cd := 0.0         # hồi chiêu (Fort, Renna) hoặc nạp thiết bị (Kenza)
+	var charges := 0
+	var rage := 0.0
+	var rage_idle := 0.0
+	var boost := 0.0      # đang bùng nổ
+	var after := 0.0      # đang chịu hậu quả
+	var guard := 0.0
+	var guard_cd := 0.0
+	var reflex_cd := 0.0
 	var medkits := Tuning.MEDKIT_START
 	var bleed := 0.0
 	var times_down := 0
@@ -37,24 +50,49 @@ class Z:
 	var pos := Vector2.ZERO
 	var dir := Vector2.ZERO
 	var knock := Vector2.ZERO
-	var hp := Tuning.Z_HP
+	var hp := 60
 	var speed := 50.0
 	var state := RISE
 	var t := 0.6
 	var kind := 0
 	var left := false
 	var foe: P
+	var lure: G           # mồi đang thu hút
+	var at: G             # thiết bị đang đánh
+	var stun := 0.0
+	var slow := 0.0
 
 class B:
 	var pos := Vector2.ZERO
 	var vel := Vector2.ZERO
 	var life := Tuning.BULLET_LIFE
 	var slot := 0
+	var dmg := Tuning.BULLET_DMG
+
+## Khiên của Fort và thiết bị của Kenza.
+class G:
+	var id := 0
+	var kind := 0         # 0 khiên, 1 kẹp, 2 mồi, 3 xung
+	var pos := Vector2.ZERO
+	var ang := 0.0
+	var slot := 0
+	var hp := 1.0
+	var hp_max := 1.0
+	var t := 0.0          # thời gian đã tồn tại
+	var life := 1.0
+	var fired := false
+	var count := 0
+	var next_at := 0.0    # lần phóng tiếp theo của bẫy xung
+	var a := Vector2.ZERO # hai đầu khiên
+	var b := Vector2.ZERO
+	var flow := PackedInt32Array()
 
 var arena := Arena.new()
 var ps: Array[P] = []
 var zs: Array[Z] = []
 var bs: Array[B] = []
+var gs: Array[G] = []
+var booms: Array = []        # vụ nổ chờ: [thời gian, vị trí, người gây ra]
 var drops := {}              # id: [loại, vị trí]; 0 = đạn, 1 = medkit
 var phase := PLAY
 var round_no := 1
@@ -76,11 +114,16 @@ func setup(roster: Array) -> void:
 	session = _session_seq
 	for i in 4:
 		if not roster[i].is_empty():
-			_add_player(i, roster[i].peer != 0)
+			_add_player(i, roster[i].peer != 0, roster[i])
 	_begin_round(1)
 
-func _add_player(s: int, on: bool) -> P:
+func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	var p := P.new()
+	p.chr = r.char
+	p.rig = r.get("rig", 0)
+	p.max_hp = Tuning.CHAR_HP[p.chr]
+	p.hp = p.max_hp
+	p.charges = Tuning.RIG_CHARGES if p.chr == Skills.KENZA else 0
 	p.slot = s
 	p.on = on
 	p.pos = arena.starts[s]
@@ -103,7 +146,7 @@ func online() -> int:
 func set_connected(s: int, on: bool) -> void:
 	var p := get_p(s)
 	if p == null:
-		p = _add_player(s, on)
+		p = _add_player(s, on, Net.roster[s])
 	p.on = on
 	p.prog = 0.0
 	p.flags = 0
@@ -118,7 +161,10 @@ func full_state(s: int) -> Dictionary:
 	var d: Array = []
 	for id: int in drops:
 		d.append([id, drops[id][0], drops[id][1]])
-	return {"session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
+	var gl: Array = []
+	for g in gs:
+		gl.append(Skills.describe(g))
+	return {"gadgets": gl, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
 		"pos": p.pos, "epoch": p.epoch, "mag": p.mag, "reserve": p.reserve}
 
 func stats() -> Array:
@@ -156,11 +202,13 @@ func shoot(s: int, from: Vector2, ang: float) -> void:
 	var p := get_p(s)
 	if p == null or p.state != NORMAL or p.heat > Tuning.FIRE_DELAY * 4.0 or from.distance_to(p.pos) > 60.0:
 		return
-	p.heat += Tuning.FIRE_DELAY
+	p.heat += Tuning.FIRE_DELAY * (Tuning.RAGE_FIRE if p.chr == Skills.BUCKER and p.boost > 0.0 else 1.0)
 	var b := B.new()
 	b.slot = s
 	b.pos = from
 	b.vel = Vector2.from_angle(ang) * Tuning.BULLET_SPEED
+	if p.chr == Skills.BUCKER and p.boost > 0.0:
+		b.dmg = int(b.dmg * Tuning.RAGE_DMG)
 	bs.append(b)
 	Net.send_fx(["shot", s, from, ang], Net.roster[s].get("peer", 0))
 
@@ -174,6 +222,8 @@ func step(dt: float) -> void:
 		_players(dt)
 		_bullets(dt)
 		_zombies(dt)
+		Skills.step(self, dt)
+		_blasts(dt)
 		_pickups()
 		_rounds(dt)
 	if _tick % 3 == 0 and not Net.solo:
@@ -230,12 +280,16 @@ func _nearest_down(p: P) -> P:
 	return best
 
 func _hurt(p: P, dmg: int) -> void:
-	if Dev.has("god") or p.state != NORMAL or not p.on or p.grace > 0.0 or p.flags & F_ROLL:
+	if Dev.has("god") or p.state != NORMAL or not p.on or p.grace > 0.0:
 		return
-	p.hp -= dmg
+	if p.flags & F_ROLL:
+		Skills.dodged(p)
+		return
+	p.hp -= maxi(1, roundi(dmg * Skills.taken(p)))
 	p.grace = Tuning.HURT_GRACE
 	p.jolt = 0.5
 	if p.hp > 0:
+		Skills.wounded(p)
 		Net.send_event(["hurt", p.slot])
 		return
 	p.hp = 0
@@ -289,20 +343,51 @@ func _near(p: Vector2) -> Array[Z]:
 	return o
 
 func _hit(z: Z, b: B) -> void:
-	z.hp -= Tuning.BULLET_DMG
-	z.knock = b.vel.normalized() * Tuning.KNOCKBACK
-	if z.hp > 0:
-		Net.send_fx(["hit", z.id, b.pos, b.vel.angle()])
+	z.knock = b.vel.normalized() * Tuning.KNOCKBACK * (0.4 if z.kind == 2 else 1.0)
+	Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
+	harm(z, b.dmg, b.slot, b.vel.angle(), b.pos)
+
+## Mọi sát thương lên zombie đi qua đây. slot = -1 nghĩa là không ai được tính.
+func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
+	if z.hp <= 0:
 		return
-	var p := get_p(b.slot)
+	z.hp -= dmg
+	if z.hp > 0:
+		Net.send_fx(["hit", z.id, at, ang])
+		return
+	var p := get_p(slot)
 	if p:
 		p.kills += 1
-	Net.send_event(["kill", z.id, z.pos, b.vel.angle(), b.slot])
+		Skills.rage(p, Tuning.RAGE_KILL)
+	Net.send_event(["kill", z.id, z.pos, ang, slot])
+	if z.kind == 2:
+		booms.append([Tuning.BOOM_CHAIN, z.pos, slot])
+		return
 	var r := randf()
 	if r < Tuning.DROP_MEDKIT:
 		drop(1, z.pos)
 	elif r < Tuning.DROP_MEDKIT + Tuning.DROP_AMMO:
 		drop(0, z.pos)
+
+func _blasts(dt: float) -> void:
+	for b: Array in booms.duplicate():
+		b[0] -= dt
+		if b[0] > 0.0:
+			continue
+		booms.erase(b)
+		var at: Vector2 = b[1]
+		Net.send_event(["boom", at])
+		for z in zs:
+			var d := z.pos.distance_to(at)
+			if d < Tuning.BOOM_RADIUS:
+				z.knock = (z.pos - at).normalized() * 170.0
+				harm(z, int(Tuning.BOOM_DMG_ZOMBIE * (1.0 - 0.5 * d / Tuning.BOOM_RADIUS)), b[2], (z.pos - at).angle(), z.pos)
+		for p in ps:
+			if p.pos.distance_to(at) < Tuning.BOOM_RADIUS and Skills.wall(self, at, p.pos) == null:
+				_hurt(p, Tuning.BOOM_DMG_PLAYER)
+		for g in gs.duplicate():
+			if g.pos.distance_to(at) < Tuning.BOOM_RADIUS:
+				Skills.damage(self, g, Tuning.BOOM_DMG_PLAYER)
 
 func drop(kind: int, at: Vector2) -> void:
 	_next += 1
@@ -349,42 +434,90 @@ func _zombies(dt: float) -> void:
 	if _tick % 15 == 1 or _flow.is_empty():
 		_flow = arena.flow(at)
 	for z in zs:
+		z.stun = maxf(0.0, z.stun - dt)
+		z.slow = maxf(0.0, z.slow - dt)
+		if z.stun > 0.0:
+			_push(z, dt)
+			continue
 		if z.t > 0.0:
 			z.t -= dt
 		if z.state == WALK:
 			if (_tick + z.id) % 5 == 0:
 				_think(z, foes)
-			if z.foe and z.foe.state == NORMAL and z.foe.on and z.pos.distance_squared_to(z.foe.pos) < 196.0:
-				z.state = WINDUP
-				z.t = Tuning.Z_WINDUP
-				z.left = z.foe.pos.x < z.pos.x
-			else:
-				z.pos = arena.slide(z.pos, z.dir * z.speed * dt, 4.0)
+			_walk(z, dt)
 		elif z.t <= 0.0:
 			if z.state == WINDUP:
-				z.state = RECOVER
-				z.t = Tuning.Z_RECOVER
-				if z.foe and z.pos.distance_to(z.foe.pos) < Tuning.Z_REACH:
-					_hurt(z.foe, Tuning.Z_DMG)
+				_strike(z)
 			else:
 				z.state = WALK
-		if z.knock.length_squared() > 16.0:
-			z.pos = arena.slide(z.pos, z.knock * dt, 4.0)
-			z.knock *= 0.84
+		_push(z, dt)
+
+func _push(z: Z, dt: float) -> void:
+	if z.knock.length_squared() > 16.0:
+		z.pos = arena.slide(z.pos, z.knock * dt, 4.0)
+		z.knock *= 0.84
+
+func _walk(z: Z, dt: float) -> void:
+	var near := 676.0 if z.kind == 2 else 196.0
+	if z.lure and not z.lure in gs:
+		z.lure = null
+	var step := z.dir * z.speed * dt * (Tuning.SNARE_SLOW if z.slow > 0.0 else 1.0)
+	var w := Skills.wall(self, z.pos, z.pos + step + z.dir * 6.0)
+	if w:
+		_wind_up(z, w, w.pos)
+	elif z.lure:
+		if z.pos.distance_squared_to(z.lure.pos) < near:
+			_wind_up(z, z.lure, z.lure.pos)
+		else:
+			z.pos = arena.slide(z.pos, step, 4.0)
+	elif z.foe and z.foe.state == NORMAL and z.foe.on and z.pos.distance_squared_to(z.foe.pos) < near:
+		_wind_up(z, null, z.foe.pos)
+	else:
+		z.pos = arena.slide(z.pos, step, 4.0)
+
+func _wind_up(z: Z, g: G, to: Vector2) -> void:
+	z.state = WINDUP
+	z.t = Tuning.Z_WINDUP[z.kind]
+	z.at = g
+	z.left = to.x < z.pos.x
+	if z.kind == 2:
+		Net.send_fx(["fuse", z.id])
+
+func _strike(z: Z) -> void:
+	z.state = RECOVER
+	z.t = Tuning.Z_RECOVER[z.kind]
+	if z.kind == 2:
+		z.hp = 0
+		Net.send_event(["kill", z.id, z.pos, 0.0, -1])
+		booms.append([0.0, z.pos, -1])
+		return
+	if z.at:
+		if z.at in gs:
+			Skills.damage(self, z.at, Tuning.Z_DMG[z.kind])
+	elif z.foe and z.pos.distance_to(z.foe.pos) < Tuning.Z_REACH:
+		var w := Skills.wall(self, z.pos, z.foe.pos)
+		if w:
+			Skills.damage(self, w, Tuning.Z_DMG[z.kind])
+		else:
+			_hurt(z.foe, Tuning.Z_DMG[z.kind])
+	z.at = null
 
 func _think(z: Z, foes: Array[P]) -> void:
 	z.foe = null
+	z.lure = Skills.lure(self, z.pos)
 	var bd := 1e9
 	for p in foes:
 		var d := p.pos.distance_squared_to(z.pos)
 		if d < bd:
 			bd = d
 			z.foe = p
-	if z.foe == null:
+	if z.foe == null and z.lure == null:
 		z.dir = Vector2.ZERO
 		return
 	var to: Vector2
-	if bd < 8100.0 and arena.sees(z.pos + Vector2(4, 0), z.foe.pos) and arena.sees(z.pos - Vector2(4, 0), z.foe.pos):
+	if z.lure:
+		to = z.lure.pos - z.pos if z.pos.distance_to(z.lure.pos) < 40.0 else arena.next_step(z.lure.flow, z.pos) - z.pos
+	elif bd < 8100.0 and arena.sees(z.pos + Vector2(4, 0), z.foe.pos) and arena.sees(z.pos - Vector2(4, 0), z.foe.pos):
 		to = z.foe.pos - z.pos
 	else:
 		to = arena.next_step(_flow, z.pos) - z.pos
@@ -398,13 +531,19 @@ func _think(z: Z, foes: Array[P]) -> void:
 	z.dir = (to.normalized() + push * 1.3).limit_length(1.0)
 	z.left = to.x < 0.0
 
-func spawn(at: Vector2) -> void:
+func _pick_kind() -> int:
+	var m: Array = Tuning.Z_MIX[clampi(round_no - 1, 0, Tuning.Z_MIX.size() - 1)]
+	var r := randf()
+	return 1 if r < m[0] else 2 if r < m[0] + m[1] else 0
+
+func spawn(at: Vector2, kind := -1) -> void:
 	var z := Z.new()
 	_next += 1
 	z.id = _next % 65535
 	z.pos = at + Vector2(randf_range(-9, 9), randf_range(-3, 3))
-	z.speed = randf_range(Tuning.Z_SPEED_MIN, Tuning.Z_SPEED_MAX) + round_no
-	z.kind = randi() % 3
+	z.kind = kind if kind >= 0 else _pick_kind()
+	z.hp = Tuning.Z_HP[z.kind]
+	z.speed = randf_range(Tuning.Z_SPEED_MIN[z.kind], Tuning.Z_SPEED_MAX[z.kind]) + round_no
 	zs.append(z)
 
 func _spawn_at_gate() -> void:
@@ -448,7 +587,7 @@ func _rounds(dt: float) -> void:
 			_spawn_t = maxf(0.07, 0.42 - round_no * 0.07) / Tuning.PLAYER_FACTOR[clampi(online() - 1, 0, 3)]
 			to_spawn -= 1
 			_spawn_at_gate()
-	elif zs.is_empty():
+	elif zs.is_empty() and booms.is_empty():
 		_round_cleared()
 
 func _round_cleared() -> void:
@@ -470,7 +609,7 @@ func _round_cleared() -> void:
 			p.epoch = (p.epoch + 1) % 256
 			Net.send_event(["place", p.slot, p.pos, p.epoch])
 		elif p.state == NORMAL:
-			p.hp = mini(Tuning.HP_MAX, p.hp + Tuning.REST_HEAL)
+			p.hp = mini(p.max_hp, p.hp + Tuning.REST_HEAL)
 	drop(1, arena.lamps[4])
 	Net.send_event(["phase", phase, round_no, stats()])
 
@@ -478,7 +617,7 @@ func _round_cleared() -> void:
 func _send() -> void:
 	var now := Time.get_ticks_msec()
 	var b := PackedByteArray()
-	b.resize(12 + ps.size() * 14)
+	b.resize(12 + ps.size() * 16)
 	b[0] = 0
 	b[1] = session
 	b.encode_u32(2, now)
@@ -500,7 +639,9 @@ func _send() -> void:
 		b[o + 10] = ceili(maxf(0.0, p.bleed))
 		b[o + 11] = int(clampf(p.prog, 0, 1) * 255)
 		b.encode_u16(o + 12, p.kills)
-		o += 14
+		b[o + 14] = int(Skills.meter(p) * 255.0)
+		b[o + 15] = Skills.marks(p)
+		o += 16
 	Net.send_snapshot(b)
 	var i := 0
 	while i < zs.size():
@@ -517,7 +658,7 @@ func _send() -> void:
 			b.encode_u16(o, z.id)
 			b.encode_u16(o + 2, int(z.pos.x * 16))
 			b.encode_u16(o + 4, int(z.pos.y * 16))
-			b[o + 6] = z.state | (z.kind << 2) | (16 if z.left else 0)
+			b[o + 6] = z.state | (z.kind << 2) | (16 if z.left else 0) | (32 if z.stun > 0.0 else 0) | (64 if z.slow > 0.0 else 0)
 			o += 7
 		Net.send_snapshot(b)
 		i += n

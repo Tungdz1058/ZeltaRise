@@ -8,7 +8,7 @@ var _dodge := 0
 func think() -> Dictionary:
 	_t += 1
 	_dodge -= 1
-	var o := {"move": Vector2.ZERO, "aim": g.aim, "shoot": false, "dodge": false, "reload": false, "use": false}
+	var o := {"move": Vector2.ZERO, "aim": g.aim, "shoot": false, "dodge": false, "reload": false, "use": false, "skill": false}
 	var me := g.mine()
 	var near: Game.ZV = null
 	var bd := 1e9
@@ -23,6 +23,8 @@ func think() -> Dictionary:
 	if near and bd < 240.0 and not Dev.has("idle"):
 		o.aim = (near.node.position - g.pos).angle() + randf_range(-0.06, 0.06)
 		o.shoot = true
+	if bd < 95.0 and me.ready_skill() and not Dev.has("idle") and _t % 30 == 0:
+		o.skill = true
 	if me.state == Sim.DOWNED:
 		o.use = true
 		return o

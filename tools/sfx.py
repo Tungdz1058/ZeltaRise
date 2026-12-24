@@ -1,0 +1,39 @@
+import numpy as np, wave, sys, os
+O=sys.argv[1]; os.makedirs(O,exist_ok=True); R=22050; rng=np.random.default_rng(3)
+def t(d): return np.arange(int(R*d))/R
+def lp(x,k): return np.convolve(x,np.ones(k)/k,"same")
+def sv(n,x,g=.8):
+    x=x/np.abs(x).max()*g; e=min(len(x),100); x[-e:]*=np.linspace(1,0,e)
+    w=wave.open(f"{O}/{n}.wav","wb"); w.setparams((1,2,R,0,"NONE","")); w.writeframes((x*32767).astype("<i2").tobytes()); w.close()
+N=lambda a:rng.standard_normal(len(a))
+def sw(a,f0,f1): return np.sin(2*np.pi*np.cumsum(np.linspace(f0,f1,len(a)))/R)
+a=t(.22); sv("shot",lp(N(a),2)*np.exp(-a*32)+.9*sw(a,190,45)*np.exp(-a*22),.7)
+a=t(.09); sv("hit",lp(N(a),6)*np.exp(-a*55)+.5*sw(a,240,90)*np.exp(-a*45),.6)
+a=t(.3); sv("kill",lp(N(a),12)*np.exp(-a*16)+.6*sw(a,150,40)*np.exp(-a*12),.7)
+a=t(.25); x=np.zeros(len(a)); 
+for p in (0,.14): i=int(p*R); m=len(a)-i; x[i:]+=N(a)[:m]*np.exp(-a[:m]*90)+.4*np.sin(2*np.pi*1500*a[:m])*np.exp(-a[:m]*70)
+sv("reload",x,.4)
+a=t(.05); sv("empty",np.sin(2*np.pi*1800*a)*np.exp(-a*110),.35)
+a=t(.28); sv("roll",lp(N(a),9)*np.sin(np.pi*a/.28)**2,.35)
+a=t(.35); sv("hurt",sw(a,330,120)*np.exp(-a*9)+.5*lp(N(a),4)*np.exp(-a*20),.6)
+a=t(.9); sv("down",sw(a,300,60)*np.exp(-a*3)+.4*sw(a,150,30)*np.exp(-a*3),.6)
+def notes(f,d,k=9):
+    x=np.zeros(int(R*(d*len(f)+.4)))
+    for i,q in enumerate(f):
+        a=t(.4); s=int(R*d*i); x[s:s+len(a)]+=(np.sin(2*np.pi*q*a)+.3*np.sin(4*np.pi*q*a))*np.exp(-a*k)
+    return x
+sv("pickup",notes([660,990],.07,14),.4); sv("revive",notes([440,554,659,880],.09),.5)
+sv("round",notes([110,110,165],.22,5),.6); sv("clear",notes([392,494,587,784],.13,6),.5); sv("lose",notes([220,196,165,110],.25,4),.6)
+for i in range(3):
+    a=t(.8); f=rng.uniform(65,95); v=np.sign(np.sin(2*np.pi*(f*a+3*np.sin(2*np.pi*rng.uniform(2,4)*a))))
+    sv(f"groan{i}",lp(v+.4*N(a),14)*np.sin(np.pi*a/.8),.5)
+# 0.2: kỹ năng và thiết bị
+a=t(.7); sv("boom",lp(N(a),16)*np.exp(-a*6)*1.4+sw(a,120,28)*np.exp(-a*5),.85)
+a=t(.35); sv("barrier",lp(N(a),4)*np.exp(-a*25)+.7*sw(a,420,160)*np.exp(-a*14)+.3*np.sin(2*np.pi*900*a)*np.exp(-a*18),.6)
+a=t(.25); sv("clang",(np.sin(2*np.pi*620*a)+.6*np.sin(2*np.pi*1410*a))*np.exp(-a*26)+.4*N(a)*np.exp(-a*80),.45)
+a=t(.4); sv("zap",np.sign(np.sin(2*np.pi*(90*a)))*lp(N(a),2)*np.exp(-a*9)+.4*sw(a,1800,300)*np.exp(-a*12),.5)
+a=t(.16); sv("beep",np.sin(2*np.pi*1250*a)*np.minimum(1,(.16-a)*30),.35)
+a=t(.9); sv("rage",np.tanh(3*sw(a,70,190))*np.minimum(1,a*8)*np.exp(-a*1.8)+.4*lp(N(a),8)*np.exp(-a*3),.6)
+a=t(.5); sv("dash",lp(N(a),5)*np.sin(np.pi*a/.5)**2+.3*sw(a,300,900)*np.sin(np.pi*a/.5),.45)
+sv("ready",notes([784,1175],.06,16),.3); sv("reflex",notes([1319,1760],.05,18),.35)
+a=t(.6); sv("fuse",sw(a,300,1100)*(np.sin(2*np.pi*14*a)>0)*.7+.3*lp(N(a),3),.4)

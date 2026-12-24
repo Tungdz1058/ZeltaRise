@@ -7,6 +7,7 @@ var show_debug := false
 var menu_open := false
 var _c := Control.new()
 var _font: Font = ThemeDB.fallback_font
+var _icons: Texture2D = load("res://assets/img/skills.png")
 var _items: Texture2D = load("res://assets/img/items.png")
 var _big := UI.label("", 58, UI.HOT)
 var _sub := UI.label("", 22)
@@ -22,7 +23,6 @@ var _kb_t := 0.0
 
 func _ready() -> void:
 	show_debug = Dev.has("debug")
-	_c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_c.draw.connect(_draw_hud)
 	add_child(_c)
@@ -32,7 +32,7 @@ func _ready() -> void:
 		l.add_theme_color_override("font_outline_color", Color("101218"))
 		l.add_theme_constant_override("outline_size", 10)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(l)
+		_c.add_child(l)
 	_big.offset_top = 120
 	_sub.offset_top = 196
 	Net.link_changed.connect(func(t: String) -> void: _link = t)
@@ -51,7 +51,13 @@ func toast(t: String) -> void:
 	_toast = t
 	_toast_t = 1.4
 
+func _fit() -> void:
+	var s: float = Settings.v.hud / 100.0
+	_c.scale = Vector2(s, s)
+	_c.size = _c.get_viewport_rect().size / s
+
 func _process(dt: float) -> void:
+	_fit()
 	_ban_t -= dt
 	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1)
 	_sub.modulate.a = _big.modulate.a
@@ -74,6 +80,11 @@ func _process(dt: float) -> void:
 func toggle_menu() -> void:
 	menu_open = not menu_open
 
+func open_settings() -> void:
+	var p := SettingsPanel.new()
+	p.closed.connect(func() -> void: _shown = -2)  # vẽ lại menu vì phím có thể đã đổi
+	add_child(p)
+
 func _txt(p: Vector2, t: String, size: int, c: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0) -> void:
 	_c.draw_string_outline(_font, p, t, align, w, size, 6, Color(0.05, 0.06, 0.08, 0.9))
 	_c.draw_string(_font, p, t, align, w, size, c)
@@ -85,10 +96,10 @@ func _bar(r: Rect2, k: float, c: Color) -> void:
 
 func _draw_hud() -> void:
 	var me := game.mine()
-	if me == null:
+	if me == null or _c.size.x < 200.0:
 		return
 	var s := _c.size
-	var low := 0.35 if me.state == Sim.NORMAL and me.hp <= 30 else 0.0
+	var low := 0.35 if me.state == Sim.NORMAL and me.hp <= me.max_hp * 0.3 else 0.0
 	var a := maxf(pain * 0.5, low * (0.7 + 0.3 * sin(Time.get_ticks_msec() / 160.0)))
 	if me.state == Sim.DOWNED:
 		a = 0.5 if game.phase < Sim.WIPE else 0.0
@@ -97,11 +108,12 @@ func _draw_hud() -> void:
 			_c.draw_rect(Rect2(Vector2(i * 14, i * 14), s - Vector2(i * 28, i * 28)), Color(0.75, 0.08, 0.12, a * (1.0 - i / 6.0)), false, 14)
 	# Góc trái dưới: máu, thể lực, medkit
 	var y := s.y - 34
-	_bar(Rect2(28, y - 40, 260, 22), me.hp / float(Tuning.HP_MAX), UI.GREEN if me.hp > 35 else UI.RED)
-	_txt(Vector2(36, y - 23), "HP %d" % me.hp, 16, UI.TEXT)
-	_bar(Rect2(28, y - 8, 260, 9), game.stamina / Tuning.STAMINA_MAX, Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
+	_bar(Rect2(28, y - 40, 260, 22), me.hp / float(me.max_hp), UI.GREEN if me.hp > me.max_hp * 0.35 else UI.RED)
+	_txt(Vector2(36, y - 23), "HP %d/%d" % [me.hp, me.max_hp], 16, UI.TEXT)
+	_bar(Rect2(28, y - 8, 260, 9), game.stamina / Tuning.CHAR_STAMINA[me.chr], Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
 	_c.draw_texture_rect_region(_items, Rect2(302, y - 46, 42, 42), Rect2(14, 0, 14, 14))
 	_txt(Vector2(350, y - 16), "x%d" % me.medkits, 24, UI.TEXT if me.medkits > 0 else UI.RED)
+	_skill_box(me, Vector2(418, y - 48))
 	# Góc phải dưới: đạn
 	if game.reload_t > 0.0:
 		_txt(Vector2(s.x - 260, y - 24), "Đang nạp đạn", 20, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 230)
@@ -132,7 +144,7 @@ func _draw_hud() -> void:
 		if st != "":
 			_txt(Vector2(28, ty + 20), st, 15, UI.RED if t.on else UI.DIM)
 		else:
-			_bar(Rect2(30, ty + 9, 130, 8), t.hp / float(Tuning.HP_MAX), UI.GREEN if t.hp > 35 else UI.RED)
+			_bar(Rect2(30, ty + 9, 130, 8), t.hp / float(t.max_hp), UI.GREEN if t.hp > t.max_hp * 0.35 else UI.RED)
 			_txt(Vector2(172, ty + 19), "Medkit %d" % t.medkits, 14, UI.DIM)
 		ty += 52
 		if t.on and t.state != Sim.OUT:
@@ -157,7 +169,7 @@ func _draw_hud() -> void:
 
 ## Mũi tên ở mép màn hình chỉ về đồng đội ngoài tầm nhìn.
 func _arrow(t: Actor, s: Vector2) -> void:
-	var p := t.get_global_transform_with_canvas().origin
+	var p := t.get_global_transform_with_canvas().origin / _c.scale
 	if Rect2(Vector2.ZERO, s).grow(-20).has_point(p):
 		return
 	var mid := s * 0.5
@@ -170,6 +182,44 @@ func _arrow(t: Actor, s: Vector2) -> void:
 	if t.state == Sim.DOWNED:
 		_txt(q - n * 24 + Vector2(-14, 6), "%ds" % t.bleed, 17, UI.RED)
 
+## Ô kỹ năng: biểu tượng, phím bấm, mức hồi và trạng thái đang có.
+func _skill_box(me: Actor, p: Vector2) -> void:
+	var c: Color = Tuning.COLORS[me.chr]
+	var ok := me.ready_skill()
+	var boost := me.marks & Skills.M_BOOST != 0
+	var r := Rect2(p, Vector2(50, 50))
+	_c.draw_rect(r.grow(3), c if ok or boost else UI.LINE)
+	_c.draw_rect(r, UI.BG)
+	var rig: int = Net.roster[me.slot].get("rig", 0)
+	var icon: int = [0, 1 + rig, 4, 5][me.chr]
+	_c.draw_texture_rect_region(_icons, Rect2(p + Vector2(7, 7), Vector2(36, 36)), Rect2(icon * 18, 0, 18, 18), Color.WHITE if ok or boost else Color(0.5, 0.5, 0.55))
+	if not ok or boost:
+		var h := 50.0 * (1.0 - me.meter)
+		_c.draw_rect(Rect2(p, Vector2(50, h)), Color(0.03, 0.04, 0.06, 0.72))
+	elif me.chr == Skills.KENZA and me.meter < 0.995:
+		_c.draw_rect(Rect2(p + Vector2(0, 47), Vector2(50 * me.meter, 3)), c)
+	if me.chr == Skills.KENZA:
+		_txt(p + Vector2(36, 46), "%d" % me.charges(), 17, UI.TEXT)
+	_txt(p + Vector2(62, 20), Settings.key_name("skill"), 18, UI.TEXT if ok else UI.DIM)
+	var st := ""
+	var sc := c
+	if boost:
+		st = "Đang cuồng nộ" if me.chr == Skills.BUCKER else "Đang tăng tốc"
+	elif me.marks & Skills.M_AFTER:
+		st = "Kiệt sức" if me.chr == Skills.BUCKER else "Dễ mất máu"
+		sc = UI.RED
+	elif me.marks & Skills.M_GUARD:
+		st = "Bất khuất"
+	elif me.chr == Skills.BUCKER and not ok:
+		st = "Cuồng nộ %d%%" % int(me.meter * 100)
+		sc = UI.DIM
+	elif ok:
+		st = "Sẵn sàng"
+	else:
+		st = "Đang hồi"
+		sc = UI.DIM
+	_txt(p + Vector2(62, 42), st, 16, sc)
+
 func _prompts(me: Actor, s: Vector2) -> void:
 	var t := ""
 	var c := UI.TEXT
@@ -177,7 +227,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 	var alone: bool = game.actors.values().filter(func(x: Actor) -> bool: return x.on).size() == 1
 	if me.state == Sim.DOWNED:
 		if alone:
-			t = "Giữ E để tự dùng Medkit (còn %d giây)" % me.bleed
+			t = "%s để tự dùng Medkit (còn %d giây)" % [_use_text(), me.bleed]
 		else:
 			t = "Bạn bị hạ gục. Chờ đồng đội dùng Medkit cứu (còn %d giây)" % me.bleed
 		prog = me.prog
@@ -188,7 +238,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		var h := game._helping()
 		if h:
 			if me.medkits > 0:
-				t = "Giữ E và đứng yên để cứu %s" % h.who
+				t = "%s và đứng yên để cứu %s" % [_use_text(), h.who]
 				prog = h.prog
 			else:
 				t = "Không có Medkit để cứu %s" % h.who
@@ -197,6 +247,9 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		_txt(Vector2(0, s.y - 130), t, 21, c, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if prog > 0.0:
 		_bar(Rect2(s.x * 0.5 - 130, s.y - 116, 260, 12), prog, UI.GREEN)
+
+func _use_text() -> String:
+	return ("Bấm %s" if Settings.v.use_toggle else "Giữ %s") % Settings.key_name("use")
 
 func _open_panel(kind: int) -> void:
 	if _panel:
@@ -235,11 +288,19 @@ func _open_panel(kind: int) -> void:
 		else:
 			v.add_child(UI.label("Chờ host chọn chơi lại...", 18, UI.DIM))
 	else:
-		for l: String in ["WASD: di chuyển      Chuột: ngắm và bắn", "Space: né      R: nạp đạn      Giữ E: cứu đồng đội", "F11: toàn màn hình      F3: thông số      Esc: đóng menu"]:
+		if not Net.solo:
+			v.add_child(UI.label("Trận online vẫn tiếp tục khi menu mở.", 16, UI.RED))
+		var k := func(a: String) -> String: return Settings.key_name(a)
+		for l: String in ["%s %s %s %s: di chuyển      %s: bắn" % [k.call("up"), k.call("left"), k.call("down"), k.call("right"), k.call("shoot")],
+				"%s: né      %s: nạp đạn      %s: %s" % [k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
+				"%s: cứu đồng đội      F3: thông số" % _use_text()]:
 			v.add_child(UI.label(l, 18, UI.DIM))
 		var back := UI.button("Tiếp tục", true)
 		back.pressed.connect(toggle_menu)
 		v.add_child(back)
+		var st := UI.button("Cài đặt")
+		st.pressed.connect(open_settings)
+		v.add_child(st)
 	var out := UI.button("Rời trận" if not Net.is_host() or Net.solo else "Đóng phòng")
 	out.pressed.connect(Net.leave)
 	v.add_child(out)

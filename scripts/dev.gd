@@ -8,17 +8,6 @@ func _enter_tree() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	for d in [["left", KEY_A, KEY_LEFT], ["right", KEY_D, KEY_RIGHT], ["up", KEY_W, KEY_UP], ["down", KEY_S, KEY_DOWN],
-			["dodge", KEY_SPACE, KEY_SHIFT], ["reload", KEY_R, KEY_R], ["use", KEY_E, KEY_E]]:
-		InputMap.add_action(d[0])
-		for k in [d[1], d[2]]:
-			var e := InputEventKey.new()
-			e.physical_keycode = k
-			InputMap.action_add_event(d[0], e)
-	InputMap.add_action("shoot")
-	var m := InputEventMouseButton.new()
-	m.button_index = MOUSE_BUTTON_LEFT
-	InputMap.action_add_event("shoot", m)
 
 func has(k: String) -> bool:
 	return a.has(k)

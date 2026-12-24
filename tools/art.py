@@ -1,0 +1,196 @@
+from PIL import Image
+import random, os, sys
+OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True)
+def C(h): return tuple(int(h[i:i+2],16) for i in (0,2,4))+(255,)
+OL=C("15131c")
+class S:
+    def __init__(s,w,h): s.im=Image.new("RGBA",(w,h)); s.w,s.h=w,h
+    def r(s,x,y,w,h,c):
+        for j in range(y,y+h):
+            for i in range(x,x+w):
+                if 0<=i<s.w and 0<=j<s.h: s.im.putpixel((i,j),C(c))
+    def outline(s):
+        a=s.im.copy()
+        for y in range(s.h):
+            for x in range(s.w):
+                if a.getpixel((x,y))[3]==0 and any(0<=x+dx<s.w and 0<=y+dy<s.h and a.getpixel((x+dx,y+dy))[3] for dx,dy in((1,0),(-1,0),(0,1),(0,-1))):
+                    s.im.putpixel((x,y),OL)
+        return s
+FW,FH=24,28
+CH=[ # skin, skinShade, hair, top, topShade, trim, pants, wide
+ dict(n="fort",skin="8a5a3c",sh="6d432c",top="d9762b",ts="a9551d",trim="f2e06b",pants="3b4152",wide=1),
+ dict(n="kenza",skin="e8b98f",sh="c4906a",top="2f8f8a",ts="1f6664",trim="9fe8d8",pants="33313f",wide=0),
+ dict(n="bucker",skin="dca47c",sh="b57c58",top="a8323a",ts="7a2230",trim="d8d2c4",pants="4a3b34",wide=0),
+ dict(n="renna",skin="f0c4a0",sh="cc9878",top="e6c23a",ts="b38f26",trim="fff4c4",pants="3d4a66",wide=0)]
+def head(s,c,x,y):
+    n=c["n"]
+    s.r(x,y+2,10,7,c["skin"]); s.r(x+1,y+1,8,9,c["skin"]); s.r(x,y+7,2,2,c["sh"]); s.r(x+1,y+9,8,1,c["sh"])
+    s.r(x+5,y+5,1,2,"1b1822"); s.r(x+8,y+5,1,2,"1b1822")
+    if n=="fort":   # mũ cứu hộ có đèn
+        s.r(x,y,10,4,"e9e4d6"); s.r(x+1,y-1,8,1,"fffbee"); s.r(x-1,y+3,12,1,"b9b2a0"); s.r(x+7,y+0,3,2,"ffe88a")
+    if n=="kenza":
+        s.r(x-1,y,11,3,"25212f"); s.r(x-1,y+3,2,4,"25212f"); s.r(x+1,y-1,3,1,"25212f"); s.r(x+6,y-2,2,2,"25212f"); s.r(x+3,y+2,7,2,"c98f3a"); s.r(x+5,y+2,2,2,"8fe6ff"); s.r(x+8,y+2,2,2,"8fe6ff")
+    if n=="bucker":
+        s.r(x-1,y,11,3,"8c5a2b"); s.r(x-1,y+3,2,3,"8c5a2b"); s.r(x+8,y-1,2,1,"8c5a2b"); s.r(x+2,y+8,7,2,"8c5a2b"); s.r(x+5,y+8,2,1,c["sh"]); s.r(x,y+3,10,1,"d8d2c4")
+    if n=="renna":
+        s.r(x-1,y,11,3,"3f9a5a"); s.r(x-1,y+3,3,2,"3f9a5a"); s.r(x-3,y+2,3,3,"57bd74"); s.r(x-4,y+4,3,5,"57bd74"); s.r(x+4,y-1,4,1,"57bd74")
+def person(c,bob,l,arm=0):
+    s=S(FW,FH); w=11 if c["wide"] else 8; bx=12-w//2; by=15+bob
+    lx=bx+1; rx=bx+w-4
+    s.r(lx+l[0],21,3,5-l[1],c["pants"]); s.r(rx+l[2],21,3,5-l[3],c["pants"])
+    s.r(lx+l[0],25-l[1],4,1,"241f28"); s.r(rx+l[2],25-l[3],4,1,"241f28")
+    s.r(bx,by,w,7,c["top"]); s.r(bx,by+5,w,2,c["ts"]); s.r(bx,by,2,7,c["ts"])
+    if c["wide"]: s.r(bx,by+3,w,1,c["trim"]); s.r(bx+w-4,by,1,6,c["trim"])
+    else: s.r(bx+w-3,by,1,5,c["trim"])
+    s.r(bx-1,by+1+arm,2,4,c["skin"]); s.r(bx+w-1,by+1-arm,2,4,c["skin"])
+    head(s,c,7,5+bob); return s.outline().im
+def ball(c,k):
+    s=S(FW,FH); s.r(6,14,12,10,c["top"]); s.r(7,13,10,12,c["top"]); s.r(6,20,12,3,c["pants"]); s.r(13,14,5,5,c["skin"]); s.r(7,14,4,3,c["ts"])
+    im=s.im.crop((4,11,20,27)).rotate(-90*k); o=S(FW,FH); o.im.paste(im,(4,11)); return o.outline().im
+def downed(c):
+    im=person(c,0,(0,0,0,0)).rotate(90,expand=True).crop((0,0,28,24)); o=Image.new("RGBA",(FW,FH)); im=im.crop((3,0,27,24)); o.paste(im,(0,6)); return o
+sheet=Image.new("RGBA",(FW*11,FH*4))
+RUN=[(1,0,-1,2),(0,1,0,0),(-1,2,1,0),(0,0,0,1)]
+for r,c in enumerate(CH):
+    f=[person(c,0,(0,0,0,0)),person(c,1,(0,0,0,0))]+[person(c,-(i%2),RUN[i],1 if i<2 else -1) for i in range(4)]+[ball(c,i) for i in range(4)]+[downed(c)]
+    for i,x in enumerate(f): sheet.paste(x,(i*FW,r*FH))
+sheet.save(OUT+"/players.png")
+# zombies
+Z=[("7f9a62","5f7748","5b5470","433e56"),("8aa58a","66806a","6e4a3e","4f342d"),("9a9a5c","737340","46606a","33474f")]
+def zom(p,bob,l,mode):
+    sk,ss,t,ts=p; s=S(FW,FH); bx=8; by=15+bob; lean=2 if mode==2 else (-1 if mode==1 else 0)
+    s.r(9+l[0],21,3,5-l[1],"3a3640"); s.r(13+l[2],21,3,5-l[3],"3a3640")
+    s.r(bx,by,8,7,t); s.r(bx,by+5,8,2,ts); s.r(bx+3,by+2,2,3,"7d2430"); s.r(bx+6,by+6,2,1,sk)
+    ay=by+1 if mode==0 else by-3 if mode==1 else by+1; al=6 if mode!=2 else 8
+    s.r(bx+6,ay,al,2,sk); s.r(bx+5,ay+3,al-1,2,ss); 
+    hx=7+lean; hy=5+bob
+    s.r(hx,hy+2,10,7,sk); s.r(hx+1,hy+1,8,9,sk); s.r(hx,hy+7,3,2,ss); s.r(hx+1,hy+1,4,2,"3d3a34"); s.r(hx,hy+2,2,3,"3d3a34")
+    s.r(hx+5,hy+4,2,2,"ffd84a" if mode==0 else "ff5a3a"); s.r(hx+8,hy+4,2,2,"ffd84a" if mode==0 else "ff5a3a")
+    s.r(hx+5,hy+8,4,1 if mode==0 else 2,"4a1a22"); s.r(hx+2,hy+5,2,2,"7d2430"); return s.outline().im
+zs=Image.new("RGBA",(FW*6,FH*3))
+for r,p in enumerate(Z):
+    f=[zom(p,-(i%2),RUN[i],0) for i in range(4)]+[zom(p,1,(0,0,0,0),1),zom(p,0,(1,0,-1,1),2)]
+    for i,x in enumerate(f): zs.paste(x,(i*FW,r*FH))
+# hàng 3: zombie nhanh (gầy, chồm tới), hàng 4: zombie nổ (bụng phình, phát sáng)
+def fast(bob,l,mode):
+    s=S(FW,FH); sk,ss="b98a7a","8f6358"; by=14+bob; ln=3 if mode==2 else 0
+    s.r(7+l[0],20,2,6-l[1],"4a2f33"); s.r(12+l[2],20,2,6-l[3],"4a2f33"); s.r(7+l[0],25-l[1],4,1,ss); s.r(12+l[2],25-l[3],4,1,ss)
+    s.r(6,by+1,8,6,"7a2f38"); s.r(9,by-1,6,5,"7a2f38"); s.r(6,by+5,7,2,"562028"); s.r(8,by+2,4,1,sk); s.r(8,by+4,4,1,sk)
+    s.r(13,by+2,6+ln,2,sk); s.r(18+ln,by+1,2,1,"e8dcc4"); s.r(18+ln,by+4,2,1,"e8dcc4"); s.r(12,by+4,6,1,ss)
+    hx=11+ln//2; hy=7+bob; s.r(hx,hy,8,7,sk); s.r(hx+1,hy-1,6,9,sk); s.r(hx,hy+5,3,2,ss); s.r(hx-1,hy-1,3,3,"3a2226")
+    s.r(hx+3,hy+2,2,2,"ff4a3a"); s.r(hx+6,hy+2,2,2,"ff4a3a"); s.r(hx+3,hy+5,5,2 if mode else 1,"2a0f14"); s.r(hx+4,hy+5,1,1,"e8dcc4"); s.r(hx+6,hy+5,1,1,"e8dcc4"); return s.outline().im
+def boom(bob,l,mode):
+    s=S(FW,FH); g="d8f25a" if mode else "a8c83c"; h="f6ffb0" if mode else "d8f25a"; w=1 if mode else 0; by=11+bob
+    s.r(7+l[0],22,4,4-l[1],"3d4a36"); s.r(13+l[2],22,4,4-l[3],"3d4a36")
+    s.r(4-w,by+2,16+2*w,9,"6f8f54"); s.r(5-w,by,14+2*w,13,"6f8f54"); s.r(5,by+10,14,3,"52703f")
+    s.r(8,by+3,9,7,g); s.r(9,by+2,7,9,g); s.r(11,by+4,3,3,h); s.r(14,by+7,2,2,h); s.r(3-w,by+3,2,6,"52703f"); s.r(19+w,by+3,3,3,"6f8f54")
+    s.r(8,by-7,8,7,"7fa060"); s.r(9,by-8,6,8,"7fa060"); s.r(8,by-2,3,2,"52703f"); s.r(11,by-5,2,2,"ffd84a"); s.r(14,by-5,2,2,"ffd84a"); s.r(11,by-2,5,1,"2f3a22"); return s.outline().im
+big=Image.new("RGBA",(FW*6,FH*5)); big.paste(zs,(0,0))
+for r,fn in ((3,fast),(4,boom)):
+    f=[fn(-(i%2),RUN[i],0) for i in range(4)]+[fn(1,(0,0,0,0),1),fn(0,(1,0,-1,1),2)]
+    for i,x in enumerate(f): big.paste(x,(i*FW,r*FH))
+big.save(OUT+"/zombies.png")
+# biểu tượng kỹ năng 18x18: khiên, bẫy kẹp, mồi âm thanh, bẫy xung, cuồng nộ, chạy nhanh
+def ic(k):
+    s=S(18,18)
+    if k==0: s.r(3,3,12,8,"c8ced8"); s.r(4,11,10,2,"c8ced8"); s.r(6,13,6,2,"98a2b0"); s.r(8,15,2,1,"98a2b0"); s.r(8,4,2,9,"f08a3c"); s.r(4,6,10,2,"f08a3c")
+    if k==1: s.r(3,11,12,3,"98a2b0"); [s.r(3+i*3,7,2,4,"c8ced8") for i in range(4)]; s.r(7,12,4,2,"3fc1b8")
+    if k==2: s.r(6,6,6,9,"4d5566"); s.r(7,8,4,4,"3fc1b8"); s.r(8,3,2,3,"98a2b0"); s.r(3,6,1,6,"f0cf4a"); s.r(14,6,1,6,"f0cf4a"); s.r(1,4,1,10,"f0cf4a"); s.r(16,4,1,10,"f0cf4a")
+    if k==3: s.r(10,2,3,5,"8fe6ff"); s.r(7,6,5,3,"8fe6ff"); s.r(8,8,4,3,"e8fbff"); s.r(6,10,4,3,"8fe6ff"); s.r(5,12,3,4,"8fe6ff")
+    if k==4: s.r(6,8,7,7,"e04a52"); s.r(5,10,9,4,"e04a52"); s.r(8,4,3,5,"e04a52"); s.r(12,6,2,4,"e04a52"); s.r(8,10,3,5,"ffb454"); s.r(9,12,2,3,"fff0b0")
+    if k==5: s.r(7,4,4,7,"f0cf4a"); s.r(7,10,8,4,"f0cf4a"); s.r(7,14,9,1,"b38f26"); s.r(2,5,4,1,"fff4c4"); s.r(1,8,5,1,"fff4c4"); s.r(3,11,3,1,"fff4c4")
+    return s.outline().im
+a=Image.new("RGBA",(18*6,18))
+for k in range(6): a.paste(ic(k),(k*18,0))
+a.save(OUT+"/skills.png")
+# thiết bị trên sàn 20x20: kẹp chờ, kẹp sập, mồi, xung
+def dev(k):
+    s=S(20,20)
+    if k<2:
+        s.r(3,13,14,4,"59626f"); s.r(5,14,10,2,"3fc1b8" if k==0 else "e04a52")
+        for i in range(5): s.r(3+i*3,10 if k==0 else 6,2,3 if k==0 else 7,"c8ced8")
+    if k==2: s.r(6,6,8,12,"4d5566"); s.r(6,6,8,2,"7c879c"); s.r(7,9,6,5,"232a33"); s.r(8,10,4,3,"f0cf4a"); s.r(9,2,1,4,"98a2b0"); s.r(8,1,3,2,"e04a52"); s.r(5,17,10,2,"353b48")
+    if k==3: s.r(5,12,10,6,"4d5566"); s.r(5,12,10,1,"7c879c"); s.r(8,5,4,7,"59626f"); s.r(7,3,6,4,"8fe6ff"); s.r(8,4,2,1,"ffffff"); s.r(6,15,3,1,"8fe6ff")
+    return s.outline().im
+a=Image.new("RGBA",(80,20))
+for k in range(4): a.paste(dev(k),(k*20,0))
+a.save(OUT+"/devices.png")
+# súng: gốc xoay tại (4,4)
+g=S(22,9); g.r(1,3,5,3,"6b4a33"); g.r(5,2,9,3,"4d5566"); g.r(5,2,9,1,"7c879c"); g.r(14,3,6,1,"7c879c"); g.r(9,5,2,3,"353b48"); g.r(5,5,2,2,"6b4a33"); g.outline().im.save(OUT+"/rifle.png")
+# tiles 16x16: sàn 0-5, rồi tường
+random.seed(7)
+def floor(k):
+    s=S(16,16); b="4a4d55"; s.r(0,0,16,16,b)
+    for _ in range(16): s.r(random.randrange(16),random.randrange(16),1,1,random.choice(["454850","50535c","42454d"]))
+    s.r(0,15,16,1,"3f424a"); s.r(15,0,1,16,"3f424a")
+    if k==1:
+        x,y=3,2
+        for _ in range(12): s.r(x,y,1,1,"34363e"); x+=random.choice([0,1,1]); y+=random.choice([0,1,1])
+    if k==2: s.r(4,5,8,6,"3a3c43"); s.r(3,7,10,3,"3a3c43"); s.r(6,6,3,1,"5a5f73")
+    if k==3:
+        s.r(1,1,13,13,"30333b")
+        for i in range(2,14,3): s.r(i,2,1,11,"5e636f")
+    if k==4:
+        for y in range(16):
+            for x in range(16):
+                if 4<=y<12: s.r(x,y,1,1,"c29a35" if (x+y)//4%2 else "2f2d31")
+    if k==5:
+        for _ in range(9): s.r(random.randrange(14),random.randrange(14),2,1,random.choice(["5b6e4a","4c5f40"]))
+    return s.im
+t=Image.new("RGBA",(16*6,16))
+for k in range(6): t.paste(floor(k),(k*16,0))
+t.save(OUT+"/floor.png")
+def wall(face):
+    s=S(16,28); s.r(0,0,16,28 if not face else 16,"5a6068"); s.r(0,0,16,1,"7b838d"); s.r(0,0,16,28 if not face else 16,"5a6068")
+    for _ in range(14): s.r(random.randrange(16),random.randrange(16),1,1,"525860")
+    if face:
+        s.r(0,14,16,2,"87909b"); s.r(0,16,16,12,"3f4249")
+        for y in range(16,28,4):
+            s.r(0,y+3,16,1,"2e3036")
+            for x in range(0 if (y//4)%2 else 4,16,8): s.r(x,y,1,3,"2e3036")
+        s.r(0,16,16,1,"24262b")
+    return s.im
+def crate():
+    s=S(16,28); s.r(1,6,14,9,"a8763e"); s.r(1,6,14,1,"c99654"); s.r(3,8,10,5,"8f6232"); s.r(1,15,14,12,"7d5229"); s.r(1,15,14,2,"94662f"); s.r(1,25,14,2,"94662f"); s.r(1,15,2,12,"94662f"); s.r(13,15,2,12,"94662f")
+    for i in range(8): s.r(4+i,17+i,2,1,"94662f")
+    return s.outline().im
+def barrel(c,d,l):
+    s=S(16,28); s.r(3,9,10,17,c); s.r(4,8,8,19,c); s.r(4,8,8,4,l); s.r(5,9,6,2,d); s.r(3,15,10,1,d); s.r(3,21,10,1,d); s.r(4,12,2,14,l); s.r(11,12,2,14,d); return s.outline().im
+def machine():
+    s=S(16,28); s.r(1,4,14,22,"3f5a60"); s.r(1,4,14,8,"5b7d84"); s.r(1,4,14,1,"86a9ae"); s.r(3,14,10,6,"22333a"); s.r(4,15,3,1,"7dffa8"); s.r(4,17,5,1,"ffcf5a"); s.r(10,15,2,3,"ff5a4a"); s.r(3,22,10,2,"2f454a"); return s.outline().im
+w=[wall(0),wall(1),crate(),barrel("a83a2e","7c2822","d0614a"),barrel("3e6a8a","2b4b63","6a9ab8"),machine()]
+a=Image.new("RGBA",(16*len(w),28))
+for i,x in enumerate(w): a.paste(x,(i*16,0))
+a.save(OUT+"/props.png")
+def cont(c,d,l):
+    s=S(64,44); s.r(1,1,62,24,c); s.r(1,1,62,1,l); s.r(1,25,62,18,d)
+    for x in range(4,62,5): s.r(x,3,1,20,d); s.r(x,27,2,15,c)
+    s.r(1,25,62,1,l); s.r(20,30,24,8,d); s.r(23,32,18,1,l); s.r(23,35,12,1,l); return s.outline().im
+a=Image.new("RGBA",(128,44)); a.paste(cont("a4552f","78391f","d28352"),(0,0)); a.paste(cont("35707a","234d56","66a7b0"),(64,0)); a.save(OUT+"/containers.png")
+# vật phẩm: đạn, medkit
+a=Image.new("RGBA",(28,14))
+s=S(14,14); s.r(2,4,10,8,"5d6b3c"); s.r(2,4,10,2,"7f9152"); 
+for x in (4,7,10): s.r(x-1,7,1,4,"f0c04a")
+a.paste(s.outline().im,(0,0))
+s=S(14,14); s.r(1,4,12,8,"efe9dc"); s.r(4,2,6,2,"b9b2a0"); s.r(6,5,2,6,"d8323a"); s.r(4,7,6,2,"d8323a"); a.paste(s.outline().im,(14,0)); a.save(OUT+"/items.png")
+# ánh sáng tròn, bóng, vết máu, tâm ngắm
+import numpy as np
+n=256; yy,xx=np.mgrid[0:n,0:n]; d=np.hypot(xx-n/2+.5,yy-n/2+.5)/(n/2); v=np.clip(1-d,0,1)**1.4
+Image.fromarray(np.dstack([np.full((n,n,3),255,np.uint8),(v*255).astype(np.uint8)])).save(OUT+"/light.png")
+s=Image.new("RGBA",(14,6))
+for y in range(6):
+    for x in range(14):
+        if ((x-6.5)/7)**2+((y-2.5)/3)**2<=1: s.putpixel((x,y),(0,0,0,90))
+s.save(OUT+"/shadow.png")
+a=Image.new("RGBA",(96,24))
+for k in range(4):
+    for _ in range(9):
+        q=random.uniform(0,6.28); rr=random.uniform(0,8); x=int(12+rr*np.cos(q)); y=int(12+rr*.7*np.sin(q)); z=random.choice([1,2,2,3])
+        for j in range(z):
+            for i in range(z): a.putpixel((k*24+min(23,x+i),min(23,y+j)),C(random.choice(["5e1a24","6f202a","4c141d"])))
+a.save(OUT+"/blood.png")
+s=S(17,17)
+for r in ((8,1,1,4),(8,12,1,4),(1,8,4,1),(12,8,4,1),(8,8,1,1)): s.r(*r,"fff4d0")
+s.outline().im.resize((34,34),0).save(OUT+"/crosshair.png")
+# icon
+im=sheet.crop((FW*0,0,FW,FH)); z=zs.crop((FW*4,0,FW*5,FH)).transpose(0); ic=Image.new("RGBA",(48,48),C("20303a")); ic.paste(z,(24,14),z); ic.paste(im,(2,16),im); ic.resize((256,256),0).save(OUT+"/icon.png")

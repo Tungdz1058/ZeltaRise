@@ -15,6 +15,10 @@ var medkits := 0
 var bleed := 0
 var prog := 0.0
 var kills := 0
+var max_hp := 100
+var meter := 1.0             # mức sẵn sàng của kỹ năng
+var marks := 0              # Skills.M_*, 4 bit cao là số thiết bị còn lại
+var cast := 0.0             # tiến độ đặt thiết bị, 0 là không đặt
 var trail: Array = []       # [thời điểm host, vị trí] để nội suy
 var _t := 0.0
 var _moved := 0.0
@@ -27,6 +31,8 @@ var _muzzle := PointLight2D.new()
 var _tag: Label
 
 func _ready() -> void:
+	max_hp = Tuning.CHAR_HP[chr]
+	hp = max_hp
 	var sh := Sprite2D.new()
 	sh.texture = load("res://assets/img/shadow.png")
 	add_child(sh)
@@ -67,6 +73,15 @@ func fire() -> void:
 	_kick = 1.0
 	_muzzle.energy = 1.3
 
+func charges() -> int:
+	return marks >> 4
+
+## Kỹ năng bấm được ngay hay chưa.
+func ready_skill() -> bool:
+	if marks & Skills.M_BOOST:
+		return false
+	return charges() > 0 if chr == Skills.KENZA else meter >= 0.995
+
 func hurt() -> void:
 	_flash = 1.0
 
@@ -81,6 +96,8 @@ func _process(dt: float) -> void:
 	visible = state != 2
 	modulate = Color(1, 1, 1, 1.0 if on else 0.35)
 	_body.self_modulate = Color(1 + _flash * 2, 1 - _flash * 0.4, 1 - _flash * 0.4)
+	if marks & Skills.M_AFTER:
+		_body.self_modulate = _body.self_modulate.lerp(Color(0.55, 0.6, 0.8), 0.6)
 	var left := cos(aim) < 0.0
 	_body.flip_h = left
 	var f := 0
@@ -103,6 +120,8 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if state == 0:
+		_aura()
 	if state == 1:
 		draw_arc(Vector2(0, -22), 7, -PI / 2, -PI / 2 + TAU, 24, Color(0, 0, 0, 0.6), 3.5)
 		if prog > 0.0:
@@ -113,4 +132,21 @@ func _draw() -> void:
 		draw_rect(Rect2(-4, -23, 8, 2), Color.WHITE)
 	elif state == 0 and not me:
 		draw_rect(Rect2(-9, -28, 18, 3), Color("101218"))
-		draw_rect(Rect2(-8, -27, 16.0 * hp / Tuning.HP_MAX, 1), UI.GREEN if hp > 35 else UI.RED)
+		draw_rect(Rect2(-8, -27, 16.0 * hp / max_hp, 1), UI.GREEN if hp > max_hp * 0.35 else UI.RED)
+	if cast > 0.0:
+		draw_arc(Vector2(0, -30), 5, -PI / 2, -PI / 2 + TAU * cast, 20, Tuning.COLORS[chr], 2.0)
+
+## Vòng sáng dưới chân: đang bùng nổ, hoặc Fort đang Bất khuất.
+func _aura() -> void:
+	var c := Color.TRANSPARENT
+	if marks & Skills.M_BOOST:
+		c = Tuning.COLORS[chr]
+	elif marks & Skills.M_GUARD:
+		c = Color("c8ced8")
+	if c.a == 0.0:
+		return
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.55))
+	var r := 12.0 + sin(_t * 12.0) * 1.5
+	draw_circle(Vector2.ZERO, r, Color(c, 0.28))
+	draw_arc(Vector2.ZERO, r, 0, TAU, 28, c, 2.0)
+	draw_set_transform(Vector2.ZERO)
