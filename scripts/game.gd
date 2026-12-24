@@ -1,0 +1,539 @@
+class_name Game
+extends Node2D
+## Trận đấu trên từng máy: điều khiển nhân vật của mình, vẽ những gì host báo về.
+const DELAY := 110.0  # ms: vẽ trễ một chút để chuyển động mượt khi mạng chập chờn
+
+class ZV:
+	var node: Sprite2D
+	var trail: Array = []
+	var seen := 0.0
+	var state := 0
+	var kind := 0
+	var flash := 0.0
+	var phase := 0.0
+
+var boot: Dictionary
+var arena := Arena.new()
+var world := Node2D.new()
+var decals := Fx.Decals.new()
+var fx := Fx.new()
+var cam := Camera2D.new()
+var hud := Hud.new()
+var actors := {}           # slot: Actor
+var zv := {}               # id: ZV
+var dead := {}             # id zombie vừa chết: bỏ qua gói tin đến muộn
+var drops := {}
+var phase := 0
+var round_no := 1
+var left_n := 0
+var rest := 0
+var stats: Array = []
+var session := 0
+
+# Nhân vật của mình
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var aim := 0.0
+var stamina := Tuning.STAMINA_MAX
+var mag := Tuning.MAG
+var reserve := Tuning.RESERVE_MAX
+var epoch := 0
+var roll_t := 0.0
+var roll_dir := Vector2.ZERO
+var reload_t := 0.0
+var cool := 0.0
+var kick := 0.0
+var using := false
+var shake := 0.0
+var bot: Bot
+var watch := 0
+
+var _clock := -INF         # chênh lệch đồng hồ với host
+var _send_t := 0.0
+var _groan := 2.0
+var _empty_t := 0.0
+
+func _ready() -> void:
+	session = boot.session
+	phase = boot.phase
+	round_no = boot.round
+	stats = boot.stats
+	pos = boot.pos
+	mag = boot.mag
+	reserve = boot.reserve
+	epoch = boot.epoch
+	add_child(arena)
+	decals.z_index = -5
+	add_child(decals)
+	world.y_sort_enabled = true
+	add_child(world)
+	arena.draw_into(world)
+	fx.arena = arena
+	fx.game = self
+	fx.z_index = 5
+	add_child(fx)
+	var dark := CanvasModulate.new()
+	dark.color = Color(0.56, 0.59, 0.7)
+	add_child(dark)
+	for l in arena.lamps:
+		var p := PointLight2D.new()
+		p.texture = load("res://assets/img/light.png")
+		p.texture_scale = 1.7
+		p.energy = 0.5
+		p.color = Color("ffb56b")
+		p.position = l
+		add_child(p)
+	cam.zoom = Vector2(2, 2)
+	cam.position = pos
+	cam.limit_left = 0
+	cam.limit_top = -12
+	cam.limit_right = Arena.W * Arena.T
+	cam.limit_bottom = Arena.H * Arena.T
+	add_child(cam)
+	cam.make_current()
+	hud.game = self
+	add_child(hud)
+	for d: Array in boot.drops:
+		_add_drop(d[0], d[1], d[2])
+	Net.event.connect(_on_event)
+	Net.snapshot.connect(_on_snapshot)
+	Net.roster_changed.connect(_sync_actors)
+	_sync_actors()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.cursor_set_custom_image(load("res://assets/img/crosshair.png"), DisplayServer.CURSOR_ARROW, Vector2(17, 17))
+	if Dev.has("bot"):
+		bot = Bot.new()
+		bot.g = self
+	if phase == Sim.PLAY:
+		hud.banner("ROUND %d" % round_no, "Tiêu diệt toàn bộ zombie")
+		Sfx.play("round")
+
+func mine() -> Actor:
+	return actors.get(Net.my_slot)
+
+func _sync_actors() -> void:
+	for i in 4:
+		var r: Dictionary = Net.roster[i]
+		if r.is_empty():
+			if actors.has(i):
+				actors[i].queue_free()
+				actors.erase(i)
+			continue
+		if not actors.has(i):
+			var a := Actor.new()
+			a.slot = i
+			a.who = r.name
+			a.chr = r.char
+			a.me = i == Net.my_slot
+			a.position = pos if a.me else arena.starts[i]
+			actors[i] = a
+			world.add_child(a)
+		actors[i].on = r.peer != 0
+
+# ---------- Vòng lặp ----------
+func _physics_process(dt: float) -> void:
+	if Net.is_host() and Net.sim:
+		Net.sim.step(dt)
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	if mine() == null:
+		return
+	if Net.is_host() and Net.sim:
+		_read_sim()
+	else:
+		_interpolate(dt)
+	_control(dt)
+	_draw_zombies(dt)
+	_camera(dt)
+	_send_t += dt
+	if _send_t >= 1.0 / 30.0:
+		_send_t = 0.0
+		var f := 0
+		if roll_t > 0.0:
+			f |= Sim.F_ROLL
+		if using:
+			f |= Sim.F_USE
+		if vel.length() > 5.0:
+			f |= Sim.F_MOVE
+		if cool > 0.0:
+			f |= Sim.F_SHOOT
+		if reload_t > 0.0:
+			f |= Sim.F_RELOAD
+		mine().flags = f
+		Net.send_state(Sim.pack_state(pos, aim, f, epoch, mag, reserve))
+	_perf(dt)
+	_groan -= dt
+	if _groan <= 0.0 and zv.size() > 0:
+		_groan = randf_range(0.7, 2.6)
+		var z: ZV = zv[zv.keys().pick_random()]
+		Sfx.play("groan%d" % (randi() % 3), z.node.position, -5.0, 0.2)
+
+func read_input() -> Dictionary:
+	if bot:
+		return bot.think()
+	var gun := pos + Vector2(0, -9)
+	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
+		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
+		"reload": Input.is_action_just_pressed("reload"), "use": Input.is_action_pressed("use")}
+
+func _control(dt: float) -> void:
+	var a := mine()
+	var i := read_input()
+	var live := (phase == Sim.PLAY or phase == Sim.REST) and not hud.menu_open
+	if not live:
+		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false}
+	using = i.use
+	cool -= dt
+	_empty_t -= dt
+	kick = maxf(0.0, kick - dt * 0.35)
+	if a.state == Sim.OUT:
+		vel = Vector2.ZERO
+		return
+	aim = i.aim
+	if a.state == Sim.DOWNED:
+		roll_t = 0.0
+		reload_t = 0.0
+		vel = i.move * (0.0 if using else Tuning.SPEED_CRAWL)
+	elif roll_t > 0.0:
+		roll_t -= dt
+		vel = roll_dir * Tuning.DODGE_SPEED * (0.45 + 0.55 * clampf(roll_t / Tuning.DODGE_TIME * 1.6, 0, 1))
+	else:
+		stamina = minf(Tuning.STAMINA_MAX, stamina + Tuning.STAMINA_REGEN * dt)
+		var busy: bool = using and _helping() != null
+		var sp := Tuning.SPEED * (Tuning.SPEED_SHOOTING if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
+		vel = vel.lerp(i.move * (0.0 if busy else sp), minf(1.0, dt * 16.0))
+		if i.dodge and stamina >= Tuning.DODGE_COST:
+			stamina -= Tuning.DODGE_COST
+			roll_t = Tuning.DODGE_TIME
+			roll_dir = i.move.normalized() if i.move.length() > 0.1 else Vector2.from_angle(aim)
+			reload_t = 0.0
+			Sfx.play("roll", pos)
+		elif not busy:
+			_gun(i, dt)
+	pos = arena.slide(pos, vel * dt, 5.0)
+	a.position = pos
+	a.aim = aim
+
+func _gun(i: Dictionary, dt: float) -> void:
+	if reload_t > 0.0:
+		reload_t -= dt
+		if reload_t <= 0.0:
+			var n := mini(Tuning.MAG - mag, reserve)
+			mag += n
+			reserve -= n
+		return
+	if (i.reload and mag < Tuning.MAG or mag == 0) and reserve > 0:
+		reload_t = Tuning.RELOAD_TIME
+		Sfx.play("reload", pos)
+	elif i.shoot and cool <= 0.0:
+		if mag == 0:
+			if _empty_t <= 0.0:
+				_empty_t = 0.4
+				Sfx.play("empty")
+			return
+		cool = maxf(cool, -0.02) + Tuning.FIRE_DELAY
+		mag -= 1
+		var ang := aim + randf_range(-1, 1) * (Tuning.SPREAD + kick)
+		kick = minf(0.07, kick + 0.012)
+		shake = minf(3.0, shake + 0.9)
+		_show_shot(Net.my_slot, pos, ang)
+		Net.send_shot(pos, ang)
+
+## Đồng đội đang gục trong tầm cứu, nếu có.
+func _helping() -> Actor:
+	for a: Actor in actors.values():
+		if a != mine() and a.on and a.state == Sim.DOWNED and a.position.distance_to(pos) < Tuning.REVIVE_RANGE:
+			return a
+	return null
+
+func _camera(dt: float) -> void:
+	var to := pos
+	var a := mine()
+	if a.state == Sim.OUT:
+		var alive: Array = actors.values().filter(func(x: Actor) -> bool: return x.state != Sim.OUT and x.on)
+		if alive.size() > 0:
+			if Input.is_action_just_pressed("shoot"):
+				watch += 1
+			to = alive[watch % alive.size()].position
+	elif not bot:
+		to += (get_global_mouse_position() - pos).limit_length(260.0) * 0.16
+	cam.position = cam.position.lerp(to + Vector2(0, -8), minf(1.0, dt * 9.0))
+	shake = maxf(0.0, shake - dt * 14.0)
+	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.6
+	Sfx.ear = cam.position
+
+# ---------- Trạng thái từ host ----------
+func _read_sim() -> void:
+	var s := Net.sim
+	phase = s.phase
+	left_n = s.remaining()
+	rest = maxi(0, ceili(s.rest))
+	for p in s.ps:
+		var a: Actor = actors.get(p.slot)
+		if a == null:
+			continue
+		a.hp = p.hp
+		a.state = p.state
+		a.medkits = p.medkits
+		a.bleed = ceili(p.bleed)
+		a.prog = p.prog
+		a.kills = p.kills
+		if not a.me:
+			a.flags = p.flags
+			a.aim = p.aim
+			a.position = a.position.lerp(p.pos, 0.3) if a.position.distance_to(p.pos) < 60.0 else p.pos
+	var alive := {}
+	for z in s.zs:
+		if z.hp > 0:
+			var v := _zv(z.id, z.kind, z.pos)
+			v.state = z.state
+			v.node.position = z.pos
+			v.node.flip_h = z.left
+			alive[z.id] = true
+	for id: int in zv.keys():
+		if not alive.has(id):
+			_drop_zv(id)
+
+func _on_snapshot(b: PackedByteArray) -> void:
+	if b.size() < 7 or b[1] != session:
+		return
+	var t := float(b.decode_u32(2))
+	_clock = maxf(_clock - 0.2, t - Time.get_ticks_msec())
+	if b[0] == 0:
+		phase = b[6]
+		round_no = b[7]
+		left_n = b.decode_u16(8)
+		rest = b[10]
+		for k in b[11]:
+			var o := 12 + k * 14
+			var a: Actor = actors.get(b[o])
+			if a == null:
+				continue
+			a.hp = b[o + 7]
+			a.state = b[o + 8] & 3
+			a.medkits = b[o + 9]
+			a.bleed = b[o + 10]
+			a.prog = b[o + 11] / 255.0
+			a.kills = b.decode_u16(o + 12)
+			if not a.me:
+				a.aim = b[o + 5] / 256.0 * TAU
+				a.flags = b[o + 6]
+				_push(a.trail, t, Vector2(b.decode_u16(o + 1), b.decode_u16(o + 3)) / 16.0)
+	else:
+		for k in b[6]:
+			var o := 7 + k * 7
+			var id := b.decode_u16(o)
+			if dead.has(id):
+				continue
+			var p := Vector2(b.decode_u16(o + 2), b.decode_u16(o + 4)) / 16.0
+			var v := _zv(id, (b[o + 6] >> 2) & 3, p)
+			v.state = b[o + 6] & 3
+			v.node.flip_h = b[o + 6] & 16 != 0
+			v.seen = t
+			_push(v.trail, t, p)
+
+func _push(trail: Array, t: float, p: Vector2) -> void:
+	if trail.size() > 0 and t <= trail[-1][0]:
+		return
+	trail.append([t, p])
+	if trail.size() > 8:
+		trail.pop_front()
+
+func _at(trail: Array, t: float, now: Vector2) -> Vector2:
+	if trail.is_empty():
+		return now
+	while trail.size() > 2 and trail[1][0] <= t:
+		trail.pop_front()
+	if trail.size() == 1 or t <= trail[0][0]:
+		return trail[0][1]
+	var a: Array = trail[0]
+	var b: Array = trail[1]
+	if a[1].distance_to(b[1]) > 70.0:
+		return b[1]
+	return a[1].lerp(b[1], minf(1.4, (t - a[0]) / (b[0] - a[0])))  # đoán thêm một chút khi thiếu gói
+
+func _interpolate(_dt: float) -> void:
+	var now := Time.get_ticks_msec() + _clock
+	for a: Actor in actors.values():
+		if not a.me:
+			a.position = _at(a.trail, now - DELAY, a.position)
+	for id: int in zv.keys():
+		var v: ZV = zv[id]
+		v.node.position = _at(v.trail, now - DELAY, v.node.position)
+		if now - v.seen > 1500.0 and Net.linked:
+			_drop_zv(id)
+
+func _zv(id: int, kind: int, p: Vector2) -> ZV:
+	if zv.has(id):
+		return zv[id]
+	var v := ZV.new()
+	v.kind = kind
+	v.phase = randf() * 4.0
+	v.node = Sprite2D.new()
+	v.node.texture = load("res://assets/img/zombies.png")
+	v.node.hframes = 6
+	v.node.vframes = 3
+	v.node.offset = Vector2(0, -12)
+	v.node.position = p
+	var sh := Sprite2D.new()
+	sh.texture = load("res://assets/img/shadow.png")
+	sh.show_behind_parent = true
+	v.node.add_child(sh)
+	world.add_child(v.node)
+	zv[id] = v
+	return v
+
+func _drop_zv(id: int) -> void:
+	zv[id].node.queue_free()
+	zv.erase(id)
+
+func _draw_zombies(dt: float) -> void:
+	for v: ZV in zv.values():
+		v.phase += dt * 6.5
+		v.flash = maxf(0.0, v.flash - dt * 9.0)
+		var f := int(v.phase) % 4
+		if v.state == Sim.WINDUP:
+			f = 4
+		elif v.state == Sim.RECOVER:
+			f = 5
+		v.node.frame = v.kind * 6 + f
+		var up := v.state == Sim.RISE
+		v.node.scale.y = move_toward(v.node.scale.y, 0.35 if up else 1.0, dt * (99.0 if up else 5.0))
+		v.node.self_modulate = Color(1 + v.flash * 2.5, 1 + v.flash * 2, 1 + v.flash * 2, 0.7 if up else 1.0)
+
+func zombie_near(p: Vector2) -> bool:
+	for v: ZV in zv.values():
+		if v.node.position.distance_squared_to(p) < 81.0:
+			return true
+	return false
+
+func _show_shot(slot: int, p: Vector2, ang: float) -> void:
+	fx.shot(p, ang)
+	Sfx.play("shot", p, -3.0 if slot == Net.my_slot else -8.0)
+	if actors.has(slot):
+		actors[slot].fire()
+
+func _add_drop(id: int, kind: int, p: Vector2) -> void:
+	if drops.has(id):
+		return
+	var s := Sprite2D.new()
+	s.texture = load("res://assets/img/items.png")
+	s.hframes = 2
+	s.frame = kind
+	s.offset = Vector2(0, -5)
+	s.position = p
+	world.add_child(s)
+	drops[id] = s
+	var tw := s.create_tween().set_loops()
+	tw.tween_property(s, "offset:y", -8.0, 0.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(s, "offset:y", -5.0, 0.6).set_trans(Tween.TRANS_SINE)
+
+func nm(slot: int) -> String:
+	return actors[slot].who if actors.has(slot) else "?"
+
+func _on_event(e: Array) -> void:
+	match e[0]:
+		"shot":
+			if e[1] != Net.my_slot:
+				_show_shot(e[1], e[2], e[3])
+		"hit":
+			if zv.has(e[1]):
+				zv[e[1]].flash = 1.0
+			fx.burst(e[2], e[3], 4, Color("8e2a35"))
+			Sfx.play("hit", e[2], -6.0)
+		"kill":
+			dead[e[1]] = true
+			if dead.size() > 400:
+				for k: int in dead.keys().slice(0, 200):
+					dead.erase(k)
+			var at: Vector2 = e[2]
+			if zv.has(e[1]):
+				at = zv[e[1]].node.position
+				_drop_zv(e[1])
+			fx.burst(at, e[3], 14, Color("8e2a35"), 130.0)
+			decals.add(at)
+			Sfx.play("kill", at, -4.0)
+		"drop":
+			_add_drop(e[1], e[2], e[3])
+		"take":
+			if drops.has(e[1]):
+				drops[e[1]].queue_free()
+				drops.erase(e[1])
+			if e[2] == Net.my_slot:
+				if e[3] == 0:
+					reserve = mini(Tuning.RESERVE_MAX, reserve + Tuning.AMMO_PICKUP)
+				hud.toast("+%d đạn" % Tuning.AMMO_PICKUP if e[3] == 0 else "+1 Medkit")
+				Sfx.play("pickup")
+		"hurt", "down":
+			if actors.has(e[1]):
+				actors[e[1]].hurt()
+				fx.burst(actors[e[1]].position, randf() * TAU, 6, Color("c0313c"))
+				Sfx.play("hurt", actors[e[1]].position)
+			if e[1] == Net.my_slot:
+				shake = 5.0
+				hud.pain = 1.0
+			if e[0] == "down":
+				Dev.say("down %d" % e[1])
+				Sfx.play("down")
+				hud.feed("%s bị hạ gục" % nm(e[1]), UI.RED)
+		"revive":
+			Dev.say("revive %d by %d" % [e[1], e[2]])
+			Sfx.play("revive")
+			hud.feed("%s tự sơ cứu" % nm(e[1]) if e[1] == e[2] else "%s đã cứu %s" % [nm(e[2]), nm(e[1])], UI.GREEN)
+		"out":
+			Dev.say("out %d" % e[1])
+			hud.feed("%s bị loại khỏi Round này" % nm(e[1]), UI.RED)
+		"place":
+			if e[1] == Net.my_slot:
+				pos = e[2]
+				epoch = e[3]
+				mag = Tuning.MAG
+				cam.position = pos
+			hud.feed("%s đã trở lại" % nm(e[1]), UI.GREEN)
+		"phase":
+			phase = e[1]
+			round_no = e[2]
+			stats = e[3]
+			Dev.say("phase %d round %d" % [phase, round_no])
+			match phase:
+				Sim.PLAY:
+					hud.banner("ROUND %d" % round_no, "Tiêu diệt toàn bộ zombie")
+					Sfx.play("round")
+				Sim.REST:
+					reserve = Tuning.RESERVE_MAX
+					hud.banner("QUA ROUND %d" % round_no, "Nạp đầy đạn, hồi %d HP. Có 1 Medkit ở giữa sân" % Tuning.REST_HEAL)
+					Sfx.play("clear")
+				Sim.WIPE:
+					Sfx.play("lose")
+				Sim.WIN:
+					Sfx.play("clear")
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if not e.is_pressed() or e.is_echo():
+		return
+	match (e as InputEventKey).physical_keycode:
+		KEY_ESCAPE:
+			hud.toggle_menu()
+		KEY_F3:
+			hud.show_debug = not hud.show_debug
+		KEY_F9:
+			if Net.is_host() and Net.sim:
+				Net.sim.stress(100)
+		KEY_F11:
+			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+var _pt := 0.0
+var _pn := 0
+var _pmax := 0.0
+func _perf(dt: float) -> void:
+	if not Dev.has("log"):
+		return
+	_pt += dt
+	_pn += 1
+	_pmax = maxf(_pmax, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	if _pt >= 5.0:
+		Dev.say("perf zombies=%d process_max=%.1fms fps=%d ping=%d sim=%.2fms out=%.0fKB/s" % [zv.size(), _pmax, Engine.get_frames_per_second(), Net.ping_ms(), Net.sim.step_ms if Net.sim else 0.0, hud._kbs])
+		_pt = 0.0
+		_pmax = 0.0

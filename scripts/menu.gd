@@ -1,0 +1,196 @@
+class_name Menu
+extends Control
+## Màn hình chính và phòng chờ.
+var note := ""
+var _root: VBoxContainer
+var _name: LineEdit
+var _ip: LineEdit
+var _note: Label
+var _busy := false
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = UI.BG
+	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(bg)
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	add_child(cc)
+	_root = VBoxContainer.new()
+	_root.custom_minimum_size.x = 760
+	_root.add_theme_constant_override("separation", 16)
+	cc.add_child(_root)
+	Net.joined_lobby.connect(_lobby)
+	Net.roster_changed.connect(func() -> void:
+		if Net.mode != Net.OFF:
+			_lobby())
+	_home()
+
+func _clear() -> void:
+	for c in _root.get_children():
+		_root.remove_child(c)
+		c.queue_free()
+
+func _title(sub: String) -> void:
+	var t := UI.label("ZELTARISE", 72, UI.HOT)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_root.add_child(t)
+	var s := UI.label(sub, 18, UI.DIM)
+	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_root.add_child(s)
+
+func _cards(in_lobby: bool) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_root.add_child(row)
+	for c in 4:
+		var who := ""
+		var mine := false
+		var off := false
+		if in_lobby:
+			for i in 4:
+				if Net.roster[i].get("char", -1) == c:
+					who = Net.roster[i].name
+					mine = i == Net.my_slot
+		else:
+			mine = c == Net.my_char
+		var b := Button.new()
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 190
+		var st := UI.box(UI.PANEL, Tuning.COLORS[c] if mine else UI.LINE, 3 if mine else 2)
+		for n: String in ["normal", "disabled"]:
+			b.add_theme_stylebox_override(n, st)
+		b.add_theme_stylebox_override("hover", UI.box(UI.PANEL.lightened(0.06), Tuning.COLORS[c], 3))
+		b.add_theme_stylebox_override("pressed", st)
+		b.disabled = in_lobby and who != ""
+		b.pressed.connect(func() -> void:
+			if in_lobby:
+				Net.pick_char(c)
+			else:
+				Net.my_char = c
+				_keep()
+				_home())
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = MOUSE_FILTER_IGNORE
+		b.add_child(v)
+		var pic := UI.portrait(c)
+		pic.modulate = Color.WHITE if who != "" or not in_lobby else Color(1, 1, 1, 0.35)
+		v.add_child(pic)
+		for l: Label in [UI.label(Tuning.CHARS[c], 20, Tuning.COLORS[c]), UI.label(who if in_lobby and who != "" else ("Trống" if in_lobby else " "), 16, UI.TEXT if who != "" else UI.DIM)]:
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		row.add_child(b)
+
+func _keep() -> void:
+	if _name:
+		Net.my_name = Net.clean_name(_name.text)
+	if _ip:
+		Net.last_ip = _ip.text
+	Net.save_profile()
+
+func _home() -> void:
+	_clear()
+	_busy = false
+	_title("Đấu trường sinh tồn cho 4 người")
+	_cards(false)
+	_name = UI.field(Net.my_name, "Tên của bạn")
+	_name.max_length = 16
+	_root.add_child(_name)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_root.add_child(row)
+	_ip = UI.field(Net.last_ip, "IP Radmin VPN của host, ví dụ 26.10.20.30")
+	_ip.size_flags_horizontal = SIZE_EXPAND_FILL
+	_ip.text_submitted.connect(func(_t: String) -> void: _join())
+	row.add_child(_ip)
+	var j := UI.button("Vào phòng")
+	j.custom_minimum_size.x = 170
+	j.pressed.connect(_join)
+	row.add_child(j)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 12)
+	_root.add_child(row2)
+	var h := UI.button("Tạo phòng", true)
+	h.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.pressed.connect(func() -> void:
+		_keep()
+		_say(Net.host()))
+	row2.add_child(h)
+	var s := UI.button("Chơi một mình")
+	s.size_flags_horizontal = SIZE_EXPAND_FILL
+	s.pressed.connect(func() -> void:
+		_keep()
+		Net.host(true))
+	row2.add_child(s)
+	_note = UI.label("", 17, UI.RED)
+	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.custom_minimum_size.y = 72
+	_root.add_child(_note)
+	_say(note)
+
+func _say(t: String, c := UI.RED) -> void:
+	if is_instance_valid(_note):
+		_note.text = t
+		_note.add_theme_color_override("font_color", c)
+
+func _join() -> void:
+	if _busy:
+		return
+	_keep()
+	if not _ip.text.strip_edges().is_valid_ip_address():
+		return _say("Nhập IP của host. Trong Radmin VPN, IP nằm cạnh tên máy và thường bắt đầu bằng 26.")
+	_busy = true
+	_say("Đang kết nối tới %s..." % _ip.text.strip_edges(), UI.DIM)
+	Net.join(_ip.text)
+
+static func my_ips() -> Array:
+	var o: Array = []
+	for a in IP.get_local_addresses():
+		if a.count(".") == 3 and not a.begins_with("127.") and not a.begins_with("169.254."):
+			o.append(a)
+	o.sort_custom(func(x: String, y: String) -> bool: return x.begins_with("26.") and not y.begins_with("26."))
+	return o
+
+func _lobby() -> void:
+	_clear()
+	_name = null
+	_ip = null
+	_title("Phòng chờ. Bấm vào nhân vật còn trống để đổi")
+	_cards(true)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	if Net.is_host():
+		var ips := my_ips()
+		var radmin: bool = ips.size() > 0 and String(ips[0]).begins_with("26.")
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 2, 14))
+		var t := "Gửi IP này cho bạn bè:  %s" % ips[0] if radmin else "Chưa thấy IP Radmin VPN (26.x.x.x). IP trên máy này: %s" % ", ".join(ips)
+		var l := UI.label(t, 19, UI.TEXT if radmin else UI.DIM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p.add_child(l)
+		_root.add_child(p)
+		_root.add_child(row)
+		if radmin:
+			var cp := UI.button("Chép IP")
+			cp.custom_minimum_size.x = 150
+			cp.pressed.connect(func() -> void:
+				DisplayServer.clipboard_set(ips[0])
+				cp.text = "Đã chép")
+			row.add_child(cp)
+		var s := UI.button("Bắt đầu", true)
+		s.size_flags_horizontal = SIZE_EXPAND_FILL
+		s.pressed.connect(Net.start_game)
+		row.add_child(s)
+	else:
+		var w := UI.label("Chờ host bấm bắt đầu...", 19, UI.DIM)
+		w.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_root.add_child(w)
+		_root.add_child(row)
+	var x := UI.button("Rời phòng")
+	x.custom_minimum_size.x = 170
+	x.pressed.connect(Net.leave)
+	row.add_child(x)

@@ -1,0 +1,392 @@
+extends Node
+## Toàn bộ lời gọi mạng nằm ở đây. Gameplay không biết bên dưới là ENet,
+## nên sau này đổi sang Steam chỉ cần thay _open_server() và _open_client().
+signal roster_changed
+signal joined_lobby
+signal game_started(state: Dictionary)
+signal left(reason: String)
+signal link_changed(text: String)   # "" nghĩa là đã nối lại
+signal event(ev: Array)
+signal snapshot(b: PackedByteArray)
+
+const PORT := 27015
+const PROTO := 1
+const RETRY_MAX := 60
+
+enum { OFF, HOST, CLIENT }
+var mode := OFF
+var solo := false
+var in_game := false
+var linked := false                 # máy khách: đã được host nhận
+var my_slot := 0
+var my_name := "Người chơi"
+var my_char := 0
+var last_ip := ""
+var token := ""
+var roster: Array = [{}, {}, {}, {}] # mỗi ô: {name, char, peer}; host giữ thêm {token}
+var sim: Sim
+var bytes_out := 0
+
+var _tries := 0
+var _retry_at := 0.0
+var _dialing := false
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_load_profile()
+	multiplayer.peer_connected.connect(_peer_in)
+	multiplayer.peer_disconnected.connect(_peer_out)
+	multiplayer.connected_to_server.connect(_on_connected)
+	multiplayer.connection_failed.connect(_link_lost)
+	multiplayer.server_disconnected.connect(_link_lost)
+
+func is_host() -> bool:
+	return mode == HOST
+
+# ---------- Hồ sơ người chơi ----------
+func _cfg_path() -> String:
+	return "user://profile%s.cfg" % Dev.a.get("profile", "")
+
+func _load_profile() -> void:
+	var c := ConfigFile.new()
+	c.load(_cfg_path())
+	my_name = Dev.a.get("name", c.get_value("me", "name", my_name))
+	my_char = int(Dev.a.get("char", c.get_value("me", "char", 0)))
+	last_ip = c.get_value("me", "ip", "")
+	token = c.get_value("me", "token", "")
+	if token.length() != 32:
+		token = Crypto.new().generate_random_bytes(16).hex_encode()
+		save_profile()
+
+func save_profile() -> void:
+	var c := ConfigFile.new()
+	c.set_value("me", "name", my_name)
+	c.set_value("me", "char", my_char)
+	c.set_value("me", "ip", last_ip)
+	c.set_value("me", "token", token)
+	c.save(_cfg_path())
+
+static func clean_name(s: String) -> String:
+	s = s.strip_edges().strip_escapes().left(16)
+	return s if s != "" else "Người chơi"
+
+# ---------- Mở / đóng ----------
+func _open_server() -> Error:
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_server(int(Dev.num("port", PORT)), 6)
+	if err == OK:
+		multiplayer.multiplayer_peer = p
+	return err
+
+func _open_client(ip: String) -> Error:
+	var p := ENetMultiplayerPeer.new()
+	var err := p.create_client(ip, int(Dev.num("port", PORT)))
+	if err == OK:
+		multiplayer.multiplayer_peer = p
+	return err
+
+func host(alone := false) -> String:
+	solo = alone
+	if not alone and _open_server() != OK:
+		return "Không mở được cổng %d. Có thể một phòng khác đang chạy trên máy này." % PORT
+	mode = HOST
+	my_slot = 0
+	roster = [{"name": my_name, "char": my_char, "peer": 1, "token": token}, {}, {}, {}]
+	save_profile()
+	if alone:
+		start_game()
+	else:
+		joined_lobby.emit()
+	return ""
+
+func join(ip: String) -> void:
+	last_ip = ip.strip_edges()
+	save_profile()
+	mode = CLIENT
+	solo = false
+	linked = false
+	_tries = 0
+	_dial()
+
+func _dial() -> void:
+	_tries += 1
+	_dialing = true
+	_retry_at = 4.0
+	_close_peer()
+	if _open_client(last_ip) != OK:
+		if not in_game:
+			_quit_to_menu("Địa chỉ IP không hợp lệ.")
+
+func _close_peer() -> void:
+	var p := multiplayer.multiplayer_peer
+	if p and not p is OfflineMultiplayerPeer:
+		multiplayer.multiplayer_peer = null
+		p.close()
+
+func leave() -> void:
+	if mode == HOST and not solo:
+		for r: Dictionary in roster:
+			if r.get("peer", 0) > 1:
+				_refused.rpc_id(r.peer, "Host đã đóng phòng.")
+		await get_tree().create_timer(0.25).timeout
+	_quit_to_menu("")
+
+func _quit_to_menu(reason: String) -> void:
+	mode = OFF
+	in_game = false
+	linked = false
+	_dialing = false
+	sim = null
+	_close_peer()
+	left.emit(reason)
+
+func _process(dt: float) -> void:
+	if mode != CLIENT or linked:
+		return
+	_retry_at -= dt
+	if _retry_at > 0.0:
+		return
+	if _tries >= (RETRY_MAX if in_game else 3):
+		_quit_to_menu("Không kết nối được tới %s.\nKiểm tra: host đã tạo phòng, cả hai cùng mạng Radmin VPN, tường lửa cho phép ZeltaRise." % last_ip)
+		return
+	if in_game:
+		link_changed.emit("Mất kết nối. Đang vào lại (lần %d)..." % _tries)
+	_dial()
+
+func _link_lost() -> void:
+	if mode != CLIENT:
+		return
+	Dev.say("link lost")
+	linked = false
+	_dialing = false
+	_close_peer.call_deferred()
+	_retry_at = minf(_retry_at, 1.0) if in_game else 1.0
+	if in_game:
+		link_changed.emit("Mất kết nối. Đang vào lại...")
+
+func _tune_peer(id: int) -> void:
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e and e.get_peer(id):
+		e.get_peer(id).set_timeout(16, 3000, 6000)  # phát hiện rớt mạng sau 3-6 giây
+
+func _on_connected() -> void:
+	_tune_peer(1)
+	_hello.rpc_id(1, PROTO, token, my_name, my_char)
+
+func _peer_in(id: int) -> void:
+	if mode != HOST:
+		return
+	_tune_peer(id)
+	await get_tree().create_timer(6.0).timeout
+	if mode == HOST and slot_of(id) < 0 and id in multiplayer.get_peers():
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+func _peer_out(id: int) -> void:
+	if mode != HOST:
+		return
+	var s := slot_of(id)
+	if s < 0:
+		return
+	Dev.say("slot %d offline" % s)
+	if in_game:
+		roster[s].peer = 0
+		sim.set_connected(s, false)
+	else:
+		roster[s] = {}
+	_push_roster()
+
+func slot_of(peer: int) -> int:
+	for i in 4:
+		if roster[i].get("peer", 0) == peer:
+			return i
+	return -1
+
+# ---------- Vào phòng ----------
+@rpc("any_peer", "call_remote", "reliable")
+func _hello(proto: int, tok: String, nm: String, ch: int) -> void:
+	if mode != HOST:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if proto != PROTO:
+		return _turn_away(id, "Khác phiên bản game với host. Cả nhóm cần dùng cùng một bản.")
+	if tok.length() != 32 or slot_of(id) >= 0:
+		return
+	var s := -1
+	for i in 4:
+		if roster[i].get("token", "") == tok:
+			s = i
+	if s == 0:
+		return _turn_away(id, "Máy này đang làm host rồi.")
+	if s > 0:
+		var old: int = roster[s].peer
+		if old > 1 and old in multiplayer.get_peers():
+			roster[s].peer = 0
+			_turn_away(old, "Bạn đã vào phòng từ một cửa sổ khác.")
+	else:
+		for i in range(1, 4):
+			if roster[i].is_empty():
+				s = i
+				break
+		if s < 0:
+			return _turn_away(id, "Phòng đã đủ 4 người.")
+		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "token": tok}
+	roster[s].peer = id
+	Dev.say("slot %d joined as peer %d" % [s, id])
+	_welcome.rpc_id(id, s)
+	_push_roster()
+	if in_game:
+		sim.set_connected(s, true)
+		_start.rpc_id(id, sim.full_state(s))
+
+func _turn_away(id: int, why: String) -> void:
+	_refused.rpc_id(id, why)
+	await get_tree().create_timer(0.5).timeout
+	if mode == HOST and id in multiplayer.get_peers():
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+func _free_char(want: int) -> int:
+	for k in 4:
+		var c := (want + k) % 4
+		if not _char_taken(c):
+			return c
+	return want
+
+func _char_taken(c: int) -> bool:
+	return roster.any(func(r: Dictionary) -> bool: return r.get("char", -1) == c)
+
+func _push_roster() -> void:
+	var pub: Array = []
+	for r: Dictionary in roster:
+		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "peer": r.peer})
+	for id in peers():
+		_roster.rpc_id(id, pub)
+	roster_changed.emit()
+
+func peers() -> Array[int]:
+	var o: Array[int] = []
+	if mode == HOST and not solo:
+		for r: Dictionary in roster:
+			if r.get("peer", 0) > 1:
+				o.append(r.peer)
+	return o
+
+@rpc("authority", "call_remote", "reliable", 2)
+func _refused(why: String) -> void:
+	_quit_to_menu.call_deferred(why)
+
+@rpc("authority", "call_remote", "reliable", 2)
+func _welcome(slot: int) -> void:
+	my_slot = slot
+	linked = true
+	_tries = 0
+	Dev.say("welcomed in slot %d" % slot)
+	if in_game:
+		link_changed.emit("")
+	else:
+		joined_lobby.emit()
+
+@rpc("authority", "call_remote", "reliable", 2)
+func _roster(r: Array) -> void:
+	roster = r
+	my_char = roster[my_slot].char
+	roster_changed.emit()
+
+func pick_char(c: int) -> void:
+	if mode == HOST:
+		_set_char(0, c)
+	elif linked:
+		_pick.rpc_id(1, c)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _pick(c: int) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0:
+		_set_char(s, c)
+
+func _set_char(s: int, c: int) -> void:
+	if in_game or c < 0 or c > 3 or _char_taken(c):
+		return
+	roster[s].char = c
+	if s == 0:
+		my_char = c
+	_push_roster()
+
+# ---------- Trận đấu ----------
+func start_game() -> void:
+	if mode != HOST:
+		return
+	in_game = true
+	sim = Sim.new()
+	sim.setup(roster)
+	for id in peers():
+		_start.rpc_id(id, sim.full_state(slot_of(id)))
+	game_started.emit(sim.full_state(0))
+
+@rpc("authority", "call_remote", "reliable", 2)
+func _start(state: Dictionary) -> void:
+	in_game = true
+	game_started.emit(state)
+
+## Sự kiện quan trọng (chết, gục, nhặt đồ): luôn tới nơi, đúng thứ tự.
+func send_event(ev: Array) -> void:
+	for id in peers():
+		_event.rpc_id(id, ev)
+	event.emit(ev)
+
+@rpc("authority", "call_remote", "reliable", 2)
+func _event(ev: Array) -> void:
+	if in_game:
+		event.emit(ev)
+
+## Hiệu ứng (tia đạn, trúng đòn): mất vài gói cũng không sao.
+func send_fx(ev: Array, except := 0) -> void:
+	for id in peers():
+		if id != except:
+			_fx.rpc_id(id, ev)
+	event.emit(ev)
+
+@rpc("authority", "call_remote", "unreliable", 3)
+func _fx(ev: Array) -> void:
+	if in_game:
+		event.emit(ev)
+
+func send_snapshot(b: PackedByteArray) -> void:
+	for id in peers():
+		_snap.rpc_id(id, b)
+		bytes_out += b.size() + 40
+
+@rpc("authority", "call_remote", "unreliable", 1)
+func _snap(b: PackedByteArray) -> void:
+	if in_game:
+		snapshot.emit(b)
+
+func send_state(b: PackedByteArray) -> void:
+	if mode == HOST:
+		sim.player_state(0, b)
+	elif linked:
+		_state.rpc_id(1, b)
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _state(b: PackedByteArray) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0 and in_game:
+		sim.player_state(s, b)
+
+func send_shot(p: Vector2, ang: float) -> void:
+	if mode == HOST:
+		sim.shoot(0, p, ang)
+	elif linked:
+		_shot.rpc_id(1, p, ang)
+
+@rpc("any_peer", "call_remote", "reliable", 4)
+func _shot(p: Vector2, ang: float) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0 and in_game and p.is_finite() and is_finite(ang):
+		sim.shoot(s, p, ang)
+
+func ping_ms() -> int:
+	if mode == CLIENT and linked:
+		var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if e and e.get_peer(1):
+			return int(e.get_peer(1).get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+	return 0
