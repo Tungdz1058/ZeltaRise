@@ -159,6 +159,13 @@ func _draw() -> void:
 	elif state == 0 and not me:
 		draw_rect(Rect2(-9, -28, 18, 3), Color("101218"))
 		draw_rect(Rect2(-8, -27, 16.0 * hp / max_hp, 1), UI.GREEN if hp > max_hp * 0.35 else UI.RED)
+	if state == 0 and flags & Sim.F_DUTY:  # đang làm nhiệm vụ: cả đội nhìn vào mà bảo vệ
+		var y := -46.0 + sin(_t * 5.0) * 1.5
+		var c := Color("7be0ff")
+		draw_colored_polygon(PackedVector2Array([Vector2(-7, y - 7), Vector2(7, y - 7), Vector2(7, y), Vector2(0, y + 8), Vector2(-7, y)]), Color("101218"))
+		draw_colored_polygon(PackedVector2Array([Vector2(-5, y - 5), Vector2(5, y - 5), Vector2(5, y - 1), Vector2(0, y + 5), Vector2(-5, y - 1)]), c)
+		draw_rect(Rect2(-1, y - 4, 2, 4), Color("101218"))
+		draw_rect(Rect2(-1, y + 1, 2, 2), Color("101218"))
 	if cast > 0.0:
 		draw_arc(Vector2(0, -30), 5, -PI / 2, -PI / 2 + TAU * cast, 20, Tuning.COLORS[chr], 2.0)
 

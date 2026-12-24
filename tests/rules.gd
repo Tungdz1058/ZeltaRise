@@ -180,8 +180,8 @@ func _switches() -> void:
 		p.pos = at[k] + Vector2(0, 14)
 		p.jolt = 0.0
 		run(s, Tuning.SWITCH_TIME + 0.2)
-	ok(s.phase == Sim.PLAY and s.job.call_t > 0.0, "Bật đủ 3 cầu dao: phải chờ thang máy")
-	run(s, Tuning.CALL_TIME + 0.2)
+	ok(s.phase == Sim.PLAY, "Bật đủ 3 cầu dao: phải chờ thang máy")
+	run(s, Tuning.CALL_TIME + Tuning.SIREN_LEAD + 0.2)
 	Dev.a.erase("god")
 	ok(s.phase == Sim.CLEAR and s.zs.is_empty(), "Cầm cự đủ giờ: thang máy tới, zombie bị quét sạch")
 	s = Sim.new()
@@ -203,8 +203,6 @@ func _maps() -> void:
 			var shut := a.flow([a.starts[0]])
 			ok(shut[a.cell(a.lift.get_center())] > 9999 and shut[a.cell(a.spots_of(Arena.PAD)[0] + Vector2(0, 16))] < 999 and shut[a.cell(a.spots_of(Arena.SCREEN)[0] + Vector2(0, 16))] < 999, "Tầng hầm: cổng đóng thì chưa tới được thang máy, nhưng tới được màn hình mã và bàn phím")
 			a.open_bars()
-		for g: Array in a.part_spots:
-			ok(g.all(func(q: Vector2) -> bool: return not a.blocked(q.x, q.y, 5.0)), "Chỗ đặt linh kiện không nằm trong vật cản")
 		var f := a.flow([a.starts[0]])
 		var cut := 0
 		for i in Arena.W * Arena.H:

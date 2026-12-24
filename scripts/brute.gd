@@ -120,7 +120,7 @@ func _walk(s: Sim, dt: float) -> void:
 	if bait != Vector2.INF:
 		goal = bait
 		d = goal.distance_to(pos)
-	if d > Tuning.BOSS_CHARGE_MIN and d < 420.0 and _charge_cd <= 0.0 and s.arena.sees_big(pos, goal):
+	if d > Tuning.BOSS_CHARGE_MIN and d < 420.0 and _charge_cd <= 0.0 and _elite_calm(s) and s.arena.sees_big(pos, goal):
 		state = AIM
 		t = Tuning.BOSS_CHARGE_WARN * quick()
 		dir = (goal - pos).normalized()
@@ -148,6 +148,10 @@ func _baited(s: Sim) -> Vector2:
 			if poles[i] and Geometry2D.get_closest_point_to_segment(at[i], pos, p.pos).distance_to(at[i]) < Tuning.POLE_RADIUS * 0.6 and at[i].distance_to(p.pos) < d:
 				return p.pos
 	return Vector2.INF
+
+## Kẻ bọc thép đang lao thì Boss đợi, để không ai phải né hai cú lao một lúc.
+func _elite_calm(s: Sim) -> bool:
+	return not s.elites.any(func(e: Elite) -> bool: return e.state in [Elite.AIM, Elite.RUSH])
 
 func _land(s: Sim) -> void:
 	state = WALK
@@ -236,6 +240,11 @@ func _close(s: Sim) -> void:
 		fury = clampf((hp / hp_max - low) / (1.0 - low), 0.0, 1.0)
 	if _team >= 2:  # đội 3, 4 người bị bào mòn lâu hơn: tiếp tế 1 Medkit mỗi lần Boss sang giai đoạn
 		s.drop(1, s.arena.supply + Vector2(0, -20))
+	if stage == 2 or s.diff == 2:
+		var e := s.spawn_elite()
+		if _team == 0:
+			e.hp_max *= 0.6
+			e.hp = e.hp_max
 	_combo = 0
 	_charge_cd = 7.0 if stage == 2 else 2.0
 	Net.send_event(["bstage", stage, fury])
@@ -288,6 +297,9 @@ func _crush(s: Sim) -> void:
 	for z in s.zs:
 		if z.pos.distance_to(pos) < 48.0:
 			s.harm(z, 999, -1, 0.0, z.pos)
+	for e: Elite in s.elites.duplicate():
+		if e.pos.distance_to(pos) < 54.0:
+			e.crush(s)
 	_crack(Tuning.CRANE_DAZE, Tuning.BOSS_OPEN)
 
 func aux() -> PackedByteArray:

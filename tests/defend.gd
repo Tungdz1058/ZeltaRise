@@ -54,8 +54,10 @@ func _defend() -> void:
 	s.booms.append([0.0, Arena.GEN + Vector2(30, 0), -1])
 	s.ps[1].flags = 0
 	run(s, 0.1)
-	ok(s.gen.hp <= 900 - Tuning.GEN_BOOM + 1, "Nổ cạnh máy thì máy mất nhiều máu")
+	ok(s.gen.hp <= 900 - Tuning.GEN_BOOM * s.by_team(Tuning.GEN_TAKEN_K) + 1, "Nổ cạnh máy thì máy mất nhiều máu")
 	zed(s, Vector2(700, 305))
+	s.job.wave = 2
+	s.job._overs = 9
 	s.hold = 0.05
 	ev.clear()
 	run(s, 0.2)

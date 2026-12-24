@@ -89,9 +89,10 @@ func _draw() -> void:
 	for n: Array in globs:
 		var k: float = n[3] / n[2]
 		var at: Vector2 = n[0].lerp(n[1], k) - Vector2(0, 12 + sin(k * PI) * 26.0)
-		draw_circle(at, 4.5, Color("3f6a1e"))
-		draw_circle(at, 3.4, Color("a8e83c"))
-		draw_circle(at - Vector2(1, 1), 1.4, Color("f0ffb0"))
+		var tint: Color = n[4] if n.size() > 4 else Color("a8e83c")
+		draw_circle(at, 4.5, tint.darkened(0.55))
+		draw_circle(at, 3.4, tint)
+		draw_circle(at - Vector2(1, 1), 1.4, tint.lightened(0.6))
 	for r: Array in rings:
 		var u: float = 1.0 - pow(1.0 - r[1], 2.0)
 		draw_set_transform(r[0], 0.0, Vector2(1.0, 0.72))

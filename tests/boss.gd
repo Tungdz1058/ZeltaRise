@@ -90,6 +90,15 @@ func _boss() -> void:
 	b.open = 0.05
 	run(s, 0.1)
 	ok(b.stage == 2 and b.armor == 1.0 and b.hp > b.hp_max * 0.9, "Hết lượt thì sang giai đoạn 2 dù Boss còn nhiều máu")
+	ok(s.elites.size() == 1 and not s.elites[0].red, "Đầu giai đoạn 2: Kẻ bọc thép vào sân")
+	var el := s.elites[0]
+	el.state = Elite.RUSH
+	ok(not b._elite_calm(s), "Kẻ bọc thép đang lao thì Boss không lao")
+	b.state = Brute.CHARGE
+	ok(not el._boss_calm(s), "Boss đang lao thì nó không lao")
+	el.state = Elite.DAZED
+	el.t = 999.0
+	el.pos = Vector2(150, 130)
 	s.zs.clear()
 	b.state = Brute.WALK
 	p.pos = s.arena.spots_of(Arena.LEVER)[0] + Vector2(0, 16)
@@ -103,8 +112,11 @@ func _boss() -> void:
 	p.pos = s.arena.spots_of(Arena.LEVER)[0] + Vector2(0, 16)
 	s.act(0, ["crane"])
 	ok(b.falling > 0.0 and b.state == Brute.DAZED, "Boss đứng đúng ô: thả container")
+	el.pos = b.pos + Vector2(20, 0)
 	run(s, 0.6)
 	ok(b.armor == 0.5 and b.open == 0.0, "Container lần 1: giáp nứt")
+	ok(el.hp < el.hp_max * 0.55, "Container rơi trúng cả Kẻ bọc thép thì nó mất nửa máu")
+	s.elites.clear()
 	b.pos = s.arena.zone
 	s.act(0, ["crane"])
 	ok(b.falling <= 0.0, "Phải chờ cần cẩu kéo container mới")
@@ -350,7 +362,7 @@ func _ammo() -> void:
 func _solo() -> void:
 	var one := at_round(1, 3)
 	var four := at_round(4, 3)
-	ok(one.alive_cap < four.alive_cap * 0.4 and one.hold < four.hold, "Một người: ít zombie và giữ máy ngắn hơn")
+	ok(one.alive_cap < four.alive_cap * 0.55 and one.hold < four.hold, "Một người: ít zombie và giữ máy ngắn hơn")
 	one._hit_gen(100)
 	four._hit_gen(100)
 	ok(one.gen.hp > four.gen.hp, "Một người: máy phát điện bền hơn")

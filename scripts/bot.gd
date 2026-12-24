@@ -41,9 +41,9 @@ func think() -> Dictionary:
 			bd = d
 			near = v
 	if _human:
-		if near != _seen:
+		if near != _seen:  # đang bị vây sát thì đổi mục tiêu ngay, không phải giật mình lại từ đầu
+			_lock = maxf(_lock, 0.0) if near and _seen and bd < 80.0 else 0.32
 			_seen = near
-			_lock = 0.32
 		_lock -= g.get_process_delta_time()
 		_err = lerpf(_err, randf_range(-0.5, 0.5) * _clumsy, 0.06)
 		if near and (_lock > 0.0 or bd > 205.0):
@@ -74,6 +74,10 @@ func think() -> Dictionary:
 	if goal != Vector2.INF and goal.distance_to(g.pos) < 20.0:
 		o.use = true
 		return o
+	if goal == Vector2.INF and g.mag + g.reserve < 20:  # sắp hết đạn thì đi nhặt, dù ở xa
+		for s: Sprite2D in g.drops.values():
+			if s.frame == 0 and (goal == Vector2.INF or s.position.distance_to(g.pos) < goal.distance_to(g.pos)):
+				goal = s.position
 	if goal == Vector2.INF:
 		for s: Sprite2D in g.drops.values():
 			if s.position.distance_to(g.pos) < 160.0 and s.frame < 5 and not (s.frame == 2 and me.marks & Skills.M_CORE):
@@ -96,15 +100,26 @@ func think() -> Dictionary:
 				return o
 		if g.phase == Sim.PLAY and g.round_no == 2:
 			goal = _line_goal(o)
-			if o.tap:
+			if o.tap or o.use:
 				return o
 		if g.phase == Sim.PLAY and g.round_no == 4:
 			goal = _cellar_goal(o, bd)
 			if o.tap:
 				return o
-		if g.defending():
+		if goal == Vector2.INF and g.phase == Sim.PLAY and not g.boss:  # đồng đội đang làm nhiệm vụ thì tới gần mà bảo vệ
+			for x: Actor in g.actors.values():
+				if not x.me and x.on and x.state == Sim.NORMAL and x.flags & Sim.F_DUTY and x.position.distance_to(g.pos) > 75.0:
+					goal = x.position
+		if g.defending() and g.aux[4] > 0:
+			var v := g.arena.spots_of(Arena.VALVE)[g.aux[4] - 1]
+			if _mine_to_do(v):
+				o.use = g.use_target() == "valve" and (g.mine().hp > 45 or not _danger())
+				if o.use:
+					return o
+				goal = _beside(v)
+		if g.defending() and goal == Vector2.INF:
 			goal = Arena.GEN + Vector2.from_angle(TAU * Net.my_slot / 4.0 + 0.6) * Vector2(44, 28)
-			if g.use_target() == "fix" and (g.gen.frac < (0.7 if _human else 0.85) or g.aux[1] > 0) and bd > (30.0 if g.aux[1] > 0 else 80.0 if _human else 60.0):
+			if g.use_target() == "fix" and g.gen.frac < (0.7 if _human else 0.85) and bd > (80.0 if _human else 60.0):
 				o.use = true
 				o.tap = _t % 30 == 0
 				return o
@@ -115,13 +130,21 @@ func think() -> Dictionary:
 	var step := g.arena.next_step(_flow, g.pos) - g.pos
 	if step.length() > 3.0:
 		o.move = step.normalized()
-	if push.length() > 0.4:
+	if push.length() > 0.4 and not (g.mag + g.reserve == 0 and goal != Vector2.INF and _t % 90 < 45):
 		o.move = (o.move * 0.5 + push).normalized()
 		if bd < 20.0 and _dodge <= 0:
 			o.dodge = true
 			_dodge = 80
 	_avoid(o)
 	return o
+
+## Thứ tự gần một chỗ so với đồng đội: 0 là gần nhất.
+func _rank(at: Vector2) -> int:
+	var n := 0
+	for x: Actor in g.actors.values():
+		if not x.me and x.on and x.state == Sim.NORMAL and x.position.distance_to(at) < g.pos.distance_to(at) - 0.5:
+			n += 1
+	return n
 
 func _danger() -> bool:
 	for v: Game.ZV in g.zv.values():
@@ -164,10 +187,31 @@ func _line_goal(o: Dictionary) -> Vector2:
 		if best != Vector2.INF and _mine_to_do(best):
 			o.tap = g.use_target() == "part" and _t % 20 == 0
 			return best
+		if g.aux[5] == Mission.CAGE + 1:
+			var at := g.arena.spots_of(Arena.HOLD)
+			for k in 2:
+				var mine_one := g.online() <= 2 and _mine_to_do(at[k]) and not g.aux[7] & (1 << k) or g.online() > 2 and _rank(at[0]) == k
+				if g.online() > 2 and _rank(at[0]) > 1 and _rank(at[1]) == 0:
+					mine_one = k == 1
+				if mine_one:
+					o.use = g.use_target() == "hold" and g.near_spot(Arena.HOLD) == k and (g.mine().hp > 45 or not _danger())
+					return _beside(at[k])
+		elif g.gear.visible:
+			var lead := Vector2(signf(g.arena.belt[g.arena.cell(g.gear.position)] * g.arena.belt_dir) * 30.0, 0)
+			o.tap = g.use_target() == "catch" and _t % 6 == 0
+			if _mine_to_do(g.gear.position):
+				return g.gear.position + lead
+		elif g.aux[5] == Mission.BOARD + 1:
+			for v: Game.ZV in g.zv.values():
+				if v.kind == 5:
+					return v.node.position
 		return Vector2.INF
 	if g.aux[0] == 1:
 		if not _mine_to_do(bench):
 			return Vector2.INF
+		if g.use_target() == "weld":
+			o.use = g.mine().hp > 45 or not _danger()
+			return _beside(bench)
 		o.tap = g.use_target() == "fit" and _t % 15 == 0
 		return _beside(bench)
 	if g.aux[0] == 3:
@@ -175,12 +219,16 @@ func _line_goal(o: Dictionary) -> Vector2:
 			if s.frame == 6:
 				return s.position
 	var b := Vector2.INF
-	for at: Vector2 in g.arena.spots_of(Arena.BUTTON):
-		if b == Vector2.INF or at.distance_to(g.pos) < b.distance_to(g.pos):
-			b = at
 	for w: EliteView in g.elites.values():
+		if not w.red:
+			continue
+		for at: Vector2 in g.arena.spots_of(Arena.BUTTON):  # đứng ở nút xa nó hơn, để nó phải đi ngang qua ô
+			if b == Vector2.INF or at.distance_to(w.position) > b.distance_to(w.position):
+				b = at
 		if w.position.distance_to(g.arena.press) < Tuning.PRESS_ZONE - 6.0 and g.use_target() == "button":
 			o.tap = _t % 10 == 0
+	if b == Vector2.INF:
+		return b
 	return _beside(b) if _mine_to_do(b) else Vector2.INF
 
 func _cellar_goal(o: Dictionary, bd: float) -> Vector2:
@@ -195,6 +243,9 @@ func _cellar_goal(o: Dictionary, bd: float) -> Vector2:
 		o.tap = g.use_target() == "pad" and bd > 60.0 and _t % 15 == 0
 		return _beside(pad)
 	var at := g.arena.spots_of(Arena.STATION)
+	for k in 2:
+		if g.aux[1 + k] == 1:  # giữ vòng sáng, đi lại trong đó để né
+			return _beside(at[k]) + Vector2.from_angle(_t / 60.0) * 34.0 if g.arena.sees(_beside(at[k]), _beside(at[k]) + Vector2.from_angle(_t / 60.0) * 34.0) else _beside(at[k])
 	for k in 2:
 		if g.aux[1 + k] == 0:
 			if not _mine_to_do(at[k]):

@@ -175,8 +175,11 @@ func _draw_hud() -> void:
 		line = "Máy phát điện bị phá"
 	elif defend:
 		line = "Đợt %d/3. Giữ máy phát điện thêm %d giây" % [game.aux[0] + 1, game.rest]
-		if game.aux[1] > 0:
-			line = "MÁY QUÁ TẢI! Sửa máy để xả áp, còn %d giây" % game.aux[1]
+		if game.aux[3] > 0:
+			line = "Nghỉ %d giây trước đợt %d. Nạp đạn, cứu nhau, sửa máy" % [game.aux[3], game.aux[0] + 1]
+		if game.aux[4] > 0:
+			line = "MÁY QUÁ TẢI! Vặn van đang sáng, còn %d giây" % game.aux[1]
+			_pointer(game.arena.spots_of(Arena.VALVE)[game.aux[4] - 1], s, Color("ff7a4a"), "Van")
 			_bar(Rect2(s.x * 0.5 - 150, 96, 300, 6), game.aux[2] / 255.0, UI.HOT)
 		var k := game.gen.frac
 		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
@@ -197,6 +200,8 @@ func _draw_hud() -> void:
 				left += 1
 				_pointer(at[k], s, Color("ff9a5a"), "Cầu dao")
 		line = "Còn %d cầu dao chưa bật" % left
+		if game.aux[4] > 0:
+			line = "CÒI HÚ! Cả đàn đang tới" + (". Thang máy sẽ xuống sau %d giây" % game.aux[4] if left == 0 else "")
 		if game.aux[3] > 0:
 			line = "Cầm cự! Thang máy tới sau %d giây" % game.aux[3]
 			_bar(Rect2(s.x * 0.5 - 150, 78, 300, 8), 1.0 - game.aux[3] / Tuning.CALL_TIME, UI.GREEN)
@@ -358,8 +363,21 @@ func _prompts(me: Actor, s: Vector2) -> void:
 				"part":
 					t = "Bấm %s để mang linh kiện. Khi mang thì không bắn được" % Settings.key_name("use")
 				"putdown":
-					t = "Mang về bàn máy, hoặc bấm %s để đặt xuống" % Settings.key_name("use")
+					t = "Mang về bàn máy, hoặc bấm %s để ném cho đồng đội" % Settings.key_name("use")
 					c = Color("7be0ff")
+				"catch":
+					t = "Bấm %s để CHỤP BÁNH RĂNG" % Settings.key_name("use")
+					c = UI.GREEN
+				"hold":
+					t = "%s và đứng yên để giữ cần gạt" % _use_text()
+					c = Color("7be0ff")
+				"weld":
+					t = "%s và đứng yên để hàn" % _use_text()
+					c = Color("7be0ff")
+				"valve":
+					t = "%s và đứng yên để vặn van" % _use_text()
+					prog = game.aux[2] / 255.0
+					c = UI.HOT
 				"fit":
 					t = "Bấm %s để ghép linh kiện" % Settings.key_name("use")
 					c = UI.HOT
@@ -432,6 +450,24 @@ func _line_line(s: Vector2) -> String:
 	var a := game.aux
 	match a[0]:
 		0:
+			if a[5] == 0:
+				return "Nghỉ một chút. Linh kiện %d/%d sắp xuất hiện" % [a[1] + 1, Tuning.PARTS]
+			if a[5] == Mission.CAGE + 1:
+				var lev := ar.spots_of(Arena.HOLD)
+				for k in 2:
+					if not a[7] & (1 << k):
+						_pointer(lev[k], s, Color("7be0ff"), "Cần gạt")
+				if a[6] > 0:
+					_bar(Rect2(s.x * 0.5 - 150, 78, 300, 8), a[6] / 255.0, Color("7be0ff"))
+				return "Lõi điện: giữ 2 cần gạt cùng lúc" + (" (cần đã giữ sẽ tự gài vài giây)" if game.online() <= 2 else "")
+			if a[5] == Mission.GEAR + 1:
+				_pointer(game.gear.position, s, Color("7be0ff"), "Bánh răng")
+				return "Bánh răng: chụp trên băng chuyền trước khi bị nghiền"
+			if a[5] == Mission.BOARD + 1:
+				for v: Game.ZV in game.zv.values():
+					if v.kind == 5:
+						_pointer(v.node.position, s, Color("7be0ff"), "Bảng mạch")
+				return "Bảng mạch: hạ con zombie đang tha nó chạy"
 			var held := false
 			for t: Actor in game.actors.values():
 				held = held or t.marks & Skills.M_CARRY != 0
@@ -440,13 +476,16 @@ func _line_line(s: Vector2) -> String:
 			for d: Sprite2D in game.drops.values():
 				if d.frame == 5:
 					_pointer(d.position, s, Color("7be0ff"), "Linh kiện")
-			return "Mang linh kiện về bàn máy (%d/%d)" % [a[1], Tuning.PARTS]
+			return "Hộ tống linh kiện về bàn máy (%d/%d)" % [a[1], Tuning.PARTS]
 		1:
 			_pointer(ar.spots_of(Arena.BENCH)[0], s, Color("7be0ff"), "Bàn máy")
-			return "Đủ linh kiện. Ghép lại ở bàn máy (%d/%d)" % [a[2] & 15, a[2] >> 4]
+			if a[6] > 0:
+				_bar(Rect2(s.x * 0.5 - 150, 78, 300, 8), 1.0 - a[6] / 255.0, Color("7be0ff"))
+				return "Một người đứng hàn, những người khác bảo vệ (%d/%d)" % [a[2] & 15, a[2] >> 4]
+			return "Ghép linh kiện ở bàn máy (%d/%d)" % [a[2] & 15, a[2] >> 4]
 		2:
 			_pointer(ar.press, s, Color("ff7a4a"), "Máy dập")
-			return "Hạ Kẻ bọc thép: bắn vào lưng, hoặc nghiền bằng máy dập"
+			return "Dụ Kẻ bọc thép vào máy dập. Bắn vào lưng để nó khuỵu lại trong ô"
 	for d: Sprite2D in game.drops.values():
 		if d.frame == 6:
 			_pointer(d.position, s, UI.GREEN, "Thẻ")
@@ -460,11 +499,20 @@ func _cellar_line(s: Vector2) -> String:
 		_pointer(ar.spots_of(Arena.PAD)[0], s, Color("ffcf5a"), "Cổng")
 		return "Đọc mã ở màn hình, rồi nhập ở cổng"
 	var at := ar.spots_of(Arena.STATION)
+	var up := 0
+	var y := 78.0
 	for k in 2:
-		if a[1 + k] == 0:
-			_pointer(at[k], s, Color("ffcf5a"), "Trạm điện")
-	if a[1] + a[2] < 2:
-		return "Nối dây 2 trạm điện (%d/2)" % (a[1] + a[2])
+		if a[1 + k] < 2:
+			_pointer(at[k], s, Color("ffcf5a"), "Trạm %d" % (k + 1))
+		else:
+			up += 1
+		if a[1 + k] == 1:
+			_bar(Rect2(s.x * 0.5 - 150, y, 300, 8), a[3 + k] / 255.0, Color("ffcf5a"))
+			y += 14.0
+	if y > 78.0:
+		return "Đứng trong vòng sáng để trạm khởi động. Người ngoài chặn đàn!"
+	if up < 2:
+		return "Nối dây 2 trạm điện (%d/2)" % up
 	return "Diệt hết đàn zombie, còn %d con" % game.left_n
 
 ## Mini game nối dây và nhập mã dùng phím số.

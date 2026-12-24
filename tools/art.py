@@ -391,3 +391,36 @@ def velvet(k):
     s.r(36,30,7,7,"6a6f78"); s.r(37,29,5,9,"6a6f78"); s.r(37,30,2,3,"c8ced8"); s.r(36,34,7,1,"d9b04a"); s.r(38,38,4,10,"2a2430"); s.r(35,41,9,5,sk); s.r(35,43,9,1,ss)
     return s.im
 a=Image.new("RGBA",(192,48)); [a.paste(velvet(k),(k*48,0)) for k in range(4)]; a.save(OUT+"/velvet.png")
+# 0.7: hàng zombie tha đồ (7) và Kẻ nhả tơ (8); đồ dùng: lồng khóa/mở, cần gạt tự do/đang giữ, van nghỉ/sáng
+def thief(bob,l,mode):
+    s=S(FW,FH); sk,ss="9aaa7c","6f8058"; by=14+bob
+    s.r(8+l[0],21,3,5-l[1],"4a3a2a"); s.r(13+l[2],21,3,5-l[3],"4a3a2a"); s.r(8,by,8,8,"7a5a34"); s.r(8,by+5,8,2,"5a4024"); s.r(5,by-2,4,8,"3f5f7a"); s.r(5,by-2,4,1,"6f9fc0"); s.r(4,by+1,2,4,ss); s.r(14,by+1,4,2,sk)
+    hx,hy=9,4+bob; s.r(hx,hy+1,8,8,sk); s.r(hx+1,hy,6,10,sk); s.r(hx,hy,8,3,"3a2a1c"); s.r(hx-2,hy+1,2,3,"3a2a1c"); s.r(hx+4,hy+4,2,2,"ffffff"); s.r(hx+7,hy+4,1,2,"ffffff"); s.r(hx+5,hy+7,3,1,"5a2030")
+    return s.outline().im
+def webber(bob,l,mode):
+    s=S(FW,FH); sk,ss="b8b0c4","857c96"; by=13+bob
+    for i,(x,d) in enumerate(((3,0),(6,1),(15,1),(18,0))): s.r(x+l[i%4]//2,18+d,2,8-d-(l[1] if i%2 else 0),ss)
+    s.r(5,by+2,14,7,sk); s.r(4,by+4,16,4,sk); s.r(5,by+7,14,2,ss); s.r(9,by+3,6,3,"e8e4f0")
+    hx=9+(2 if mode==2 else 0); hy=3+bob; s.r(hx,hy+2,9,8,sk); s.r(hx+1,hy+1,7,10,sk); [s.r(hx+x,hy+y,2,2,"c04aff") for x,y in((3,3),(6,3),(4,6),(7,6))]
+    if mode: s.r(hx+6,hy+8,5,4,"f2eefc"); s.r(hx+7,hy+9,3,2,"ffffff")
+    return s.outline().im
+z9=Image.new("RGBA",(FW*6,FH*9)); z9.paste(z7,(0,0))
+for r,fn in ((7,thief),(8,webber)):
+    f=[fn(-(i%2),RUN[i],0) for i in range(4)]+[fn(1,(0,0,0,0),1),fn(0,(1,0,-1,1),2)]
+    for i,x in enumerate(f): z9.paste(x,(i*FW,r*FH))
+z9.save(OUT+"/zombies.png")
+def fixt3(k):
+    s=S(32,72); b=70
+    if k<2:
+        s.r(2,b-8,28,6,"3b414b"); s.r(2,b-8,28,1,"6a737e"); s.r(2,b-38,28,3,"59626f"); s.r(2,b-38,28,1,"98a1aa")
+        if k==0: s.r(11,b-24,10,14,"22282e"); s.r(13,b-22,6,10,"7be0ff"); s.r(14,b-21,2,8,"e6fbff"); [s.r(x,b-36,2,29,"87909b") for x in range(3,30,5)]; s.r(13,b-20,7,6,"c29a35"); s.r(15,b-18,3,2,"2f2d31")
+        else: [s.r(x,b-36,2,29,"87909b") for x in (3,28)]; s.r(0,b-34,3,24,"59626f"); s.r(29,b-34,3,24,"59626f")
+    if k in(2,3):
+        s.r(8,b-14,16,12,"59626f"); s.r(8,b-14,16,2,"98a1aa"); s.r(11,b-9,10,3,"c29a35"); s.r(14,b-17,4,4,"2f2d31")
+        if k==2: s.r(15,b-34,3,18,"98a2b0"); s.r(13,b-38,7,6,"7be0ff"); s.r(14,b-37,2,2,"e6fbff")
+        else: s.r(17,b-22,3,6,"98a2b0"); s.r(20,b-25,3,5,"98a2b0"); s.r(22,b-29,7,6,"7dffa8"); s.r(23,b-28,2,2,"e6ffee")
+    if k>=4:
+        c,h=("d8323a","ff8a80") if k==5 else ("8a4a42","b06a5e"); s.r(13,b-30,6,28,"6a737e"); s.r(13,b-30,2,28,"9aa5b0"); s.r(9,b-6,14,4,"454c55"); s.r(10,b-14,12,4,"454c55")
+        s.r(6,b-46,20,18,c); s.r(4,b-42,24,10,c); s.r(6,b-46,20,2,h); s.r(11,b-42,10,10,"15131c"); s.r(14,b-46,4,18,c); s.r(4,b-39,24,4,c); s.r(14,b-39,4,4,"f0c04a")
+    return s.outline().im
+a=Image.new("RGBA",(32*21,72)); a.paste(Image.open(OUT+"/fixtures.png"),(0,0)); [a.paste(fixt3(k),((15+k)*32,0)) for k in range(6)]; a.save(OUT+"/fixtures.png")

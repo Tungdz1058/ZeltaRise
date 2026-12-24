@@ -6,7 +6,7 @@ const W := 64
 const H := 44
 const T := 16
 enum { FLOOR, WALL, CRATE, RED, BLUE, MACHINE, BOX, VOID, POLE, FIX, BARS }  # FIX: chỗ đặt cầu dao, hộp điện, bàn...
-enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION }                 # loại đồ dùng trong `spots`
+enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION, CAGE, HOLD, VALVE }                 # loại đồ dùng trong `spots`
 const PENS := [Color(1.08, 1.0, 0.88), Color(1.12, 1.0, 0.84), Color(0.88, 1.04, 1.06), Color.WHITE, Color(0.8, 0.88, 1.1), Color(0.95, 1.05, 0.92)]
 const GEN_SIZE := Vector2(25, 14)
 const GEN := Vector2(512, 356)   # chân máy phát điện giữa tầng 3
@@ -23,7 +23,7 @@ var has_gen := false
 var belt_dir := 1               # băng chuyền đang chạy xuôi hay ngược
 var press := Vector2.ZERO       # tầng 2: máy dập lớn
 var stamps: Array[Vector2] = [] # tầng 2: máy dập nhỏ trên băng chuyền
-var part_spots: Array = []      # tầng 2: 3 nhóm chỗ đặt linh kiện
+const BELT_ROWS := [11, 18, 25, 32]  # tầng 2: mép giữa của 4 băng chuyền
 var bars: Array[Vector2] = []   # tầng 4: các ô bị cổng chắn
 var dark := false
 var supply := Vector2.ZERO      # chỗ đồ tiếp tế
@@ -190,13 +190,14 @@ func _line() -> void:  # Dây chuyền: băng chuyền đổi chiều xen kẽ
 	_put([[17, 7, RED], [30, 7, CRATE], [31, 7, CRATE], [50, 7, BLUE], [51, 7, CRATE], [24, 36, CRATE], [25, 36, RED], [45, 36, CRATE], [46, 36, CRATE], [8, 37, BLUE]])
 	_gate([[34, 5], [58, 6], [3, 13], [59, 20], [3, 20], [3, 27], [59, 28], [4, 36], [28, 37], [50, 37]])
 	_spot(BENCH, 12, 8)
-	_spot(BUTTON, 37, 16)
+	_spot(BUTTON, 27, 16)
 	_spot(BUTTON, 37, 19)
 	press = Vector2(32.5, 18) * T
 	for c: Array in [[20, 11], [44, 11], [15, 25], [49, 25], [32, 32]]:
 		stamps.append(Vector2(c[0], c[1]) * T)
-	for g: Array in [[[57, 9], [57, 16], [57, 22]], [[5, 22], [31, 30], [5, 29]], [[20, 38], [45, 35], [31, 38]]]:
-		part_spots.append(g.map(func(c: Array) -> Vector2: return cell_pos(c[1] * W + c[0])))
+	_spot(CAGE, 52, 20)
+	_spot(HOLD, 46, 20)
+	_spot(HOLD, 58, 20)
 	supply = Vector2(32, 24.6) * T
 	for l: Array in [[12, 8], [32, 8.5], [52, 8.5], [12, 22], [32, 22], [52, 22], [12, 36], [32, 34], [52, 34]]:
 		_lamp(l[0], l[1], 0.42, Color("ffd08a"))
@@ -222,6 +223,8 @@ func _engine() -> void:  # Phòng máy: 4 phòng góc, máy phát điện ở gi
 	for x in range(28, 36):
 		deco[19 * W + x] = 4
 		deco[25 * W + x] = 4
+	for v: Array in [[23, 17], [41, 17], [23, 28], [40, 28]]:
+		_spot(VALVE, v[0], v[1])
 	supply = Vector2(512, 398)
 	for l: Array in [[14, 11], [49, 11], [14, 33], [49, 33]]:
 		_lamp(l[0], l[1])

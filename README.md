@@ -2,7 +2,7 @@
 
 Game 2D pixel art bắn zombie co-op tối đa 4 người, bối cảnh đấu trường hậu tận thế. Làm bằng Godot 4.7.2 và GDScript.
 
-**Trạng thái:** bản 0.6. Co-op qua IP, tự vào lại khi rớt mạng, 4 nhân vật có kỹ năng riêng, 6 loại zombie, 5 tầng với nhiệm vụ và mini game riêng, Boss 3 giai đoạn, bỏ phiếu độ khó, MC dẫn chuyện, xưởng chế tạo và nâng cấp đội, Phoenix Core, file lưu, bảng cài đặt.
+**Trạng thái:** bản 0.7. Co-op qua IP, tự vào lại khi rớt mạng, 4 nhân vật có kỹ năng riêng, 8 loại zombie, 5 tầng với nhiệm vụ buộc cả đội phối hợp và mini game riêng, Boss 3 giai đoạn, bỏ phiếu độ khó, MC dẫn chuyện, xưởng chế tạo và nâng cấp đội, Phoenix Core, file lưu, bảng cài đặt.
 
 Thay đổi từng bản: xem [CHANGELOG.md](CHANGELOG.md).
 

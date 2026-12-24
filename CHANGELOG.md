@@ -1,5 +1,44 @@
 # Nhật ký thay đổi
 
+## 0.7.0 (2026-12-25): Phối hợp, một người làm thì cả đội phải bắn
+
+### Thêm
+- **Luật phối hợp ở mọi tầng.** Người đang làm nhiệm vụ có biểu tượng trên đầu và bị zombie nhắm tới. Đàn zombie kéo tới đúng lúc có người làm. Hạ zombie ở gần người đó được cộng điểm đóng góp.
+- **Tầng 2, ba linh kiện với ba cách lấy**, thứ tự xáo mỗi ván, mỗi lần chỉ ra một món:
+  - Lõi điện: hai người giữ hai cần gạt cùng lúc 3 giây để mở lồng.
+  - Bánh răng: chụp trên băng chuyền trước khi máy dập nghiền mất.
+  - Bảng mạch: hạ **Kẻ tha đồ** đang ôm nó chạy trốn.
+- **Ném linh kiện** cho đồng đội bằng phím E.
+- **Hàn** sau mỗi bước ghép: đứng yên giữ E, mỗi bước kéo một đàn tới.
+- **Kẻ bọc thép đỏ** ở tầng 2: súng không làm nó mất máu, chỉ máy dập mới giết được. Bắn đủ vào lưng thì nó khuỵu 2,4 giây để cả đội canh máy dập.
+- **Tầng 3, bốn van xả áp** ở bốn góc: máy quá tải thì một van sáng lên, một người chạy tới vặn, cả đội che. Quãng nghỉ giữa hai đợt có tiếp tế.
+- **Tầng 4, trạm điện phải khởi động** khoảng 20 giây và chỉ chạy khi có người đứng trong vòng sáng.
+- **Kẻ nhả tơ:** bắn tơ làm chậm và cấm lăn 3 giây.
+- **Boss:** một Kẻ bọc thép ra ở đầu giai đoạn 2. Nó không lao cùng lúc với Boss, và container thả trúng thì nó mất nửa máu.
+- Bản thiết kế `design/0.7-phoi-hop.md`, thêm lời dẫn mới của Maestro Velvet.
+
+### Sửa
+- **Lỗi còi hú ở cầu dao cuối cùng của tầng 1** bị đợt chờ thang máy đè mất. Nay còi có 10 giây riêng rồi thang máy mới bắt đầu đếm 30 giây.
+- **Mang linh kiện khó hơn:** đi chậm, không bắn, không lăn, bị zombie nhắm tới. Bù lại, nhận ít hơn 30% sát thương và Kẻ vồ không nhắm tới.
+- **Tầng 3:** ba đợt có giờ riêng 40, 50 và 60 giây, nghỉ 10 giây giữa hai đợt. Quá tải 1, 1 và 2 lần.
+- **Tầng 4:** đàn zombie đông hơn hẳn, trạm thứ hai gọi thêm Kẻ bọc thép.
+- **Chơi một mình** được cân lại: tầng 1 tới 4 đông zombie hơn trước, đổi lại cần gạt tự gài 9 giây và ít zombie đặc biệt hơn.
+- **Bản chạy thử nhanh `--speed`** nay giữ đúng bước mô phỏng 1/60 giây. Trước đây đạn nhảy qua zombie đứng sát nên số đo độ khó khi chơi đơn bị sai.
+
+### Xóa
+- Ba thùng linh kiện để sẵn ở tầng 2.
+- Xả áp bằng cách sửa máy ở tầng 3, thay bằng bốn van.
+- Việc máy dập trừ máu Kẻ bọc thép theo số máu cố định, thay bằng số lần nghiền.
+
+### Cách sử dụng
+- Bấm **E** để chụp bánh răng, nhặt linh kiện, ném cho đồng đội theo hướng chuột. Đứng ở bàn máy thì E là đặt xuống.
+- Giữ **E** để giữ cần gạt, hàn và vặn van.
+- Chi tiết từng tầng: xem `HUONG_DAN.md`.
+
+### Lưu ý
+- Không chơi chung được với bản 0.6. Cả nhóm cần cập nhật. File lưu cũ vẫn dùng được.
+- Các đòn mới của Boss (nhảy bổ, lao đón đầu, sóng xung kích, chuỗi 3 đòn, vùng lửa) dời sang bản 0.8.
+
 ## 0.6.0 (2026-12-24): Maestro Velvet, nhiệm vụ từng tầng, zombie mới và độ khó
 
 ### Thêm

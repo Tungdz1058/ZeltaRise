@@ -93,7 +93,7 @@ class Warns extends Node2D:
 	func _draw() -> void:
 		for w: Array in list:
 			var k: float = w[4] / w[3]
-			var c := Color("ff4a3a") if w[0] != 4 else Color("a8e83c")  # axit màu xanh lá
+			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0")  # axit xanh lá, tơ trắng
 			if w[0] == 1:
 				var side: Vector2 = w[2].orthogonal().normalized() * 20.0
 				var a: Vector2 = w[1]

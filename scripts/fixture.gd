@@ -13,7 +13,7 @@ func setup(i: int) -> void:
 	position = game.arena.spots[i][1] + Vector2(0, 6)
 	idx = game.arena.spots_of(kind).find(game.arena.spots[i][1])
 	_spr.texture = load("res://assets/img/fixtures.png")
-	_spr.hframes = 15
+	_spr.hframes = 21
 	_spr.offset = Vector2(0, -34)
 	add_child(_spr)
 	_light.texture = load("res://assets/img/light.png")
@@ -34,7 +34,13 @@ func live() -> bool:
 		Arena.LEVER:
 			return a & 8 != 0
 		Arena.BENCH:
-			return a < 2
+			return a == 1 and game.aux[6] == 0
+		Arena.CAGE:
+			return a == 0 and game.aux[5] == Mission.CAGE + 1
+		Arena.HOLD:
+			return a == 0 and game.aux[5] == Mission.CAGE + 1 and not game.aux[7] & (1 << idx)
+		Arena.VALVE:
+			return game.aux[4] == idx + 1
 		Arena.BUTTON:
 			return a >= 2 and game.aux[3] == 0
 		Arena.SCREEN, Arena.PAD:
@@ -62,6 +68,15 @@ func _process(dt: float) -> void:
 		Arena.CRAFT, Arena.UPGRADE:
 			_spr.frame = 7 if kind == Arena.CRAFT else 8
 			c = Color("ffcf8a")
+		Arena.CAGE:
+			_spr.frame = 15 if on else 16
+			c = Color("7be0ff")
+		Arena.HOLD:
+			_spr.frame = 18 if game.aux[0] == 0 and game.aux[5] == Mission.CAGE + 1 and game.aux[7] & (1 << idx) else 17
+			c = Color("7be0ff")
+		Arena.VALVE:
+			_spr.frame = 20 if on else 19
+			c = Color("ff5a3a")
 		Arena.BENCH:
 			_spr.frame = 9
 			c = Color("7be0ff")
@@ -75,7 +90,7 @@ func _process(dt: float) -> void:
 			_spr.frame = 12
 			c = Color("ffcf5a")
 		Arena.STATION:
-			_spr.frame = 14 if game.aux[1 + idx] else 13
+			_spr.frame = 14 if game.aux[1 + idx] == 2 or game.aux[1 + idx] == 1 and fmod(_t, 0.4) < 0.2 else 13
 			c = Color("ffe9a0") if game.aux[1 + idx] else Color("ff7a4a")
 	_light.color = c
 	_light.energy = 0.5 + 0.15 * sin(_t * 4.0) if on or kind == Arena.SWITCH else 0.0
@@ -88,7 +103,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 11.0, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO)
-	if live() and kind != Arena.POLE_AT and not (kind == Arena.BENCH and game.aux[0] == 0 and not game.mine().marks & Skills.M_CARRY):  # mũi tên nhấp nhô báo chỗ có thể dùng
+	if live() and kind != Arena.POLE_AT:  # mũi tên nhấp nhô báo chỗ có thể dùng
 		var y := -58.0 + sin(_t * 4.0) * 2.5
 		draw_colored_polygon(PackedVector2Array([Vector2(-5, y), Vector2(5, y), Vector2(0, y + 6)]), Color("ffe07a"))
 	if kind == Arena.SWITCH and game.phase == Sim.PLAY and game.aux[idx] > 0 and game.aux[idx] < 255:
@@ -139,6 +154,15 @@ class Pads extends Node2D:
 				var g := fmod(_t * 0.9 + i * 0.25, 1.0)
 				draw_arc(Vector2.from_angle(i * 2.4 + 1) * 15.0, 1.0 + g * 3.0, 0, TAU, 10, Color(0.9, 1.0, 0.6, (1.0 - g) * k), 1.0)
 			draw_set_transform(Vector2.ZERO)
+		if ar.dark:  # vòng khởi động của trạm điện: phải có người đứng trong
+			var st := ar.spots_of(Arena.STATION)
+			for i in 2:
+				if game.aux[1 + i] != 1:
+					continue
+				var w := game.aux[3 + i] / 255.0
+				draw_circle(st[i], Tuning.WARM_RING, Color(1.0, 0.8, 0.35, 0.1 + 0.05 * sin(_t * 5.0)))
+				draw_arc(st[i], Tuning.WARM_RING, 0, TAU, 56, Color(1.0, 0.8, 0.35, 0.45), 1.5)
+				draw_arc(st[i], Tuning.WARM_RING, -PI / 2, -PI / 2 + TAU * w, 56, Color(1.0, 0.88, 0.5, 0.95), 4.0)
 		if ar.press != Vector2.ZERO:
 			var hot := game.aux[0] >= 2
 			var pc := Color("ff7a4a") if hot else Color("8a7a4a")

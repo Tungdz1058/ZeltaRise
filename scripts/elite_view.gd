@@ -3,6 +3,7 @@ extends Node2D
 ## Hình Kẻ bọc thép. Vòng cung sáng dưới đất chỉ hướng mặt giáp.
 var trail: Array = []
 var state := 0
+var red := false
 var face := 0.0
 var hp := 1.0
 var _t := 0.0
@@ -39,13 +40,13 @@ func _process(dt: float) -> void:
 	_spr.frame = f
 	_spr.flip_h = cos(face) < 0.0
 	_spr.position.x = randf_range(-1, 1) if state in [Elite.SLAM, Elite.AIM] else 0.0
-	_spr.self_modulate = Color(1 + _flash, 1 + _flash * 0.6, 1 + _flash * 0.6)
+	_spr.self_modulate = Color(1.5 + _flash, 0.62 + _flash, 0.5 + _flash) if red else Color(1 + _flash, 1 + _flash * 0.6, 1 + _flash * 0.6)
 	queue_redraw()
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.6))
 	draw_circle(Vector2.ZERO, 16.0, Color(0, 0, 0, 0.38))
-	var c := Color("ffcf4a") if state == Elite.DAZED else Color("9fc4d8")
+	var c := Color("ffcf4a") if state == Elite.DAZED else Color("ff7a4a") if red else Color("9fc4d8")
 	draw_arc(Vector2.ZERO, 23.0, face - 1.5, face + 1.5, 20, Color(c, 0.95), 3.5)
 	draw_arc(Vector2.ZERO, 23.0, face + PI - 0.9, face + PI + 0.9, 14, Color("ff5a3a", 0.75), 1.5)
 	draw_set_transform(Vector2.ZERO)

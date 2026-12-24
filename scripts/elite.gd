@@ -13,6 +13,10 @@ var face := PI / 2     # hướng mặt giáp
 var state := DAZED
 var t := 1.2
 var siege := false     # nhắm vào máy phát điện
+var red := false       # giáp đỏ ở tầng 2: chỉ máy dập làm mất máu, bắn lưng thì khuỵu
+var stagger := 0.0
+var crushes := 2
+var _kneel_cd := 0.0
 var slow := 0.0
 var dir := Vector2.DOWN
 var _slam_cd := 1.0
@@ -33,6 +37,8 @@ func step(s: Sim, dt: float) -> void:
 	_tick += 1
 	_slam_cd -= dt
 	_rush_cd -= dt
+	_kneel_cd -= dt
+	stagger = maxf(0.0, stagger - dt * 12.0)
 	slow = maxf(0.0, slow - dt)
 	t -= dt
 	match state:
@@ -53,11 +59,24 @@ func step(s: Sim, dt: float) -> void:
 			if t <= 0.0:
 				state = WALK
 
+func make_red(s: Sim) -> void:
+	red = true
+	crushes = s.by_team(Tuning.RED_HITS)
+
+## Boss đang lao thì nó không lao cùng lúc.
+func _boss_calm(s: Sim) -> bool:
+	return s.boss == null or not s.boss.state in [Brute.AIM, Brute.CHARGE]
+
 func _goal(s: Sim) -> Vector2:
 	var lure := Skills.lure(s, pos)
 	if lure:
 		return lure.pos
 	var best := Vector2.INF
+	if red and s.job and s.job.press_cd <= 1.0:  # nút máy dập kêu: nó đi về phía người đứng ở nút bên kia ô
+		for p in s.ps:
+			if s._by(p, Arena.BUTTON) >= 0 and p.pos.distance_to(pos) > s.arena.press.distance_to(p.pos) * 0.7 \
+					and Geometry2D.get_closest_point_to_segment(s.arena.press, pos, p.pos).distance_to(s.arena.press) < Tuning.PRESS_ZONE * 1.6:
+				return p.pos
 	for p in s.ps:
 		if p.on and p.state == Sim.NORMAL and (best == Vector2.INF or p.pos.distance_squared_to(pos) < best.distance_squared_to(pos)):
 			best = p.pos
@@ -78,7 +97,7 @@ func _walk(s: Sim, dt: float) -> void:
 		t = Tuning.ELITE_SLAM_WARN * Tuning.DIFF_QUICK[s.diff]
 		Net.send_event(["btel", 0, pos, Vector2(Tuning.ELITE_SLAM_RADIUS, 0), t])
 		return
-	if not at_gen and ahead and d > 85.0 and d < 230.0 and _rush_cd <= 0.0 and s.arena.sees(pos, goal):
+	if not at_gen and ahead and d > 85.0 and d < 230.0 and _rush_cd <= 0.0 and _boss_calm(s) and s.arena.sees(pos, goal):
 		state = AIM
 		t = Tuning.ELITE_RUSH_WARN * Tuning.DIFF_QUICK[s.diff]
 		dir = Vector2.from_angle((goal - pos).angle())
@@ -143,6 +162,19 @@ func from_back(ang: float) -> bool:
 func hit(s: Sim, dmg: float) -> void:
 	if hp <= 0.0:
 		return
+	if red:
+		stagger += dmg
+		if stagger >= s.by_team(Tuning.KNEEL_NEED) and _kneel_cd <= 0.0 and state != RUSH:
+			stagger = 0.0
+			_kneel_cd = Tuning.KNEEL_CD
+			state = DAZED
+			t = Tuning.KNEEL_TIME
+			Net.send_event(["bclear"])
+			Net.send_event(["kneel", pos])
+		return
+	_lose(s, dmg)
+
+func _lose(s: Sim, dmg: float) -> void:
 	hp -= dmg
 	if hp <= 0.0:
 		s.elite_down(self)
@@ -150,4 +182,5 @@ func hit(s: Sim, dmg: float) -> void:
 func crush(s: Sim) -> void:
 	state = DAZED
 	t = 2.2
-	hit(s, hp_max * Tuning.PRESS_HURT + 1.0)
+	Net.send_event(["bclear"])
+	_lose(s, hp_max / crushes + 1.0)
