@@ -188,11 +188,11 @@ func _zombies() -> void:
 	var kinds := {}
 	for i in 200:
 		kinds[s._pick_kind()] = true
-	ok(kinds.keys() == [0], "Round 1 chỉ có zombie thường")
+	ok(not kinds.has(2) and kinds.has(3) and kinds.has(4), "Tầng 1 chưa có zombie nổ, đã có Kẻ phun axit và Kẻ vồ")
 	s.round_no = 5
 	for i in 400:
 		kinds[s._pick_kind()] = true
-	ok(kinds.size() == 3, "Round 5 có đủ 3 loại")
+	ok(kinds.size() == 5, "Tầng 5 có đủ 5 loại")
 	s = make(4)
 	s.booms.append([0.5, Vector2(100, 100), -1])
 	s.to_spawn = 0

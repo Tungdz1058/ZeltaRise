@@ -8,6 +8,7 @@ var nades: Array = []   # [từ, tới, tổng thời gian, đã qua]
 var rings: Array = []   # [vị trí, tiến độ, bán kính, màu, thời gian]
 var booms: Array = []   # [vị trí, thời gian đã nổ]
 var bits: Array = []    # [vị trí, vận tốc, thời gian, màu, cỡ]
+var globs: Array = []   # axit đang bay: [từ, tới, tổng thời gian, đã qua]
 var bolts: Array = []   # [từ, tới, tiến độ]
 const UP := Vector2(0, -9)
 
@@ -63,6 +64,9 @@ func _process(dt: float) -> void:
 	for z: Array in bolts:
 		z[2] += dt * 1.1
 	bolts = bolts.filter(func(z: Array) -> bool: return z[2] < 1.0)
+	for n: Array in globs:
+		n[3] += dt
+	globs = globs.filter(func(n: Array) -> bool: return n[3] < n[2])
 	nades = nades.filter(func(n: Array) -> bool: return n[3] < n[2])
 	for r: Array in rings:
 		r[1] += dt / r[4]
@@ -82,6 +86,12 @@ func _draw() -> void:
 		draw_circle(at, 2.5, Color(0, 0, 0, 0.35))
 		draw_circle(at - Vector2(0, 9 + sin(k * PI) * 38.0), 3.2, Color("5d7a3c"))
 		draw_circle(at - Vector2(1, 10 + sin(k * PI) * 38.0), 1.4, Color("c8e08a"))
+	for n: Array in globs:
+		var k: float = n[3] / n[2]
+		var at: Vector2 = n[0].lerp(n[1], k) - Vector2(0, 12 + sin(k * PI) * 26.0)
+		draw_circle(at, 4.5, Color("3f6a1e"))
+		draw_circle(at, 3.4, Color("a8e83c"))
+		draw_circle(at - Vector2(1, 1), 1.4, Color("f0ffb0"))
 	for r: Array in rings:
 		var u: float = 1.0 - pow(1.0 - r[1], 2.0)
 		draw_set_transform(r[0], 0.0, Vector2(1.0, 0.72))

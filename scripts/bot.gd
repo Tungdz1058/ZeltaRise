@@ -5,6 +5,7 @@ var _flow := PackedInt32Array()
 var _t := 0
 var _flow_at := Vector2.INF
 var _dodge := 0
+var _read := false
 var _stay := 360 + randi() % 120   # ở phòng nghỉ bao lâu rồi mới lên thang máy
 # --human: ngắm lệch, đổi mục tiêu chậm, chỉ bắn khi đủ gần, để đo độ khó sát với người thật hơn
 var _human := Dev.has("human")
@@ -17,8 +18,15 @@ func think() -> Dictionary:
 	_t += 1
 	_dodge -= 1
 	var o := {"move": Vector2.ZERO, "aim": g.aim, "shoot": false, "dodge": false, "reload": false, "use": false, "tap": false, "skill": false, "nade": false}
+	if me_pinned():
+		o.tap = _t % 12 == 0
+		return o
 	if g.puzzle:
-		return _solve(o)
+		if _danger():  # bỏ dở mini game để chạy, như người thật
+			g.puzzle = null
+			g._tap_lock = 0.8
+		else:
+			return _solve(o)
 	if g.phase == Sim.REST and _t % 40 == 0:
 		_shop()
 	var me := g.mine()
@@ -40,11 +48,20 @@ func think() -> Dictionary:
 		_err = lerpf(_err, randf_range(-0.5, 0.5) * _clumsy, 0.06)
 		if near and (_lock > 0.0 or bd > 205.0):
 			near = null
+	for w: EliteView in g.elites.values():
+		var d := w.position.distance_to(g.pos)
+		if d < 75.0:
+			push += (g.pos - w.position) / maxf(d, 1) * (75.0 - d) / 25.0
 	if g.boss and g.phase == Sim.PLAY and not Dev.has("idle"):
 		return _fight(o, bd, push)
 	if near and bd < 240.0 and not Dev.has("idle"):
 		o.aim = (near.node.position - g.pos).angle() + (_err if _human else randf_range(-0.06, 0.06))
 		o.shoot = true
+	elif not Dev.has("idle"):  # không có zombie gần thì bắn Kẻ bọc thép, cố nhắm lúc nó quay lưng
+		for w: EliteView in g.elites.values():
+			if w.position.distance_to(g.pos) < 230.0 and g.arena.sees(g.pos, w.position):
+				o.aim = (w.position - g.pos).angle()
+				o.shoot = true
 	if bd < 95.0 and me.ready_skill() and not Dev.has("idle") and _t % 30 == 0:
 		o.skill = true
 	if me.state == Sim.DOWNED:
@@ -59,7 +76,7 @@ func think() -> Dictionary:
 		return o
 	if goal == Vector2.INF:
 		for s: Sprite2D in g.drops.values():
-			if s.position.distance_to(g.pos) < 160.0 and not (s.frame == 2 and me.marks & Skills.M_CORE):
+			if s.position.distance_to(g.pos) < 160.0 and s.frame < 5 and not (s.frame == 2 and me.marks & Skills.M_CORE):
 				goal = s.position
 		if g.use_target() == "core":
 			o.use = true
@@ -77,9 +94,17 @@ func think() -> Dictionary:
 			if g.use_target() == "switch":
 				o.use = true
 				return o
+		if g.phase == Sim.PLAY and g.round_no == 2:
+			goal = _line_goal(o)
+			if o.tap:
+				return o
+		if g.phase == Sim.PLAY and g.round_no == 4:
+			goal = _cellar_goal(o, bd)
+			if o.tap:
+				return o
 		if g.defending():
 			goal = Arena.GEN + Vector2.from_angle(TAU * Net.my_slot / 4.0 + 0.6) * Vector2(44, 28)
-			if g.use_target() == "fix" and g.gen.frac < (0.7 if _human else 0.85) and bd > (80.0 if _human else 60.0):
+			if g.use_target() == "fix" and (g.gen.frac < (0.7 if _human else 0.85) or g.aux[1] > 0) and bd > (30.0 if g.aux[1] > 0 else 80.0 if _human else 60.0):
 				o.use = true
 				o.tap = _t % 30 == 0
 				return o
@@ -95,7 +120,88 @@ func think() -> Dictionary:
 		if bd < 20.0 and _dodge <= 0:
 			o.dodge = true
 			_dodge = 80
+	_avoid(o)
 	return o
+
+func _danger() -> bool:
+	for v: Game.ZV in g.zv.values():
+		if v.node.position.distance_to(g.pos) < 42.0:
+			return true
+	return g.warns.list.any(func(w: Array) -> bool: return w[0] != 1 and g.pos.distance_to(w[1]) < w[2].x + 6.0)
+
+func me_pinned() -> bool:
+	return g.mine().marks & Skills.M_PIN != 0
+
+## Tránh vùng báo đòn và vũng axit.
+func _avoid(o: Dictionary) -> void:
+	for w: Array in g.warns.list:
+		if w[4] < (0.35 if _human else 0.15):
+			continue
+		if w[0] == 1:
+			var side: Vector2 = w[2].orthogonal().normalized()
+			var off := side.dot(g.pos - w[1])
+			if absf(off) < 30.0 and g.pos.distance_to(w[1]) < 260.0:
+				o.move = side * (1.0 if off >= 0.0 else -1.0)
+		elif g.pos.distance_to(w[1]) < w[2].x + 8.0:
+			o.move = (g.pos - w[1]).normalized() if g.pos != w[1] else Vector2.RIGHT
+			o.dodge = _dodge <= 0 and w[4] / w[3] > 0.6
+			if o.dodge:
+				_dodge = 60
+	for x: Array in g.pools:
+		if x[1] < Tuning.ACID_TIME and g.pos.distance_to(x[0]) < Tuning.ACID_RADIUS + 4.0:
+			o.move = (g.pos - x[0]).normalized()
+
+## Tầng 2: mang linh kiện, ghép, rồi dụ Kẻ bọc thép qua máy dập.
+func _line_goal(o: Dictionary) -> Vector2:
+	var bench := g.arena.spots_of(Arena.BENCH)[0]
+	if g.mine().marks & Skills.M_CARRY:
+		return _beside(bench)
+	if g.aux[0] == 0:
+		var best := Vector2.INF
+		for s: Sprite2D in g.drops.values():
+			if s.frame == 5 and (best == Vector2.INF or s.position.distance_to(g.pos) < best.distance_to(g.pos)):
+				best = s.position
+		if best != Vector2.INF and _mine_to_do(best):
+			o.tap = g.use_target() == "part" and _t % 20 == 0
+			return best
+		return Vector2.INF
+	if g.aux[0] == 1:
+		if not _mine_to_do(bench):
+			return Vector2.INF
+		o.tap = g.use_target() == "fit" and _t % 15 == 0
+		return _beside(bench)
+	if g.aux[0] == 3:
+		for s: Sprite2D in g.drops.values():
+			if s.frame == 6:
+				return s.position
+	var b := Vector2.INF
+	for at: Vector2 in g.arena.spots_of(Arena.BUTTON):
+		if b == Vector2.INF or at.distance_to(g.pos) < b.distance_to(g.pos):
+			b = at
+	for w: EliteView in g.elites.values():
+		if w.position.distance_to(g.arena.press) < Tuning.PRESS_ZONE - 6.0 and g.use_target() == "button":
+			o.tap = _t % 10 == 0
+	return _beside(b) if _mine_to_do(b) else Vector2.INF
+
+func _cellar_goal(o: Dictionary, bd: float) -> Vector2:
+	if g.aux[0] == 0:
+		var scr := g.arena.spots_of(Arena.SCREEN)[0]
+		_read = _read or g.use_target() == "read" or Net.my_slot > 0
+		if not _read:
+			return _beside(scr)
+		var pad := g.arena.spots_of(Arena.PAD)[0]
+		if not _mine_to_do(pad):
+			return Vector2.INF
+		o.tap = g.use_target() == "pad" and bd > 60.0 and _t % 15 == 0
+		return _beside(pad)
+	var at := g.arena.spots_of(Arena.STATION)
+	for k in 2:
+		if g.aux[1 + k] == 0:
+			if not _mine_to_do(at[k]):
+				return Vector2.INF
+			o.tap = g.use_target() == "wires" and bd > 60.0 and _t % 15 == 0
+			return _beside(at[k])
+	return Vector2.INF
 
 func _shop() -> void:
 	var me := g.mine()
@@ -224,7 +330,13 @@ func _mine_to_do(at: Vector2) -> bool:
 
 func _solve(o: Dictionary) -> Dictionary:
 	var m := g.puzzle
-	if m.kind == Mini.NEEDLE:
+	if m.kind == Mini.CODE or m.kind == Mini.WIRES:
+		if _t % 40 == 0 and m.wait <= 0.0:
+			var n := int(str(g.code)[m.digits.length() % 4]) if m.kind == Mini.CODE else m.order.find(m.linked % 4) + 1
+			m.key(n if not _human or randf() > 0.06 * _clumsy else randi_range(1, 4))
+	elif m.kind == Mini.FIT:
+		o.tap = m.off() < Tuning.FIT_WIDTH * (1.5 if _human and randf() < 0.1 else 0.6)
+	elif m.kind == Mini.NEEDLE:
 		var slip := 0.02 * _clumsy if _human else 0.0
 		o.tap = absf(m.x - m.mid + randf_range(-slip, slip)) < m.width * 0.4 or _human and randf() < 0.004 * _clumsy
 	else:

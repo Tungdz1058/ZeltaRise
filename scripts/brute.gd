@@ -28,6 +28,7 @@ var need := 3
 var crane_cd := 0.0
 var falling := 0.0     # container đang rơi
 var _team := 0
+var _diff := 0
 var _slam_cd := 1.0
 var _charge_cd := 3.5
 var _rock_cd := 9.0
@@ -38,9 +39,10 @@ var _struck := {}
 var _flow := PackedInt32Array()
 var _tick := 0
 
-func _init(players: int, at: Vector2) -> void:
+func _init(players: int, at: Vector2, diff := 0) -> void:
+	_diff = diff
 	_team = clampi(players - 1, 0, 3)
-	hp_max = Tuning.BOSS_HP * Tuning.BOSS_FACTOR[_team]
+	hp_max = Tuning.BOSS_HP * Tuning.BOSS_FACTOR[_team] * Tuning.DIFF_BOSS[_diff]
 	hp = hp_max
 	need = Tuning.NEEDLE_HITS[_team]
 	pos = at
@@ -83,7 +85,7 @@ func step(s: Sim, dt: float) -> void:
 				state = WALK
 
 func quick() -> float:
-	return [1.0, 0.92, 0.9 - 0.16 * fury][stage - 1]
+	return [1.0, 0.92, 0.84 - 0.16 * fury][stage - 1] * lerpf(1.0, Tuning.DIFF_QUICK[_diff], 0.6)
 
 func _speed() -> float:
 	return (Tuning.BOSS_SPEED[stage - 1] + Tuning.BOSS_FURY_SPEED * fury) * (0.55 if slow > 0.0 else 1.0)
@@ -180,10 +182,10 @@ func _charge(s: Sim, dt: float) -> void:
 		state = WALK
 		_rest_charge()
 
-## Giai đoạn 3 lao hai lần liên tiếp rồi mới nghỉ.
+## Giai đoạn 3 lao ba lần liên tiếp rồi mới nghỉ.
 func _rest_charge() -> void:
-	_combo = (_combo + 1) % 2 if stage == 3 else 0
-	_charge_cd = 0.8 if _combo == 1 else Tuning.BOSS_CHARGE_CD[stage - 1] * quick()
+	_combo = (_combo + 1) % 3 if stage == 3 else 0
+	_charge_cd = 0.5 if _combo > 0 else Tuning.BOSS_CHARGE_CD[stage - 1] * quick()
 
 func _daze(time: float) -> void:
 	state = DAZED
@@ -290,7 +292,7 @@ func _crush(s: Sim) -> void:
 
 func aux() -> PackedByteArray:
 	var m := (1 if poles[0] else 0) | (2 if poles[1] else 0) | (4 if power_on() else 0) | (8 if crane_ready() else 0) | (16 if refills > 0 else 0)
-	return PackedByteArray([m, hits | (need << 4), int(crane_cd / Tuning.CRANE_CD * 255.0), ceili(open) if stage < 3 else 0])
+	return PackedByteArray([m, hits | (need << 4), int(crane_cd / Tuning.CRANE_CD * 255.0), ceili(open) if stage < 3 else 0, 0, 0, 0, 0])
 
 # ---------- Đòn khác ----------
 ## Ném đá vào chỗ từng người đang đứng.

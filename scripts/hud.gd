@@ -24,6 +24,7 @@ var _kbs := 0.0
 var _kb_t := 0.0
 var _dim := ColorRect.new()  # màn hình tối đi khi thang máy chạy
 var _fade := 1.0
+var mc := MC.new()
 
 func _ready() -> void:
 	show_debug = Dev.has("debug")
@@ -41,6 +42,8 @@ func _ready() -> void:
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_dim)
+	mc.game = game
+	_c.add_child(mc)
 	_big.offset_top = 120
 	_sub.offset_top = 196
 	Net.link_changed.connect(func(t: String) -> void: _link = t)
@@ -67,10 +70,11 @@ func _fit() -> void:
 func _process(dt: float) -> void:
 	_fit()
 	_ban_t -= dt
+	mc.size = _c.size
 	var dark := game.ride >= 0.0 and game.ride < 0.5
 	_fade = move_toward(_fade, 1.0 if dark else 0.0, dt * (2.2 if dark else 1.6))
 	_dim.color.a = _fade
-	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1)
+	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1) if not mc.busy() or game.phase == Sim.REST else 0.0  # MC đang nói thì chữ lớn nhường chỗ
 	_sub.modulate.a = _big.modulate.a
 	pain = maxf(0.0, pain - dt * 2.0)
 	_toast_t -= dt
@@ -158,6 +162,8 @@ func _draw_hud() -> void:
 	# Trên giữa: round
 	var defend := game.defending()
 	var head := "Tầng %d/%d: %s" % [game.round_no, Tuning.ROUNDS, Tuning.FLOORS[game.round_no]]
+	if game.diff > 0:
+		head += " (%s)" % Tuning.DIFFS[game.diff]
 	var line := "Còn %d zombie" % game.left_n
 	var ready := game.phase == Sim.REST or game.phase == Sim.CLEAR
 	if ready:
@@ -168,7 +174,10 @@ func _draw_hud() -> void:
 	elif game.phase == Sim.LOST:
 		line = "Máy phát điện bị phá"
 	elif defend:
-		line = "Giữ máy phát điện thêm %d giây" % game.rest
+		line = "Đợt %d/3. Giữ máy phát điện thêm %d giây" % [game.aux[0] + 1, game.rest]
+		if game.aux[1] > 0:
+			line = "MÁY QUÁ TẢI! Sửa máy để xả áp, còn %d giây" % game.aux[1]
+			_bar(Rect2(s.x * 0.5 - 150, 96, 300, 6), game.aux[2] / 255.0, UI.HOT)
 		var k := game.gen.frac
 		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
 		_pointer(Arena.GEN, s, UI.RED if k < 0.35 else Color("6ff2d0"), "%d%%" % int(k * 100))
@@ -187,7 +196,16 @@ func _draw_hud() -> void:
 			if game.aux[k] < 255:
 				left += 1
 				_pointer(at[k], s, Color("ff9a5a"), "Cầu dao")
-		line = "Còn %d zombie, %d cầu dao chưa bật" % [game.left_n, left]
+		line = "Còn %d cầu dao chưa bật" % left
+		if game.aux[3] > 0:
+			line = "Cầm cự! Thang máy tới sau %d giây" % game.aux[3]
+			_bar(Rect2(s.x * 0.5 - 150, 78, 300, 8), 1.0 - game.aux[3] / Tuning.CALL_TIME, UI.GREEN)
+	elif game.phase == Sim.PLAY and game.round_no == 2:
+		line = _line_line(s)
+	elif game.phase == Sim.PLAY and game.round_no == 4:
+		line = _cellar_line(s)
+	for w: EliteView in game.elites.values():
+		_pointer(w.position, s, UI.RED, "Bọc thép")
 	_txt(Vector2(0, 38), head, 24, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_txt(Vector2(0, 64), line, 18, UI.GREEN if ready else UI.HOT if defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# Trái trên: đồng đội
@@ -297,7 +315,10 @@ func _prompts(me: Actor, s: Vector2) -> void:
 	var c := UI.TEXT
 	var prog := 0.0
 	var alone: bool = game.actors.values().filter(func(x: Actor) -> bool: return x.on).size() == 1
-	if me.state == Sim.DOWNED:
+	if me.marks & Skills.M_PIN:
+		t = "BẤM %s LIÊN TỤC ĐỂ THOÁT!" % Settings.key_name("use")
+		c = UI.RED
+	elif me.state == Sim.DOWNED:
 		if alone:
 			t = "%s để tự dùng Medkit (còn %d giây)" % [_use_text(), me.bleed]
 		else:
@@ -334,6 +355,29 @@ func _prompts(me: Actor, s: Vector2) -> void:
 				"wait":
 					t = "Cần cẩu đang kéo container mới" if not game.aux[0] & 8 else "Chờ Boss đi vào ô đánh dấu rồi thả container"
 					c = UI.DIM
+				"part":
+					t = "Bấm %s để mang linh kiện. Khi mang thì không bắn được" % Settings.key_name("use")
+				"putdown":
+					t = "Mang về bàn máy, hoặc bấm %s để đặt xuống" % Settings.key_name("use")
+					c = Color("7be0ff")
+				"fit":
+					t = "Bấm %s để ghép linh kiện" % Settings.key_name("use")
+					c = UI.HOT
+				"button":
+					t = "Bấm %s để GIÁNG MÁY DẬP" % Settings.key_name("use")
+					c = UI.GREEN
+				"pressing":
+					t = "Máy dập đang nâng lên"
+					c = UI.DIM
+				"read":
+					t = "Mã mở cổng:  %s" % "  ".join(str(game.code).split("")) if game.aux[0] == 0 else "Cổng đã mở"
+					c = Color("8dff9f")
+				"pad":
+					t = "Bấm %s để nhập mã. Mã nằm ở màn hình phòng góc dưới bên trái" % Settings.key_name("use")
+					c = UI.HOT
+				"wires":
+					t = "Bấm %s để nối dây" % Settings.key_name("use")
+					c = UI.HOT
 				"shop":
 					t = "Bấm %s để mua đồ và nâng cấp" % Settings.key_name("use")
 					c = UI.HOT
@@ -383,13 +427,121 @@ func _boss_line(s: Vector2) -> String:
 			_pointer(at[k], s, Color("8fe6ff"), "Cột điện")
 	return "Đứng sau cột điện để dụ Boss lao vào (cần %d lần)" % (1 if game.boss.armor < 0.9 else 2)
 
+func _line_line(s: Vector2) -> String:
+	var ar := game.arena
+	var a := game.aux
+	match a[0]:
+		0:
+			var held := false
+			for t: Actor in game.actors.values():
+				held = held or t.marks & Skills.M_CARRY != 0
+			if held:
+				_pointer(ar.spots_of(Arena.BENCH)[0], s, Color("7be0ff"), "Bàn máy")
+			for d: Sprite2D in game.drops.values():
+				if d.frame == 5:
+					_pointer(d.position, s, Color("7be0ff"), "Linh kiện")
+			return "Mang linh kiện về bàn máy (%d/%d)" % [a[1], Tuning.PARTS]
+		1:
+			_pointer(ar.spots_of(Arena.BENCH)[0], s, Color("7be0ff"), "Bàn máy")
+			return "Đủ linh kiện. Ghép lại ở bàn máy (%d/%d)" % [a[2] & 15, a[2] >> 4]
+		2:
+			_pointer(ar.press, s, Color("ff7a4a"), "Máy dập")
+			return "Hạ Kẻ bọc thép: bắn vào lưng, hoặc nghiền bằng máy dập"
+	for d: Sprite2D in game.drops.values():
+		if d.frame == 6:
+			_pointer(d.position, s, UI.GREEN, "Thẻ")
+	return "Nhặt thẻ thang máy"
+
+func _cellar_line(s: Vector2) -> String:
+	var ar := game.arena
+	var a := game.aux
+	if a[0] == 0:
+		_pointer(ar.spots_of(Arena.SCREEN)[0], s, Color("8dff9f"), "Mã")
+		_pointer(ar.spots_of(Arena.PAD)[0], s, Color("ffcf5a"), "Cổng")
+		return "Đọc mã ở màn hình, rồi nhập ở cổng"
+	var at := ar.spots_of(Arena.STATION)
+	for k in 2:
+		if a[1 + k] == 0:
+			_pointer(at[k], s, Color("ffcf5a"), "Trạm điện")
+	if a[1] + a[2] < 2:
+		return "Nối dây 2 trạm điện (%d/2)" % (a[1] + a[2])
+	return "Diệt hết đàn zombie, còn %d con" % game.left_n
+
+## Mini game nối dây và nhập mã dùng phím số.
+func _keys_panel(m: Mini, o: Vector2) -> void:
+	if m.kind == Mini.CODE:
+		_txt(o + Vector2(0, 28), "Nhập mã bằng phím số. Backspace để xóa", 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+		for i in 4:
+			var r := Rect2(o + Vector2(112 + i * 52, 44), Vector2(42, 46))
+			_c.draw_rect(r, Color("0d1015"))
+			_c.draw_rect(r, Color("8dff9f") if i == m.digits.length() else UI.LINE, false, 2.0)
+			if i < m.digits.length():
+				_txt(r.position + Vector2(0, 35), m.digits[i], 30, Color("8dff9f"), HORIZONTAL_ALIGNMENT_CENTER, 42)
+		_txt(o + Vector2(0, 116), "Sai mã!" if m.flash < 0.0 else "Di chuyển để thoát", 15, UI.RED if m.flash < 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
+		return
+	const SIGN := ["Tròn", "Vuông", "Tam giác", "Chéo"]
+	var turn := m.linked if m.linked < 4 else 3
+	_txt(o + Vector2(0, 26), "Nối dây %s: bấm số của đầu cùng màu, cùng hình" % SIGN[turn].to_lower(), 16, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	for i in 4:
+		var y := o.y + 48 + i * 24.0
+		var l := Vector2(o.x + 96, y)
+		var r := Vector2(o.x + 306, y)
+		_plug(l, i, i == turn and m.linked < 4)
+		_plug(r, m.order[i], false)
+		_txt(r + Vector2(22, 7), str(i + 1), 19, UI.TEXT)
+		if i < m.linked:
+			_c.draw_line(l + Vector2(10, 0), Vector2(o.x + 296, o.y + 48 + m.picks[i] * 24.0), Mini.WIRE_COLORS[i], 4.0)
+	if m.flash < 0.0:
+		_txt(o + Vector2(0, 160), "Chập điện! Nối lại từ đầu", 15, UI.RED, HORIZONTAL_ALIGNMENT_CENTER, 420)
+
+## Đầu dây có cả màu và hình, để không phải phân biệt bằng mỗi màu.
+func _plug(p: Vector2, k: int, hot: bool) -> void:
+	var c: Color = Mini.WIRE_COLORS[k]
+	if hot:
+		_c.draw_circle(p, 12.0 + 1.5 * sin(Time.get_ticks_msec() / 90.0), Color(1, 1, 1, 0.3))
+	match k:
+		0:
+			_c.draw_circle(p, 8.0, c)
+		1:
+			_c.draw_rect(Rect2(p - Vector2(7, 7), Vector2(14, 14)), c)
+		2:
+			_c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -9), p + Vector2(9, 7), p + Vector2(-9, 7)]), c)
+		3:
+			_c.draw_line(p - Vector2(7, 7), p + Vector2(7, 7), c, 5.0)
+			_c.draw_line(p + Vector2(-7, 7), p + Vector2(7, -7), c, 5.0)
+
+## Ghép linh kiện: bánh răng xoay, bấm khi mấu trùng với khe.
+func _fit_panel(m: Mini, o: Vector2, key: String) -> void:
+	_txt(o + Vector2(0, 28), "Ghép linh kiện: bấm %s khi mấu trùng khe (%d/%d)" % [key, m.hits(), m.need()], 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	var p := o + Vector2(210, 100)
+	var good := m.inside()
+	_c.draw_circle(p, 58.0, Color("0d1015"))
+	_c.draw_arc(p, 54.0, 0, TAU, 48, Color("39434f"), 8.0)
+	var slot := m.mid * TAU
+	var w := Tuning.FIT_WIDTH * TAU
+	_c.draw_arc(p, 54.0, slot - w, slot + w, 12, Color("46b06d") if good else Color("2f7a4c"), 10.0)
+	var a := m.x * TAU
+	_c.draw_circle(p, 34.0, Color("59626f"))
+	for i in 8:
+		_c.draw_line(p + Vector2.from_angle(a + i * TAU / 8) * 30.0, p + Vector2.from_angle(a + i * TAU / 8) * 40.0, Color("59626f"), 9.0)
+	_c.draw_line(p + Vector2.from_angle(a) * 12.0, p + Vector2.from_angle(a) * 50.0, Color("fff3c0"), 7.0)
+	_c.draw_circle(p, 10.0, Color("22282e"))
+	if m.flash != 0.0:
+		_txt(o + Vector2(290, 106), "Khớp!" if m.flash > 0.0 else "Lệch!", 18, UI.GREEN if m.flash > 0.0 else UI.RED)
+
 ## Bảng mini game, nằm thấp để không che trận đấu.
 func _puzzle(m: Mini, s: Vector2) -> void:
 	var key := Settings.key_name("use")
 	var needle := m.kind == Mini.NEEDLE
 	var o := Vector2(s.x * 0.5 - 210, s.y * 0.5 + 92)
-	_c.draw_rect(Rect2(o, Vector2(420, 112)), Color(UI.BG, 0.94))
-	_c.draw_rect(Rect2(o, Vector2(420, 112)), UI.GREEN if m.flash > 0.0 else UI.RED if m.flash < 0.0 else UI.LINE, false, 2.0)
+	var tall: float = {Mini.FIT: 168.0, Mini.CODE: 128.0, Mini.WIRES: 168.0}.get(m.kind, 112.0)
+	o.y -= tall - 112.0 - 10.0
+	_c.draw_rect(Rect2(o, Vector2(420, tall)), Color(UI.BG, 0.94))
+	_c.draw_rect(Rect2(o, Vector2(420, tall)), UI.GREEN if m.flash > 0.0 else UI.RED if m.flash < 0.0 else UI.LINE, false, 2.0)
+	if m.kind == Mini.FIT:
+		return _fit_panel(m, o, key)
+	if m.kind != Mini.NEEDLE and m.kind != Mini.PRESS:
+		return _keys_panel(m, o)
 	var t := "Canh kim: bấm %s khi kim ở vạch xanh (%d/%d)" % [key, m.hits(), m.need()] if needle else "Giữ áp suất: giữ và nhả %s để kim ở vùng xanh" % key
 	_txt(o + Vector2(0, 28), t, 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
 	var bar := Rect2(o + Vector2(20, 46), Vector2(380, 24))
@@ -443,6 +595,9 @@ func _open_panel(kind: int) -> void:
 			g.add_child(UI.label(game.nm(r[0]), 19, Tuning.COLORS[game.actors[r[0]].chr] if game.actors.has(r[0]) else UI.TEXT))
 			for k in [1, 2, 3]:
 				g.add_child(UI.label(str(r[k]), 19))
+		if kind == Sim.WIPE or kind == Sim.WIN:
+			v.add_child(UI.label("Bầu độ khó cho lần chơi lại", 17, UI.DIM))
+			v.add_child(VoteRow.new())
 		if Net.is_host():
 			var again := UI.button("Chơi lại từ đầu khu vực", true)
 			again.pressed.connect(func() -> void: Net.start_game())

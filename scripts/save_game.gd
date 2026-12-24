@@ -1,7 +1,7 @@
 class_name SaveGame
 ## File lưu của host. Một file cho phòng chơi chung, một file riêng cho chơi đơn.
 ## Người chơi được nhận ra bằng mã băm, không lưu mã danh tính thật.
-const VERSION := 3
+const VERSION := 4
 
 static func path(solo: bool) -> String:
 	return "user://save_%s%s.json" % ["solo" if solo else "team", Dev.a.get("profile", "")]
@@ -30,9 +30,9 @@ static func read(solo: bool) -> Dictionary:
 		return {}
 	var r: Dictionary = j.data
 	var next := _int(r, "next", 1, Tuning.ROUNDS, 0)
-	if not _int(r, "v", 0, 999, 0) in [1, 2, VERSION] or next < 2 or not r.get("players") is Array:
+	if not _int(r, "v", 0, 999, 0) in [1, 2, 3, VERSION] or next < 2 or not r.get("players") is Array:
 		return {}
-	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": [], "tf": _int(r, "tf", 0, 99999, 0), "upg": [0, 0, 0], "fresh": r.get("fresh") == true}
+	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": [], "tf": _int(r, "tf", 0, 99999, 0), "upg": [0, 0, 0], "fresh": r.get("fresh") == true, "diff": _int(r, "diff", 0, 2, 0)}
 	if r.get("upg") is Array and r.upg.size() == 3:
 		for i in 3:
 			o.upg[i] = clampi(int(r.upg[i]), 0, Tuning.UPG_COST[i].size()) if r.upg[i] is float else 0
@@ -42,7 +42,7 @@ static func read(solo: bool) -> Dictionary:
 	if r.get("drops") is Array:
 		for d: Variant in r.drops:
 			if d is Array and d.size() == 3 and d.all(func(x: Variant) -> bool: return x is float) and o.drops.size() < 60:
-				o.drops.append([clampi(int(d[0]), 0, 2), clampf(d[1], 0, Arena.W * Arena.T), clampf(d[2], 0, Arena.H * Arena.T)])
+				o.drops.append([clampi(int(d[0]), 0, 4), clampf(d[1], 0, Arena.W * Arena.T), clampf(d[2], 0, Arena.H * Arena.T)])
 	return o if o.players.size() > 0 else {}
 
 static func _int(d: Dictionary, k: String, lo: int, hi: int, def: int) -> int:

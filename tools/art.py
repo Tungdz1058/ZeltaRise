@@ -300,3 +300,94 @@ s.im.save(OUT+"/belt.png")
 # chùm sáng đèn pin, chĩa sang phải từ mép trái
 yy,xx=np.mgrid[0:256,0:256]; dx=xx+.5; dy=yy-127.5; r=np.hypot(dx,dy)/256; an=np.abs(np.arctan2(dy,dx)); v=np.clip(1-r,0,1)**.9*np.clip(1-(an/.5)**2,0,1)*np.clip(dx/14,0,1)
 Image.fromarray(np.dstack([np.full((256,256,3),255,np.uint8),(v*255).astype(np.uint8)])).save(OUT+"/cone.png")
+# 0.6: thêm hàng zombie phun axit (5) và Kẻ vồ (6) vào zombies.png
+def spitter(bob,l,mode):
+    s=S(FW,FH); sk,ss="8fa86a","68804a"; by=13+bob
+    s.r(8+l[0],21,3,5-l[1],"3a4030"); s.r(13+l[2],21,3,5-l[3],"3a4030"); s.r(7,by,9,8,"4f5a3a"); s.r(7,by+6,9,2,"3a4429"); s.r(9,by+1,5,5,"a8e83c"); s.r(10,by+2,2,2,"f0ffb0")
+    s.r(14,by+1,5,2,sk); s.r(5,by+2,3,5,ss)
+    hx=8+(2 if mode==2 else -1 if mode==1 else 0); hy=2+bob; s.r(hx,hy+1,9,9,sk); s.r(hx+1,hy,7,11,sk); s.r(hx,hy+7,3,3,ss); w=5 if mode else 3
+    s.r(hx+4,hy+6,5,w,"26380f"); s.r(hx+5,hy+7,4,w-1,"a8e83c"); s.r(hx+4,hy+2,2,2,"d8f25a"); s.r(hx+7,hy+2,2,2,"d8f25a"); s.r(hx+1,hy+1,2,2,"a8e83c")
+    if mode==1: s.r(hx+2,hy+9,7,4,"a8e83c")
+    if mode==2: s.r(hx+9,hy+6,5,3,"d8f25a")
+    return s.outline().im
+def leaper(bob,l,mode):
+    s=S(FW,FH); sk,ss="6d6f9a","4a4c72"
+    if mode==2: # đang bay, dang tay
+        s.r(3,13,13,6,sk); s.r(3,17,10,2,ss); s.r(0,15,5,2,ss); s.r(1,18,5,2,ss); s.r(15,9,7,2,sk); s.r(16,18,6,2,sk); s.r(21,8,2,4,"e8dcc4"); s.r(21,17,2,4,"e8dcc4"); hx,hy=13,10
+    else:
+        d=3 if mode==1 else 0; s.r(5+l[0],20,3,6-l[1],ss); s.r(14+l[2],20,3,6-l[3],ss); s.r(4,14+d+bob,13,6,sk); s.r(4,18+d+bob,13,2,ss); [s.r(5+i*3,13+d+bob,1,2,"c8c4dc") for i in range(4)]
+        s.r(16,19+d//2,3,5,sk); s.r(17,24,4,2,"e8dcc4"); hx,hy=13,9+d+bob
+    s.r(hx,hy,8,7,sk); s.r(hx+1,hy-1,6,9,sk); s.r(hx+3,hy+2,2,2,"ff4ad0"); s.r(hx+6,hy+2,2,2,"ff4ad0"); s.r(hx+2,hy+5,6,3 if mode else 2,"2a0f24"); [s.r(hx+3+i*2,hy+5,1,1,"e8dcc4") for i in range(3)]
+    return s.outline().im
+z7=Image.new("RGBA",(FW*6,FH*7)); z7.paste(big,(0,0))
+for r,fn in ((5,spitter),(6,leaper)):
+    f=[fn(-(i%2),RUN[i],0) for i in range(4)]+[fn(1,(0,0,0,0),1),fn(0,(1,0,-1,1),2)]
+    for i,x in enumerate(f): z7.paste(x,(i*FW,r*FH))
+z7.save(OUT+"/zombies.png")
+# Kẻ bọc thép 56x64, 7 khung: đi x4, giơ búa, lao, choáng
+def elite(bob,l,mode):
+    s=S(56,64); sk,ss="7f8a62","5b6446"; m,d,h="6a737e","454c55","9aa5b0"; by=29+bob+(3 if mode=="daze" else 0)
+    s.r(18+l[0],49,8,13-l[1],"3a3640"); s.r(30+l[2],49,8,13-l[3],"3a3640"); s.r(17+l[0],59-l[1],10,3,d); s.r(30+l[2],59-l[3],10,3,d)
+    s.r(15,by,26,21,sk); s.r(15,by+15,26,6,ss); s.r(12,by+3,6,12,ss)
+    s.r(15,by+3,5,9,"7d2430"); s.r(16,by+4,2,5,"c0313c")      # lưng hở
+    s.r(24,by-2,19,22,m); s.r(24,by-2,19,3,h); s.r(24,by+17,19,3,d); s.r(33,by-2,2,22,d); [s.r(x,y,2,2,h) for x in(26,39) for y in(by+3,by+13)]; s.r(26,by+8,15,3,"c29a35"); s.r(29,by+8,3,3,"2f2d31"); s.r(35,by+8,3,3,"2f2d31")
+    hx=24+(5 if mode=="rush" else 0); hy=by-13+(3 if mode in("rush","daze") else 0); s.r(hx,hy,14,13,sk); s.r(hx+3,hy-2,13,12,m); s.r(hx+3,hy-2,13,2,h); s.r(hx+8,hy+3,8,2,"ff5a3a" if mode!="daze" else "4a3a3a"); s.r(hx+6,hy+9,9,3,d)
+    if mode=="up": s.r(38,by-16,6,18,sk); s.r(33,by-26,17,11,d); s.r(33,by-26,17,3,h); s.r(9,by-8,6,12,ss)
+    elif mode=="rush": s.r(40,by-4,9,26,m); s.r(47,by-6,4,30,h); s.r(40,by+18,9,4,d); s.r(9,by+4,6,12,ss)
+    else: s.r(41,by+3,6,14,sk); s.r(39,by+15,12,9,d); s.r(39,by+15,12,2,h); s.r(9,by+4,6,13,ss)
+    if mode=="daze": [s.r(hx+x,hy-7+y,2,2,"ffe88a") for x,y in((0,0),(8,-3),(15,1))]
+    return s.outline().im
+W5=[(1,0,-2,3),(0,1,0,0),(-2,3,1,0),(0,0,0,1)]
+f=[elite(-(i%2),W5[i],"walk") for i in range(4)]+[elite(0,(0,)*4,"up"),elite(1,(3,0,-3,2),"rush"),elite(0,(0,)*4,"daze")]
+a=Image.new("RGBA",(56*7,64)); [a.paste(x,(i*56,0)) for i,x in enumerate(f)]; a.save(OUT+"/elite.png")
+# vật phẩm thêm: lựu đạn, áo giáp, linh kiện, thẻ
+b=Image.new("RGBA",(98,14)); b.paste(Image.open(OUT+"/items.png"),(0,0))
+s=S(14,14); s.r(4,5,7,7,"5d7a3c"); s.r(5,4,5,9,"5d7a3c"); s.r(5,5,2,5,"7f9f52"); s.r(6,2,3,2,"98a2b0"); s.r(9,1,3,1,"f0c04a"); b.paste(s.outline().im,(42,0))
+s=S(14,14); s.r(3,2,8,8,"5f7f9a"); s.r(4,10,6,2,"5f7f9a"); s.r(6,2,2,2,"15131c"); s.r(3,2,2,8,"7fa3c0"); s.r(5,7,5,1,"3e5a72"); b.paste(s.outline().im,(56,0))
+s=S(14,14); s.r(4,2,6,10,"98a2b0"); s.r(2,4,10,6,"98a2b0"); s.r(3,3,2,2,"98a2b0"); s.r(9,3,2,2,"98a2b0"); s.r(3,9,2,2,"98a2b0"); s.r(9,9,2,2,"98a2b0"); s.r(5,5,4,4,"22282e"); s.r(6,6,2,2,"7be0ff"); s.r(4,2,6,1,"c8ced8"); b.paste(s.outline().im,(70,0))
+s=S(14,14); s.r(1,3,12,8,"4ec46a"); s.r(1,3,12,2,"8dff9f"); s.r(2,6,4,3,"f0c04a"); s.r(8,6,4,1,"1f5a2e"); s.r(8,8,3,1,"1f5a2e"); b.paste(s.outline().im,(84,0)); b.save(OUT+"/items.png")
+# đồ dùng thêm: bàn máy, nút dập, màn hình mã, bàn phím cổng, trạm điện tắt/bật
+def fixt2(k):
+    s=S(32,72); b=70
+    if k==0:
+        s.r(1,b-22,30,10,"59626f"); s.r(1,b-22,30,2,"98a1aa"); s.r(2,b-12,28,10,"3b414b"); s.r(5,b-9,8,5,"22282e"); s.r(17,b-9,10,2,"c29a35"); s.r(9,b-36,14,14,"454c55"); s.r(11,b-34,10,10,"22282e"); s.r(14,b-31,4,4,"7be0ff"); s.r(24,b-30,3,8,"98a2b0"); s.r(23,b-33,5,4,"e04a52")
+    if k==1:
+        s.r(10,b-18,12,16,"59626f"); s.r(10,b-18,12,2,"98a1aa"); s.r(7,b-26,18,9,"c29a35"); s.r(7,b-26,18,2,"f0c04a"); s.r(11,b-31,10,6,"d8323a"); s.r(12,b-31,8,2,"ff8a80"); s.r(8,b-4,16,3,"3b414b")
+    if k==2:
+        s.r(4,b-40,24,20,"3f4a44"); s.r(4,b-40,24,2,"7fa08c"); s.r(6,b-37,20,14,"0f2416"); [s.r(8+i*4,b-32,3,5,"8dff9f") for i in range(4)]; s.r(8,b-26,12,1,"4ec46a"); s.r(13,b-20,6,14,"33463b"); s.r(8,b-6,16,4,"3f4a44")
+    if k==3:
+        s.r(8,b-34,16,26,"59626f"); s.r(8,b-34,16,2,"98a1aa"); s.r(10,b-31,12,5,"0f2416"); s.r(11,b-30,7,2,"ffcf5a"); [s.r(10+x*4,b-24+y*4,3,3,"c8ced8") for x in range(3) for y in range(3)]; s.r(13,b-8,6,6,"3b414b")
+    if k>=4:
+        c="ffcf5a" if k==5 else "4a5046"; s.r(3,b-46,26,44,"4a5a6a"); s.r(3,b-46,26,3,"8aa0b4"); s.r(3,b-6,26,4,"2f3a46"); s.r(6,b-41,20,14,"1c2228"); s.r(8,b-38,3,8,"ff5a5a"); s.r(12,b-38,3,8,"5ab4ff"); s.r(16,b-38,3,8,"ffd84a"); s.r(20,b-38,3,8,"7bd88f")
+        s.r(8,b-23,16,14,"2f3a46"); s.r(14,b-22,5,5,c); s.r(12,b-18,5,3,c); s.r(13,b-15,4,4,c); s.r(5,b-52,4,6,"cfe9f2"); s.r(23,b-52,4,6,"cfe9f2"); s.r(25,b-24,2,2,"7dffa8" if k==5 else "e04a52")
+    return s.outline().im
+a=Image.new("RGBA",(32*15,72)); a.paste(Image.open(OUT+"/fixtures.png"),(0,0)); [a.paste(fixt2(k),((9+k)*32,0)) for k in range(6)]; a.save(OUT+"/fixtures.png")
+# Maestro Velvet 48x48, 4 khung: nói (ngậm), nói (mở), cười, cau mày
+def velvet(k):
+    s=S(48,48); bg="1d1430"; s.r(0,0,48,48,bg)
+    for y in range(0,48,2): s.r(0,y,48,1,"241a3a")
+    for i,x in enumerate((2,8,38,44)): s.r(x,0,3,48,"4a1f3f"); s.r(x,0,1,48,"6a2c55")     # rèm sân khấu
+    s.r(8,40,32,8,"5a2a78"); s.r(6,43,36,5,"5a2a78"); s.r(8,40,32,1,"8a4ab0"); s.r(6,43,3,5,"3f1c56"); s.r(20,37,9,11,"efe6da"); s.r(22,40,5,3,"d8323a"); s.r(19,40,3,4,"d8323a"); s.r(27,40,3,4,"d8323a"); s.r(24,43,1,5,"b9ac9c")
+    s.r(12,41,3,7,"c9a23a"); s.r(34,41,3,7,"c9a23a")
+    sk,ss,sl="e9d3c4","c4a294","f8eae0"
+    s.r(14,18,20,18,sk); s.r(16,36,16,3,sk); s.r(14,30,4,6,ss); s.r(16,37,15,2,ss); s.r(13,22,2,7,ss); s.r(33,22,2,7,sk); s.r(28,28,5,4,sl)
+    s.r(12,14,3,14,"2a1a24"); s.r(33,14,3,12,"2a1a24"); s.r(12,26,2,5,"2a1a24")
+    s.r(8,13,32,3,"15101c"); s.r(13,1,22,13,"241a30"); s.r(13,1,22,2,"3d2c50"); s.r(13,10,22,3,"b03a78"); s.r(29,3,3,8,"3d2c50"); s.r(30,6,2,6,"5fe3f0"); s.r(31,2,1,5,"5fe3f0")
+    # nửa mặt nạ vàng bên trái
+    s.r(14,18,11,10,"d9b04a"); s.r(14,18,11,1,"f6dc8a"); s.r(14,27,9,2,"a87c26"); s.r(12,17,3,4,"d9b04a"); s.r(16,21,7,4,"15101c"); s.r(19,22,2,2,"ff4a6a" if k!=2 else "ffb0c0"); s.r(16,19,1,1,"fff3c0"); s.r(21,26,1,1,"a87c26")
+    # mắt phải, lông mày
+    if k==2: s.r(27,23,6,1,"2a1a24"); s.r(27,22,1,1,"2a1a24"); s.r(32,22,1,1,"2a1a24"); s.r(27,19,6,1,"2a1a24")
+    else: s.r(27,21,6,4,"ffffff"); s.r(29,21,3,4,"6a3aa0"); s.r(30,22,1,2,"15101c"); s.r(27,20,6,1,"2a1a24")
+    if k==3: s.r(26,18,3,1,"2a1a24"); s.r(28,19,5,1,"2a1a24"); s.r(27,21,6,1,sk)
+    elif k!=2: s.r(27,17,6,1,"2a1a24"); s.r(32,18,1,1,"2a1a24")
+    s.r(24,24,2,5,ss); s.r(25,28,2,1,ss)
+    # ria và miệng
+    s.r(18,30,5,1,"2a1a24"); s.r(26,30,5,1,"2a1a24"); s.r(17,29,1,1,"2a1a24"); s.r(31,29,1,1,"2a1a24"); s.r(16,28,1,1,"2a1a24"); s.r(32,28,1,1,"2a1a24")
+    if k==0: s.r(20,33,9,1,"7a2a3a"); s.r(29,32,1,1,"7a2a3a")
+    if k==1: s.r(20,32,9,4,"4a1220"); s.r(21,32,7,1,"ffffff"); s.r(22,35,5,1,"c84a5a")
+    if k==2: s.r(18,31,13,4,"4a1220"); s.r(19,31,11,2,"ffffff"); s.r(20,35,9,1,"4a1220"); s.r(22,34,5,1,"c84a5a")
+    if k==3: s.r(20,34,9,1,"7a2a3a"); s.r(19,35,1,1,"7a2a3a"); s.r(29,35,1,1,"7a2a3a")
+    # micro vàng
+    s.r(36,30,7,7,"6a6f78"); s.r(37,29,5,9,"6a6f78"); s.r(37,30,2,3,"c8ced8"); s.r(36,34,7,1,"d9b04a"); s.r(38,38,4,10,"2a2430"); s.r(35,41,9,5,sk); s.r(35,43,9,1,ss)
+    return s.im
+a=Image.new("RGBA",(192,48)); [a.paste(velvet(k),(k*48,0)) for k in range(4)]; a.save(OUT+"/velvet.png")

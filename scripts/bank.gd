@@ -28,14 +28,17 @@ func describe(s: Sim) -> Dictionary:
 # ---------- Thu nhập ----------
 ## Mỗi zombie cho cả đội số tiền như nhau; đội ít người gặp ít zombie hơn nên mỗi con đáng giá hơn.
 func earn(s: Sim, kind: int) -> void:
-	var each: float = Tuning.PC_KILL[kind] * Tuning.PC_SHARE[clampi(s.online() - 1, 0, 3)]
+	if s.pay_left <= 0:  # mỗi tầng chỉ trả tiền cho một số zombie, câu giờ không lời
+		return
+	s.pay_left -= 1
+	var each: float = Tuning.PC_KILL[kind] * Tuning.DIFF_PC[s.diff] / Tuning.DIFF_COUNT[s.diff] * Tuning.PC_SHARE[clampi(s.online() - 1, 0, 3)]
 	for p in s.ps:
 		p.pc += each
 	dirty = true
 
 ## Xong tầng: thưởng TF cho đội và PC thêm cho từng người theo đóng góp, có trần.
 func round_end(s: Sim) -> void:
-	var got: int = Tuning.TF_ROUND[s.round_no - 1]
+	var got := roundi(Tuning.TF_ROUND[s.round_no - 1] * Tuning.DIFF_PC[s.diff])
 	tf += got
 	var list: Array = []
 	for p in s.ps:

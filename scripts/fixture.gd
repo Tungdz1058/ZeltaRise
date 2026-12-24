@@ -13,7 +13,7 @@ func setup(i: int) -> void:
 	position = game.arena.spots[i][1] + Vector2(0, 6)
 	idx = game.arena.spots_of(kind).find(game.arena.spots[i][1])
 	_spr.texture = load("res://assets/img/fixtures.png")
-	_spr.hframes = 9
+	_spr.hframes = 15
 	_spr.offset = Vector2(0, -34)
 	add_child(_spr)
 	_light.texture = load("res://assets/img/light.png")
@@ -33,6 +33,14 @@ func live() -> bool:
 			return a & 4 != 0
 		Arena.LEVER:
 			return a & 8 != 0
+		Arena.BENCH:
+			return a < 2
+		Arena.BUTTON:
+			return a >= 2 and game.aux[3] == 0
+		Arena.SCREEN, Arena.PAD:
+			return a == 0
+		Arena.STATION:
+			return a == 1 and game.aux[1 + idx] == 0
 	return game.phase == Sim.REST
 
 func _process(dt: float) -> void:
@@ -54,15 +62,33 @@ func _process(dt: float) -> void:
 		Arena.CRAFT, Arena.UPGRADE:
 			_spr.frame = 7 if kind == Arena.CRAFT else 8
 			c = Color("ffcf8a")
+		Arena.BENCH:
+			_spr.frame = 9
+			c = Color("7be0ff")
+		Arena.BUTTON:
+			_spr.frame = 10
+			c = Color("ff7a4a")
+		Arena.SCREEN:
+			_spr.frame = 11
+			c = Color("8dff9f")
+		Arena.PAD:
+			_spr.frame = 12
+			c = Color("ffcf5a")
+		Arena.STATION:
+			_spr.frame = 14 if game.aux[1 + idx] else 13
+			c = Color("ffe9a0") if game.aux[1 + idx] else Color("ff7a4a")
 	_light.color = c
 	_light.energy = 0.5 + 0.15 * sin(_t * 4.0) if on or kind == Arena.SWITCH else 0.0
+	if kind == Arena.STATION and game.aux[1 + idx]:  # trạm đã bật thì soi sáng cả phòng
+		_light.texture_scale = 2.2
+		_light.energy = 0.8
 	queue_redraw()
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 11.0, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO)
-	if live() and kind != Arena.POLE_AT:  # mũi tên nhấp nhô báo chỗ có thể dùng
+	if live() and kind != Arena.POLE_AT and not (kind == Arena.BENCH and game.aux[0] == 0 and not game.mine().marks & Skills.M_CARRY):  # mũi tên nhấp nhô báo chỗ có thể dùng
 		var y := -58.0 + sin(_t * 4.0) * 2.5
 		draw_colored_polygon(PackedVector2Array([Vector2(-5, y), Vector2(5, y), Vector2(0, y + 6)]), Color("ffe07a"))
 	if kind == Arena.SWITCH and game.phase == Sim.PLAY and game.aux[idx] > 0 and game.aux[idx] < 255:
@@ -101,6 +127,25 @@ class Pads extends Node2D:
 			for i in 2:
 				var y := m.y + 4 - i * 9 - fmod(_t * 8.0, 9.0) * 0.5
 				draw_polyline(PackedVector2Array([Vector2(m.x - 9, y + 6), Vector2(m.x, y - 2), Vector2(m.x + 9, y + 6)]), Color(c, 0.85), 2.5)
+		for x: Array in game.pools:
+			if x[1] > Tuning.ACID_TIME:  # axit còn đang bay
+				continue
+			var k := clampf(x[1], 0.0, 1.0)
+			draw_set_transform(x[0], 0.0, Vector2(1.0, 0.8))
+			draw_circle(Vector2.ZERO, Tuning.ACID_RADIUS, Color(0.36, 0.55, 0.12, 0.55 * k))
+			draw_circle(Vector2(3, -2), Tuning.ACID_RADIUS * 0.7, Color(0.62, 0.86, 0.22, 0.5 * k))
+			draw_arc(Vector2.ZERO, Tuning.ACID_RADIUS, 0, TAU, 32, Color(0.82, 1.0, 0.4, 0.8 * k), 1.5)
+			for i in 4:
+				var g := fmod(_t * 0.9 + i * 0.25, 1.0)
+				draw_arc(Vector2.from_angle(i * 2.4 + 1) * 15.0, 1.0 + g * 3.0, 0, TAU, 10, Color(0.9, 1.0, 0.6, (1.0 - g) * k), 1.0)
+			draw_set_transform(Vector2.ZERO)
+		if ar.press != Vector2.ZERO:
+			var hot := game.aux[0] >= 2
+			var pc := Color("ff7a4a") if hot else Color("8a7a4a")
+			draw_set_transform(ar.press, 0.0, Vector2(1.0, 0.8))
+			draw_circle(Vector2.ZERO, Tuning.PRESS_ZONE, Color(pc, 0.14))
+			draw_arc(Vector2.ZERO, Tuning.PRESS_ZONE, 0, TAU, 40, Color(pc, 0.6 + 0.3 * sin(_t * 6.0) if hot else 0.4), 2.0)
+			draw_set_transform(Vector2.ZERO)
 		if ar.zone == Vector2.ZERO:
 			return
 		var stage := game.boss.stage if game.boss else 1
@@ -155,3 +200,58 @@ class Crane extends Node2D:
 				draw_line(top + Vector2(x, 2), top + Vector2(32, -26), Color(0.1, 0.1, 0.12, a), 1.5)
 			draw_line(top + Vector2(32, -26), top + Vector2(32, -300), Color(0.1, 0.1, 0.12, a), 2.0)
 		draw_texture_rect_region(_tex, Rect2(top, Vector2(64, 44)), Rect2(0, 0, 64, 44), Color(1, 1, 1, a))
+
+## Máy dập nhỏ trên băng chuyền và máy dập lớn ở tầng 2.
+class Stamps extends Node2D:
+	var game: Game
+	var _down := {}        # vị trí: thời gian từ lúc giáng xuống
+	var _big := -1.0
+	func hit(at: Vector2) -> void:
+		_down[at] = 0.0
+	func press() -> void:
+		_big = 0.0
+	func _process(dt: float) -> void:
+		for k: Vector2 in _down.keys():
+			_down[k] += dt
+			if _down[k] > 0.7:
+				_down.erase(k)
+		if _big >= 0.0:
+			_big += dt
+			if _big > Tuning.PRESS_TIME + 1.0:
+				_big = -1.0
+		queue_redraw()
+	func _head(at: Vector2, h: float, w: float, c: Color) -> void:
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.5))
+		draw_circle(Vector2.ZERO, w * 0.62, Color(0, 0, 0, 0.32))
+		draw_set_transform(Vector2.ZERO)
+		var y := at.y - h
+		draw_rect(Rect2(at.x - w * 0.18, y - 190, w * 0.36, 172), Color("6a6f78", 0.55))
+		draw_rect(Rect2(at.x - w * 0.5 - 1, y - 23, w + 2, 26), Color("15131c"))
+		draw_rect(Rect2(at.x - w * 0.5, y - 22, w, 24), c)
+		draw_rect(Rect2(at.x - w * 0.5, y - 22, w, 3), c.lightened(0.35))
+		for i in int(w / 6):
+			draw_rect(Rect2(at.x - w * 0.5 + i * 6, y - 3, 3, 5), Color("c29a35"))
+	func _draw() -> void:
+		for at in game.arena.stamps:
+			var t: float = _down.get(at, 0.7)
+			_head(at, 62.0 * clampf((t - 0.18) / 0.5, 0.0, 1.0), 30.0, Color("59626f"))
+		var h := 74.0
+		if _big >= 0.0:
+			h = 74.0 * (1.0 - pow(minf(1.0, _big / Tuning.PRESS_TIME), 3.0)) if _big < Tuning.PRESS_TIME + 0.35 else 74.0 * clampf((_big - Tuning.PRESS_TIME - 0.35) / 0.6, 0.0, 1.0)
+		var on := game.aux[0] >= 2
+		_head(game.arena.press, h, 62.0, Color("a83a2e") if on else Color("5a4a4a"))
+
+## Cổng laser chắn khu trạm điện ở tầng hầm.
+class Bars extends Node2D:
+	var game: Game
+	var _t := 0.0
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+	func _draw() -> void:
+		for b in game.arena.bars:
+			draw_rect(Rect2(b.x - 8, b.y - 10, 16, 16), Color("2c3038"))
+			for i in 3:
+				var x := b.x - 5 + i * 5
+				draw_rect(Rect2(x - 1.5, b.y - 24, 3, 28), Color(1.0, 0.25, 0.2, 0.35 + 0.15 * sin(_t * 9.0 + i)))
+				draw_rect(Rect2(x - 0.5, b.y - 24, 1, 28), Color(1.0, 0.75, 0.65, 0.95))

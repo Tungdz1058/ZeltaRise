@@ -22,6 +22,7 @@ func make(k: int) -> Sim:
 	s.arena = Arena.new(3)
 	s.gen.flow = s.arena.flow([Arena.GEN])
 	s.switches.clear()
+	s.job.plain = true
 	s.to_spawn = 5
 	s._spawn_t = 9999.0
 	for p in s.ps:
@@ -146,8 +147,7 @@ func _lift() -> void:
 	ok(r != s and r.phase == Sim.PLAY and r.round_no == 1 and r.arena.floor_no == 1, "Đủ người: tới tầng 1")
 	ok(r.ps[0].medkits == 2 and int(r.ps[0].pc) == 20, "Đồ đã mua được mang theo")
 	ok(r.ps[0].epoch != s.ps[0].epoch, "Gói vị trí gửi trễ từ tầng trước bị bỏ qua")
-	r.to_spawn = 0
-	r.switches = [1.0, 1.0, 1.0]
+	r.job.call_t = 0.01
 	run(r, 0.1)
 	ok(r.phase == Sim.CLEAR and not r.riding, "Xong tầng: thang máy mở, chưa đi đâu cả")
 	var at := r.ps[0]
@@ -165,7 +165,7 @@ func _switches() -> void:
 	s.setup(Net.roster, {"next": 1}, true)
 	s.to_spawn = 0
 	run(s, 1)
-	ok(s.phase == Sim.PLAY, "Tầng 1: hết zombie mà chưa bật cầu dao thì chưa xong")
+	ok(s.phase == Sim.PLAY, "Tầng 1: chưa bật cầu dao thì chưa xong")
 	var at := s.arena.spots_of(Arena.SWITCH)
 	var p := s.ps[0]
 	p.pos = at[0] + Vector2(0, 14)
@@ -175,10 +175,15 @@ func _switches() -> void:
 	run(s, 1)
 	ok(s.switches[0] > 0.4 and s.switches[0] < 0.6, "Bỏ giữa chừng: tiến độ cầu dao còn nguyên")
 	p.flags = Sim.F_USE
+	Dev.a["god"] = "1"
 	for k in 3:
 		p.pos = at[k] + Vector2(0, 14)
+		p.jolt = 0.0
 		run(s, Tuning.SWITCH_TIME + 0.2)
-	ok(s.phase == Sim.CLEAR, "Bật đủ 3 cầu dao: xong tầng 1")
+	ok(s.phase == Sim.PLAY and s.job.call_t > 0.0, "Bật đủ 3 cầu dao: phải chờ thang máy")
+	run(s, Tuning.CALL_TIME + 0.2)
+	Dev.a.erase("god")
+	ok(s.phase == Sim.CLEAR and s.zs.is_empty(), "Cầm cự đủ giờ: thang máy tới, zombie bị quét sạch")
 	s = Sim.new()
 	s.setup(Net.roster, {"next": 2}, true)
 	s._spawn_t = 9999.0
@@ -194,6 +199,12 @@ func _switches() -> void:
 func _maps() -> void:
 	for no in 6:
 		var a := Arena.new(no)
+		if no == 4:
+			var shut := a.flow([a.starts[0]])
+			ok(shut[a.cell(a.lift.get_center())] > 9999 and shut[a.cell(a.spots_of(Arena.PAD)[0] + Vector2(0, 16))] < 999 and shut[a.cell(a.spots_of(Arena.SCREEN)[0] + Vector2(0, 16))] < 999, "Tầng hầm: cổng đóng thì chưa tới được thang máy, nhưng tới được màn hình mã và bàn phím")
+			a.open_bars()
+		for g: Array in a.part_spots:
+			ok(g.all(func(q: Vector2) -> bool: return not a.blocked(q.x, q.y, 5.0)), "Chỗ đặt linh kiện không nằm trong vật cản")
 		var f := a.flow([a.starts[0]])
 		var cut := 0
 		for i in Arena.W * Arena.H:

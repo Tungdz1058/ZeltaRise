@@ -20,6 +20,7 @@ var linked := false                 # máy khách: đã được host nhận
 var my_slot := 0
 var my_name := "Người chơi"
 var my_char := 0
+var my_vote := 0                     # phiếu bầu độ khó
 var my_rig := 0                      # thiết bị của Kenza
 var last_ip := ""
 var token := ""
@@ -55,6 +56,7 @@ func _load_profile() -> void:
 	my_name = Dev.a.get("name", c.get_value("me", "name", my_name))
 	my_char = int(Dev.a.get("char", c.get_value("me", "char", 0)))
 	my_rig = clampi(int(Dev.a.get("rig", c.get_value("me", "rig", 0))), 0, 2)
+	my_vote = clampi(int(Dev.a.get("diff", c.get_value("me", "vote", 0))), 0, 2)
 	last_ip = c.get_value("me", "ip", "")
 	token = c.get_value("me", "token", "")
 	if token.length() != 32:
@@ -66,6 +68,7 @@ func save_profile() -> void:
 	c.set_value("me", "name", my_name)
 	c.set_value("me", "char", my_char)
 	c.set_value("me", "rig", my_rig)
+	c.set_value("me", "vote", my_vote)
 	c.set_value("me", "ip", last_ip)
 	c.set_value("me", "token", token)
 	c.save(_cfg_path())
@@ -100,7 +103,7 @@ func host(alone := false, go_on := false) -> String:
 		return "Không mở được cổng %d. Có thể một phòng khác đang chạy trên máy này." % PORT
 	mode = HOST
 	my_slot = 0
-	roster = [{"name": my_name, "char": my_char, "rig": my_rig, "peer": 1, "token": token, "id": _pid(token)}, {}, {}, {}]
+	roster = [{"name": my_name, "char": my_char, "rig": my_rig, "vote": my_vote, "peer": 1, "token": token, "id": _pid(token)}, {}, {}, {}]
 	save_profile()
 	if alone:
 		start_game(resume if go_on else {})
@@ -180,7 +183,7 @@ func _tune_peer(id: int) -> void:
 
 func _on_connected() -> void:
 	_tune_peer(1)
-	Door.hello.rpc_id(1, {"ver": Door.version(), "tune": Door.tune(), "token": token, "name": my_name, "char": my_char, "rig": my_rig})
+	Door.hello.rpc_id(1, {"ver": Door.version(), "tune": Door.tune(), "token": token, "name": my_name, "char": my_char, "rig": my_rig, "vote": my_vote})
 
 func _peer_in(id: int) -> void:
 	if mode != HOST:
@@ -247,7 +250,7 @@ func on_hello(id: int, info: Dictionary) -> void:
 		if s < 0:
 			_turn_away(id, "Phòng đã đủ 4 người.")
 			return
-		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "rig": clampi(rig, 0, 2), "token": tok, "id": _pid(tok)}
+		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "rig": clampi(rig, 0, 2), "vote": clampi(int(info.get("vote", 0)) if info.get("vote") is int else 0, 0, 2), "token": tok, "id": _pid(tok)}
 	roster[s].peer = id
 	Dev.say("slot %d joined as peer %d" % [s, id])
 	_welcome.rpc_id(id, s)
@@ -275,7 +278,7 @@ func _char_taken(c: int) -> bool:
 func _push_roster() -> void:
 	var pub: Array = []
 	for r: Dictionary in roster:
-		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "rig": r.rig, "peer": r.peer})
+		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "rig": r.rig, "vote": r.get("vote", 0), "peer": r.peer})
 	for id in peers():
 		_roster.rpc_id(id, pub)
 	roster_changed.emit()
@@ -340,6 +343,38 @@ func _set_rig(s: int, r: int) -> void:
 	if not in_game and r >= 0 and r < 3:
 		roster[s].rig = r
 		_push_roster()
+
+## Bầu độ khó ở phòng chờ, hoặc bầu lại sau khi cả đội gục.
+func pick_vote(d: int) -> void:
+	my_vote = clampi(d, 0, 2)
+	save_profile()
+	if mode == HOST:
+		_set_vote(0, my_vote)
+	elif linked:
+		_vote.rpc_id(1, my_vote)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _vote(d: int) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0:
+		_set_vote(s, d)
+
+func _set_vote(s: int, d: int) -> void:
+	if d >= 0 and d < 3 and (not in_game or sim.phase in [Sim.WIPE, Sim.WIN]):
+		roster[s].vote = d
+		_push_roster()
+
+## Mức được nhiều phiếu nhất, hòa thì lấy mức thấp hơn. Người đang mất kết nối không tính.
+func elected() -> int:
+	var n := votes()
+	return n.find(n.max())
+
+func votes() -> Array:
+	var n := [0, 0, 0]
+	for r: Dictionary in roster:
+		if r.get("peer", 0) != 0:
+			n[r.get("vote", 0)] += 1
+	return n
 
 func _set_char(s: int, c: int) -> void:
 	if in_game or c < 0 or c > 3 or _char_taken(c):

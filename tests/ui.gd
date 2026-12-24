@@ -48,6 +48,8 @@ func _ready() -> void:
 	g.pos = g.arena.lift.get_center()
 	await get_tree().create_timer(Tuning.LIFT_TIME + 0.8).timeout
 	g = main._view
+	Net.sim.job.plain = false
+	Net.sim.job.ambush.clear()
 	ok(g.phase == Sim.PLAY and g.round_no == 1 and g.arena.floor_no == 1, "Đứng trong thang máy thì tới tầng 1")
 	Net.sim.to_spawn = 5
 	Net.sim._spawn_t = 9999.0
@@ -84,7 +86,7 @@ func _ready() -> void:
 	ok(Net.sim.ps[0].state == Sim.NORMAL, "Chế độ bấm một lần: tự dùng Medkit không cần giữ phím")
 	Net.sim.to_spawn = 0
 	Net.sim.zs.clear()
-	Net.sim.switches = [1.0, 1.0, 1.0]
+	Net.sim.job.call_t = 0.01
 	await get_tree().create_timer(0.3).timeout
 	ok(g.phase == Sim.CLEAR, "Xong tầng thì thang máy mở")
 	g.pos = g.arena.lift.get_center()

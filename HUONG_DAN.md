@@ -1,4 +1,4 @@
-# ZeltaRise 0.5
+# ZeltaRise 0.6
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -6,7 +6,8 @@
 2. Cả nhóm dùng cùng một file `ZeltaRise.exe`. Khác phiên bản sẽ không vào được phòng.
 3. Host mở game, bấm **Tạo phòng**, rồi gửi IP bắt đầu bằng `26.` hiện trên màn hình cho mọi người.
 4. Người khác nhập IP đó và bấm **Vào phòng**.
-5. Host bấm **Bắt đầu**.
+5. Mỗi người bỏ phiếu độ khó. Hòa phiếu thì lấy mức thấp hơn.
+6. Host bấm **Bắt đầu**.
 
 Lần đầu tạo phòng, Windows hỏi về tường lửa: hãy cho phép cả mạng riêng lẫn mạng công cộng, vì Windows thường coi Radmin VPN là mạng công cộng. Game dùng cổng UDP 27015.
 
@@ -24,7 +25,9 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, nhận Phoenix Core, sửa máy khi chơi một mình |
-| Bấm E | Chơi mini game, kéo cần cẩu, mở bàn chế tạo |
+| Bấm E | Chơi mini game, mang và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo. Bấm liên tục để thoát khi bị Kẻ vồ đè |
+| 1 đến 9 | Nhập mã và nối dây trong mini game |
+| Enter | Qua câu thoại của MC |
 | G | Ném lựu đạn tới chỗ con trỏ |
 | B | Mở xưởng từ bất kỳ đâu trong phòng nghỉ |
 | Esc | Menu, cài đặt (trận online không dừng) |
@@ -47,10 +50,10 @@ Phòng nghỉ (không tính giờ) → thang máy → tầng chiến đấu → 
 
 | Tầng | Nhiệm vụ | Mẹo |
 |---|---|---|
-| 1. Kho hàng | Diệt hết zombie, bật 3 cầu dao | Bật cầu dao bỏ dở vẫn giữ tiến độ. Đi theo mũi tên cam |
-| 2. Dây chuyền | Diệt hết zombie | Đứng xuôi chiều băng chuyền để chạy nhanh hơn |
-| 3. Phòng máy | Giữ máy phát điện (4 người: 80 giây) | Từ 2 người: sửa máy bằng cách giữ áp suất |
-| 4. Tầng hầm | Diệt hết zombie | Rất tối. Nhìn mắt zombie phát sáng, đừng tách nhau |
+| 1. Kho hàng | Bật 3 cầu dao, rồi cầm cự 30 giây chờ thang máy | Một cầu dao ngẫu nhiên sẽ hú còi. Giữ lựu đạn cho lúc đó |
+| 2. Dây chuyền | Mang 3 linh kiện về bàn máy, ghép lại, hạ Kẻ bọc thép, nhặt thẻ | Một người mang, một người bắn. Dụ nó qua máy dập lớn rồi bấm nút, 2 lần là chết |
+| 3. Phòng máy | Giữ máy phát điện qua 3 đợt | Máy quá tải thì sửa máy ngay để xả áp. Để dành đạn cho 20 giây cuối |
+| 4. Tầng hầm | Đọc mã, mở cổng, nối dây 2 trạm điện, diệt hết đàn | Một người đọc mã, một người đứng ở cổng. Dọn sạch xung quanh rồi hãy bật trạm |
 | 5. Trạm biến áp | Hạ Boss | Xem phần Boss |
 
 - **Thang máy** chỉ chạy khi mọi người đều đứng vào, kể cả người đang mất kết nối. Nếu bạn đó không vào lại được nữa, host đóng phòng rồi **Chơi tiếp** từ file lưu với những người còn lại.
@@ -74,6 +77,9 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 |---|---|---|
 | Canh kim | Hộp điện của Boss | Bấm E khi kim ở vạch xanh, 3 lần (một mình: 1 lần). Trượt thì bị giật nhẹ |
 | Giữ áp suất | Máy phát điện, từ 2 người | Bấm E để bắt đầu, rồi giữ và nhả E để kim nằm trong vùng xanh. Đủ 4 giây được hồi thêm |
+| Ghép linh kiện | Bàn máy ở tầng 2 | Bấm E khi mấu trùng khe xanh, 3 lần |
+| Nhập mã | Cổng tầng hầm | Mã 4 số hiện ở màn hình phòng góc dưới bên trái |
+| Nối dây | 2 trạm điện tầng hầm | Bấm số của đầu dây cùng màu, cùng hình |
 
 Trận đấu không dừng lại khi chơi mini game. Di chuyển để thoát.
 
@@ -97,8 +103,21 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 | Loại | Từ tầng | Cách đối phó |
 |---|---|---|
 | Thường | 1 | Vung tay trước khi đánh, né lúc đó |
-| Nhanh | 2 | Ít máu, chạy nhanh hơn Fort: bắn trước |
-| Nổ | 3 | Bắn từ xa để nổ lan cả bầy. Nó phồng lên và nhấp nháy là sắp nổ |
+| Nhanh | 1 | Ít máu nhưng chạy nhanh hơn bạn: bắn trước |
+| Phun axit | 1 | Rời vòng xanh lá, ưu tiên bắn nó trước. Khiên của Fort hứng được axit |
+| Vồ | 1 | Lăn khi nó chồm tới. Đồng đội bị đè thì bắn nó ngay |
+| Nổ | 2 | Bắn từ xa để nổ lan cả bầy. Nó phồng lên và nhấp nháy là sắp nổ |
+| Bọc thép | 2 | Vòng cung sáng dưới chân là mặt giáp. Bắn vào phía vạch đỏ, nhất là lúc nó choáng sau cú lao |
+
+## Độ khó
+
+| Mức | Zombie | Tiền | Phòng nghỉ |
+|---|---|---|---|
+| Thường | Như thiết kế | x1 | Medkit chung |
+| Khó | Đông hơn 25%, đánh nhanh hơn | x1,2 | Thêm 1 món |
+| Ác mộng | Đông hơn 45%, nhiều zombie đặc biệt, thêm Kẻ bọc thép | x1,35 | Thêm 2 món |
+
+Độ khó giữ nguyên hết Region. Cả đội gục hết thì được bầu lại.
 
 ## Sửa game
 
@@ -117,12 +136,15 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/net.gd` | Kết nối, phòng chờ, vào lại khi rớt mạng |
 | `scripts/game.gd` | Điều khiển và hiển thị trên từng máy |
 | `scripts/arena.gd` | Bản đồ từng tầng, va chạm, tìm đường |
-| `scripts/mini.gd` | Hai mini game |
+| `scripts/mini.gd` | Các mini game |
+| `scripts/mission.gd` | Nhiệm vụ tầng 1 tới 4 |
+| `scripts/elite.gd` | Luật của Kẻ bọc thép |
+| `scripts/mc.gd` | Lời thoại của Maestro Velvet, sửa chữ ở đây |
 | `scripts/fixture.gd` | Hình cầu dao, cột điện, cần cẩu, thang máy |
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 

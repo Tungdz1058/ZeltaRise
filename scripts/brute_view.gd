@@ -84,7 +84,7 @@ class Warns extends Node2D:
 	func add(kind: int, at: Vector2, v: Vector2, time: float) -> void:
 		list.append([kind, at, v, time, 0.0])
 	func clear_body() -> void:  # Boss bị choáng: bỏ báo đòn của cơ thể, đá đang rơi thì vẫn rơi
-		list = list.filter(func(w: Array) -> bool: return w[0] == 2)
+		list = list.filter(func(w: Array) -> bool: return w[0] >= 2)
 	func _process(dt: float) -> void:
 		for w: Array in list:
 			w[4] += dt
@@ -93,7 +93,7 @@ class Warns extends Node2D:
 	func _draw() -> void:
 		for w: Array in list:
 			var k: float = w[4] / w[3]
-			var c := Color("ff4a3a")
+			var c := Color("ff4a3a") if w[0] != 4 else Color("a8e83c")  # axit màu xanh lá
 			if w[0] == 1:
 				var side: Vector2 = w[2].orthogonal().normalized() * 20.0
 				var a: Vector2 = w[1]

@@ -28,6 +28,7 @@ var _kick := 0.0
 var _body := Sprite2D.new()
 var _gun := Sprite2D.new()
 var _muzzle := PointLight2D.new()
+var _part := Sprite2D.new()   # linh kiện đang ôm trên đầu
 var _tag: Label
 var _lamp := PointLight2D.new()
 var torch := false          # tầng tối: đèn pin chiếu theo hướng ngắm
@@ -49,6 +50,11 @@ func _ready() -> void:
 	_gun.centered = false
 	_gun.offset = Vector2(-4, -4)
 	add_child(_gun)
+	_part.texture = load("res://assets/img/items.png")
+	_part.hframes = 7
+	_part.frame = 5
+	_part.position = Vector2(0, -31)
+	add_child(_part)
 	var l := _lamp
 	l.texture = load("res://assets/img/light.png")
 	l.texture_scale = 1.9 if me else 1.3
@@ -88,7 +94,7 @@ func fire() -> void:
 	_muzzle.energy = 1.3
 
 func charges() -> int:
-	return marks >> 4
+	return (marks >> 4) & 3
 
 ## Kỹ năng bấm được ngay hay chưa.
 func ready_skill() -> bool:
@@ -115,7 +121,9 @@ func _process(dt: float) -> void:
 	var left := cos(aim) < 0.0
 	_body.flip_h = left
 	var f := 0
-	if state == 1:
+	var stuck := marks & Skills.M_PIN != 0
+	var carry := marks & Skills.M_CARRY != 0
+	if state == 1 or stuck:
 		f = 10
 	elif flags & Sim.F_ROLL:
 		f = 6 + int(_t * 16.0) % 4
@@ -124,7 +132,8 @@ func _process(dt: float) -> void:
 	else:
 		f = int(_t * 1.8) % 2
 	_body.frame = chr * 11 + f
-	_gun.visible = state == 0 and not flags & Sim.F_ROLL
+	_gun.visible = state == 0 and not flags & Sim.F_ROLL and not stuck and not carry
+	_part.visible = carry and state == 0
 	_gun.rotation = aim + (sin(_t * 9.0) * 0.25 + (0.7 if not left else -0.7) if flags & Sim.F_RELOAD else 0.0)
 	_gun.flip_v = left
 	_gun.offset.y = -4.0

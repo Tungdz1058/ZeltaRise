@@ -165,6 +165,7 @@ func _home() -> void:
 		_keep()
 		_say(Net.host()))
 	row2.add_child(h)
+	_root.add_child(VoteRow.new())
 	var old := SaveGame.read(true)
 	if not old.is_empty():
 		var go := UI.button("Chơi tiếp một mình (tầng %d)" % old.next)
@@ -216,6 +217,7 @@ func _lobby() -> void:
 	_title("Phòng chờ. Bấm vào nhân vật còn trống để đổi")
 	_cards(true)
 	_skill_info(true)
+	_root.add_child(VoteRow.new())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	if Net.is_host():

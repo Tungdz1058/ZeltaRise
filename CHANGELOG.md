@@ -1,5 +1,36 @@
 # Nhật ký thay đổi
 
+## 0.6.0 (2026-12-24): Maestro Velvet, nhiệm vụ từng tầng, zombie mới và độ khó
+
+### Thêm
+- **Maestro Velvet, MC của đấu trường.** Khung thoại có chân dung, chữ chạy dần, từ quan trọng được tô màu.
+  - Ở phòng nghỉ: chỉ cách chơi tầng tiếp theo. Bấm Enter để qua câu.
+  - Trong trận: báo còi hú, quá tải, Kẻ bọc thép sắp tới. Không dừng trận, có thể tắt trong Cài đặt.
+- **3 zombie mới:**
+  - **Kẻ phun axit:** bắn từ xa, để lại vũng axit 4 giây.
+  - **Kẻ vồ:** chồm tới đè một người. Đồng đội bắn cứu, hoặc bấm E liên tục để thoát.
+  - **Kẻ bọc thép (tinh anh):** mặt trước chặn đạn, phải bắn vào lưng. Lao xong thì bị choáng.
+- **Tầng 1:** một trong 3 cầu dao (ngẫu nhiên) hú còi gọi cả đàn. Bật đủ 3 thì cầm cự 30 giây chờ thang máy. Vài container bật cửa phục kích.
+- **Tầng 2:** mang 3 linh kiện về bàn máy, chơi mini game ghép, rồi nghiền Kẻ bọc thép bằng máy dập để lấy thẻ thang máy. Băng chuyền đổi chiều, máy dập nhỏ giáng xuống định kỳ.
+- **Tầng 3:** 3 đợt tăng dần, giữa trận máy quá tải phải sửa để xả áp, cuối trận Kẻ bọc thép cùng một đàn dồn vào máy.
+- **Tầng 4:** đọc mã ở màn hình, nhập ở cổng, nối dây 2 trạm điện. Mỗi trạm bật lên kéo một đàn tới.
+- **3 mini game mới:** ghép linh kiện, nhập mã, nối dây (có cả màu và hình).
+- **Bỏ phiếu độ khó** Thường, Khó, Ác mộng ở phòng chờ. Khó hơn thì tiền nhiều hơn (x1,2 và x1,35) và phòng nghỉ có thêm 1 hoặc 2 món.
+- Kiểm tra tự động `tests/missions.tscn`, bản thiết kế `design/0.6-nhiem-vu-va-mc.md`.
+
+### Sửa
+- **Khó hơn hẳn bản 0.5 ở mọi tầng:** zombie đông hơn, nhanh hơn, đánh nhanh hơn. Zombie nhanh nay chạy nhanh hơn hầu hết người chơi.
+- **Boss ra đòn dày hơn:** đi và lao nhanh hơn, nghỉ giữa các đòn ngắn hơn, giai đoạn 3 lao 3 lần liên tiếp.
+- **Chống lạm phát:** mỗi tầng chỉ trả tiền cho một số zombie cố định, câu giờ không kiếm thêm được.
+- File lưu ghi thêm độ khó. File lưu của các bản trước vẫn dùng được, tính là mức Thường.
+
+### Xóa
+- Nhiệm vụ "diệt hết zombie" ở tầng 1, 2 và 4.
+
+### Lưu ý
+- Không chơi chung được với bản 0.5. Cả nhóm cần cập nhật.
+- Các đòn mới của Boss (nhảy bổ, sóng xung kích, vùng lửa) sẽ có ở bản 0.7.
+
 ## 0.5.0 (2026-12-24): Năm tầng, thang máy và Boss 3 giai đoạn
 
 ### Thêm

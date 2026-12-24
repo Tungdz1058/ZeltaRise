@@ -5,8 +5,8 @@ extends Node2D
 const W := 64
 const H := 44
 const T := 16
-enum { FLOOR, WALL, CRATE, RED, BLUE, MACHINE, BOX, VOID, POLE, FIX }  # FIX: chỗ đặt cầu dao, hộp điện, bàn...
-enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE }                 # loại đồ dùng trong `spots`
+enum { FLOOR, WALL, CRATE, RED, BLUE, MACHINE, BOX, VOID, POLE, FIX, BARS }  # FIX: chỗ đặt cầu dao, hộp điện, bàn...
+enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION }                 # loại đồ dùng trong `spots`
 const PENS := [Color(1.08, 1.0, 0.88), Color(1.12, 1.0, 0.84), Color(0.88, 1.04, 1.06), Color.WHITE, Color(0.8, 0.88, 1.1), Color(0.95, 1.05, 0.92)]
 const GEN_SIZE := Vector2(25, 14)
 const GEN := Vector2(512, 356)   # chân máy phát điện giữa tầng 3
@@ -20,6 +20,11 @@ var belt := PackedInt32Array()  # băng chuyền: -1 sang trái, 1 sang phải
 var boxes: Array = []           # container: [ô x, ô y, màu]
 var spots: Array = []           # đồ dùng được: [loại, vị trí]
 var has_gen := false
+var belt_dir := 1               # băng chuyền đang chạy xuôi hay ngược
+var press := Vector2.ZERO       # tầng 2: máy dập lớn
+var stamps: Array[Vector2] = [] # tầng 2: máy dập nhỏ trên băng chuyền
+var part_spots: Array = []      # tầng 2: 3 nhóm chỗ đặt linh kiện
+var bars: Array[Vector2] = []   # tầng 4: các ô bị cổng chắn
 var dark := false
 var supply := Vector2.ZERO      # chỗ đồ tiếp tế
 var lift := Rect2()             # thang máy đi tiếp
@@ -65,7 +70,7 @@ func _finish() -> void:
 	for i in W * H:
 		var g := grid[i]
 		solid[i] = 1 if g != FLOOR else 0
-		big[i] = 1 if g in [WALL, BOX, VOID] else 0
+		big[i] = 1 if g in [WALL, BOX, VOID, BARS] else 0
 		var r := rng.randf()
 		if deco[i] == 0:
 			deco[i] = 1 if r < 0.05 else 2 if r < 0.07 else 5 if r < 0.12 and floor_no > 0 else 0
@@ -184,6 +189,14 @@ func _line() -> void:  # Dây chuyền: băng chuyền đổi chiều xen kẽ
 		_box(b[0], b[1], b[2])
 	_put([[17, 7, RED], [30, 7, CRATE], [31, 7, CRATE], [50, 7, BLUE], [51, 7, CRATE], [24, 36, CRATE], [25, 36, RED], [45, 36, CRATE], [46, 36, CRATE], [8, 37, BLUE]])
 	_gate([[34, 5], [58, 6], [3, 13], [59, 20], [3, 20], [3, 27], [59, 28], [4, 36], [28, 37], [50, 37]])
+	_spot(BENCH, 12, 8)
+	_spot(BUTTON, 37, 16)
+	_spot(BUTTON, 37, 19)
+	press = Vector2(32.5, 18) * T
+	for c: Array in [[20, 11], [44, 11], [15, 25], [49, 25], [32, 32]]:
+		stamps.append(Vector2(c[0], c[1]) * T)
+	for g: Array in [[[57, 9], [57, 16], [57, 22]], [[5, 22], [31, 30], [5, 29]], [[20, 38], [45, 35], [31, 38]]]:
+		part_spots.append(g.map(func(c: Array) -> Vector2: return cell_pos(c[1] * W + c[0])))
 	supply = Vector2(32, 24.6) * T
 	for l: Array in [[12, 8], [32, 8.5], [52, 8.5], [12, 22], [32, 22], [52, 22], [12, 36], [32, 34], [52, 34]]:
 		_lamp(l[0], l[1], 0.42, Color("ffd08a"))
@@ -227,6 +240,13 @@ func _cellar() -> void:  # Tầng hầm: phòng nhỏ, hành lang, tối
 		var k: int = [MACHINE, CRATE, RED, BLUE][(p[0] * 3 + p[1]) % 4]
 		_put([[p[0], p[1], k], [p[0] + 1, p[1], k]])
 	_gate([[30, 4], [56, 10], [4, 19], [24, 24], [57, 24], [4, 37], [36, 37], [36, 17], [45, 4], [24, 31]])
+	_spot(SCREEN, 6, 30)
+	_spot(PAD, 38, 18)
+	_spot(STATION, 56, 4)
+	_spot(STATION, 56, 17)
+	for y: int in [6, 7, 8, 20, 21, 22, 34, 35, 36]:
+		grid[y * W + 41] = BARS
+		bars.append(cell_pos(y * W + 41))
 	supply = Vector2(31.5, 21.5) * T
 	_lamp(55, 35.5, 0.7, Color("8dffcf"), 0.9)
 	_lamp(31.5, 21.5, 0.3, Color("ff9a5a"), 0.8)
@@ -299,7 +319,16 @@ func _around_gen(p: Vector2, d: Vector2) -> Vector2:
 
 ## Băng chuyền đẩy gì đang đứng trên nó.
 func push(p: Vector2) -> Vector2:
-	return Vector2(belt[cell(p)] * Tuning.BELT_SPEED, 0.0)
+	return Vector2(belt[cell(p)] * belt_dir * Tuning.BELT_SPEED, 0.0)
+
+## Mở cổng tầng hầm.
+func open_bars() -> void:
+	for b in bars:
+		grid[cell(b)] = FLOOR
+		solid[cell(b)] = 0
+		big[cell(b)] = 0
+	bars.clear()
+	_nb = _links(solid)
 
 ## Boss di chuyển: giẫm qua thùng nhỏ, chỉ tường và container cản được; đi vòng qua cột điện.
 func slide_big(p: Vector2, d: Vector2) -> Vector2:
@@ -448,6 +477,7 @@ class Belts extends Node2D:
 			var x := 0
 			while x < W:
 				var d := arena.belt[y * W + x]
+				var go := d * arena.belt_dir
 				if d == 0:
 					x += 1
 					continue
@@ -456,6 +486,6 @@ class Belts extends Node2D:
 					n += 1
 				var row := 0 if arena.belt[(y - 1) * W + x] == 0 else 16
 				for k in range(x, n):
-					var at := Rect2(k * T, y * T, T, T) if d > 0 else Rect2(k * T, y * T, -T, T)  # rộng âm: lật ngang
+					var at := Rect2(k * T, y * T, T, T) if go > 0 else Rect2(k * T, y * T, -T, T)  # rộng âm: lật ngang
 					draw_texture_rect_region(tex, at, Rect2(16 - o, row, T, T))
 				x = n

@@ -17,6 +17,7 @@ func at_round(k: int, no: int) -> Sim:
 	for p in s.ps:
 		p.pos = Vector2(100, 650)
 	s._begin_round(no)
+	s.job.plain = no != 3
 	s._spawn_t = 9999.0
 	return s
 
@@ -42,7 +43,7 @@ func _defend() -> void:
 	p.flags = Sim.F_USE
 	run(s, 1)
 	var by_fort := s.gen.hp - 500
-	ok(absf(by_fort - Tuning.FIX_RATE * Tuning.PRESS_FIX) < 1.5, "Giữ phím cạnh máy thì sửa được")
+	ok(absf(by_fort - Tuning.FIX_RATE * Tuning.PRESS_FIX * Tuning.FIX_K[3]) < 1.5, "Giữ phím cạnh máy thì sửa được")
 	p.flags = 0
 	s.gen.hp = 500
 	s.ps[1].pos = p.pos
@@ -188,6 +189,6 @@ func _save() -> void:
 	g.store_string("{\"v\":1,\"next\":3,\"players\":[{\"id\":5,\"hp\":99999,\"medkits\":-4}],\"drops\":[[9,1e9,2],\"x\"]}")
 	g.close()
 	d = SaveGame.read(true)
-	ok(d.players[0].hp == 200 and d.players[0].medkits == 0 and d.drops.size() == 1 and d.drops[0][0] == 2, "File hỏng bị bỏ qua, số vô lý bị giới hạn")
+	ok(d.players[0].hp == 200 and d.players[0].medkits == 0 and d.drops.size() == 1 and d.drops[0][0] == 4, "File hỏng bị bỏ qua, số vô lý bị giới hạn")
 	SaveGame.erase(true)
 	Net.saving = false

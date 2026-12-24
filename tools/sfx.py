@@ -55,3 +55,9 @@ a=t(.3); sv("throw",lp(N(a),6)*np.sin(np.pi*a/.3)**2,.3)
 # 0.5: thang máy, bật nguồn
 a=t(2.2); sv("lift",lp(N(a),30)*np.minimum(1,a*3)*np.exp(-a*.5)*1.2+.5*sw(a,48,74)*np.minimum(1,a*4)+.35*np.sin(2*np.pi*880*a)*np.exp(-a*7),.5)
 a=t(.8); sv("power",sw(a,60,240)*np.exp(-a*2)*.7+.5*np.sign(np.sin(2*np.pi*100*a))*np.exp(-a*5)+N(a)*np.exp(-a*60),.5)
+# 0.6: còi, axit, máy dập, giọng MC, báo sai
+a=t(2.4); sv("siren",np.tanh(2.2*np.sin(2*np.pi*np.cumsum(520+230*np.sin(2*np.pi*.85*a-1.5))/R))*np.minimum(1,a*6)*np.minimum(1,(2.4-a)*2),.5)
+a=t(.35); sv("spit",lp(N(a),7)*np.exp(-a*14)+.6*sw(a,520,130)*np.exp(-a*12),.5)
+a=t(.6); sv("stamp",sw(a,130,30)*np.exp(-a*9)+lp(N(a),5)*np.exp(-a*26)+.4*np.sin(2*np.pi*310*a)*np.exp(-a*11),.75)
+a=t(.05); sv("blip",np.sign(np.sin(2*np.pi*250*a))*np.exp(-a*40)*.6+np.sin(2*np.pi*500*a)*np.exp(-a*50),.32)
+a=t(.4); sv("wrong",np.sign(np.sin(2*np.pi*np.where(a<.16,185,139)*a))*.6*np.minimum(1,(.4-a)*9),.35)

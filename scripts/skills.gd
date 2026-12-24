@@ -6,11 +6,13 @@ const M_BOOST := 1
 const M_AFTER := 2
 const M_GUARD := 4
 const M_CORE := 8     # đang giữ Phoenix Core
+const M_PIN := 64     # bị Kẻ vồ đè (bit 4, 5 là số thiết bị)
+const M_CARRY := 128  # đang mang linh kiện
 
 # ---------- Kích hoạt ----------
 static func use(s: Sim, slot: int, pos: Vector2, aim: float) -> void:
 	var p := s.get_p(slot)
-	if p == null or p.state != Sim.NORMAL or s.phase > Sim.REST or pos.distance_to(p.pos) > 60.0:
+	if p == null or p.state != Sim.NORMAL or p.pin or s.phase > Sim.REST or pos.distance_to(p.pos) > 60.0:
 		return
 	match p.chr:
 		FORT:
@@ -132,6 +134,9 @@ static func _snare(s: Sim, g: Sim.G) -> void:
 	if g.fired:
 		if s.boss and s.boss.pos.distance_to(g.pos) < Tuning.SNARE_RADIUS:
 			s.boss.slow = 0.15
+		for e: Elite in s.elites:
+			if e.pos.distance_to(g.pos) < Tuning.SNARE_RADIUS:
+				e.slow = 0.15
 		for z in s.zs:
 			if z.pos.distance_squared_to(g.pos) < Tuning.SNARE_RADIUS * Tuning.SNARE_RADIUS:
 				z.slow = 0.15
@@ -150,6 +155,9 @@ static func _pulse(s: Sim, g: Sim.G) -> void:
 	_credit(s, g)
 	if s.boss and s.boss.pos.distance_to(g.pos) < Tuning.PULSE_RADIUS:
 		s.boss.jolt()
+	for e: Elite in s.elites:
+		if e.pos.distance_to(g.pos) < Tuning.PULSE_RADIUS:
+			e.jolt()
 	for z in s.zs:
 		if z.pos.distance_to(g.pos) < Tuning.PULSE_RADIUS:
 			z.stun = Tuning.PULSE_STUN
@@ -165,6 +173,9 @@ static func _credit(s: Sim, g: Sim.G) -> void:
 static func _touched(s: Sim, g: Sim.G, r: float) -> bool:
 	if s.boss and s.boss.pos.distance_to(g.pos) < r + 8.0:
 		return true
+	for e: Elite in s.elites:
+		if e.pos.distance_to(g.pos) < r + 6.0:
+			return true
 	for z in s.zs:
 		if z.hp > 0 and z.state != Sim.RISE and z.pos.distance_squared_to(g.pos) < r * r:
 			return true
@@ -226,4 +237,4 @@ static func meter(p: Sim.P) -> float:
 	return p.boost / Tuning.RUSH_TIME if p.boost > 0.0 else 1.0 - p.cd / Tuning.RUSH_CD
 
 static func marks(p: Sim.P) -> int:
-	return (M_BOOST if p.boost > 0.0 else 0) | (M_AFTER if p.after > 0.0 else 0) | (M_GUARD if p.guard > 0.0 else 0) | (M_CORE if p.core else 0) | (p.charges << 4)
+	return (M_BOOST if p.boost > 0.0 else 0) | (M_AFTER if p.after > 0.0 else 0) | (M_GUARD if p.guard > 0.0 else 0) | (M_CORE if p.core else 0) | (p.charges << 4) | (M_PIN if p.pin else 0) | (M_CARRY if p.carry else 0)
