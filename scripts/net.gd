@@ -350,15 +350,18 @@ func _set_char(s: int, c: int) -> void:
 	_push_roster()
 
 # ---------- Trận đấu ----------
-## from rỗng: chơi mới. Có dữ liệu: chơi tiếp từ file lưu, hoặc chơi lại Round vừa thua.
-func start_game(from := {}) -> void:
+## Dựng một tầng mới. from rỗng: chơi mới từ phòng nghỉ đầu tiên. Xem Sim.setup() để biết go và keep.
+func start_game(from := {}, go := false, keep := {}) -> void:
 	if mode != HOST:
 		return
 	if from.is_empty():
 		erase_progress()
+		if Dev.has("floor"):  # thử thẳng một tầng
+			from = {"next": clampi(int(Dev.num("floor")), 1, Tuning.ROUNDS), "tf": int(Dev.num("tf"))}
+			go = Dev.has("go")
 	in_game = true
 	sim = Sim.new()
-	sim.setup(roster, from)
+	sim.setup(roster, from, go, keep)
 	for id in peers():
 		_start.rpc_id(id, sim.full_state(slot_of(id)))
 	game_started.emit(sim.full_state(0))
@@ -446,7 +449,7 @@ func _skill(p: Vector2, ang: float) -> void:
 	if s > 0 and in_game and p.is_finite() and is_finite(ang):
 		Skills.use(sim, s, p, ang)
 
-## Mua đồ, bỏ phiếu, sẵn sàng, ném lựu đạn.
+## Mua đồ, bỏ phiếu, ném lựu đạn, mini game, cần cẩu.
 func act(a: Array) -> void:
 	if mode == HOST:
 		sim.act(0, a)

@@ -1,9 +1,9 @@
 class_name ShopPanel
 extends Control
-## Xưởng ở khu nghỉ: chế tạo bằng PC, nâng cấp đội bằng TF qua bỏ phiếu.
+## Xưởng ở phòng nghỉ: chế tạo bằng PC, nâng cấp đội bằng TF qua bỏ phiếu.
 var game: Game
 var _box: VBoxContainer
-var _clock: Label
+var _next: Label
 var _seen := ""
 
 func _ready() -> void:
@@ -20,8 +20,9 @@ func _ready() -> void:
 	frame.add_child(_box)
 
 func _input(e: InputEvent) -> void:
-	if e.is_action_pressed("shop") or (e is InputEventKey and e.pressed and not e.is_echo() and e.keycode == KEY_ESCAPE):
+	if e.is_action_pressed("shop") or e.is_action_pressed("use") or (e is InputEventKey and e.pressed and not e.is_echo() and e.keycode == KEY_ESCAPE):
 		get_viewport().set_input_as_handled()
+		game._tap_lock = 0.2  # để cùng một cú bấm không mở lại xưởng
 		game.hud.close_shop()
 
 func _process(_dt: float) -> void:
@@ -33,7 +34,7 @@ func _process(_dt: float) -> void:
 	if now != _seen:
 		_seen = now
 		_build()
-	_clock.text = "Vào Round %d sau %d giây" % [game.round_no + 1, game.rest]
+	_next.text = "Tiếp theo: tầng %d, %s" % [game.round_no + 1, Tuning.FLOORS[game.round_no + 1]]
 
 func _icon(i: int) -> TextureRect:
 	var a := AtlasTexture.new()
@@ -57,8 +58,8 @@ func _build() -> void:
 	var ttl := UI.label("Xưởng", 32, UI.HOT)
 	ttl.size_flags_horizontal = SIZE_EXPAND_FILL
 	head.add_child(ttl)
-	_clock = UI.label("", 18, UI.DIM)
-	head.add_child(_clock)
+	_next = UI.label("", 18, UI.DIM)
+	head.add_child(_next)
 	_box.add_child(head)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 20)
@@ -96,13 +97,9 @@ func _build() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 12)
 	_box.add_child(foot)
-	var on: int = game.actors.values().filter(func(a: Actor) -> bool: return a.on).size()
-	var ok: bool = slot in b.ready
-	var go := UI.button("Đã sẵn sàng, chờ đồng đội (%d/%d)" % [b.ready.size(), on] if ok else "Sẵn sàng vào Round (%d/%d)" % [b.ready.size(), on], not ok)
-	go.disabled = ok
-	go.size_flags_horizontal = SIZE_EXPAND_FILL
-	go.pressed.connect(func() -> void: Net.act(["ready"]))
-	foot.add_child(go)
+	var tip := UI.label("Không tính giờ. Mua xong thì cùng lên thang máy.", 16, UI.DIM)
+	tip.size_flags_horizontal = SIZE_EXPAND_FILL
+	foot.add_child(tip)
 	var x := UI.button("Đóng (%s)" % Settings.key_name("shop"))
 	x.custom_minimum_size.x = 150
 	x.pressed.connect(game.hud.close_shop)

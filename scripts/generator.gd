@@ -1,6 +1,6 @@
 class_name GeneratorView
 extends Node2D
-## Hình máy phát điện giữa sân. Chỉ sáng và có thanh máu ở Round phòng thủ.
+## Hình máy phát điện giữa sân. Chỉ sáng và có thanh máu ở tầng phòng thủ.
 var on := false
 var frac := 1.0
 var broken := false

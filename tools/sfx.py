@@ -52,3 +52,6 @@ a=t(.9); sv("rush",lp(N(a),8)*np.minimum(1,a*3)*np.exp(-a*.8)+.6*sw(a,60,130),.5
 a=t(.12); sv("tink",(np.sin(2*np.pi*2100*a)+.6*np.sin(2*np.pi*3300*a))*np.exp(-a*45),.28)
 sv("buy",notes([1175,1568],.06,14),.35); sv("vote",notes([740],.05,16),.3); sv("upgrade",notes([523,659,784,1047],.08,8),.45)
 a=t(.3); sv("throw",lp(N(a),6)*np.sin(np.pi*a/.3)**2,.3)
+# 0.5: thang máy, bật nguồn
+a=t(2.2); sv("lift",lp(N(a),30)*np.minimum(1,a*3)*np.exp(-a*.5)*1.2+.5*sw(a,48,74)*np.minimum(1,a*4)+.35*np.sin(2*np.pi*880*a)*np.exp(-a*7),.5)
+a=t(.8); sv("power",sw(a,60,240)*np.exp(-a*2)*.7+.5*np.sign(np.sin(2*np.pi*100*a))*np.exp(-a*5)+N(a)*np.exp(-a*60),.5)

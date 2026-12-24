@@ -33,6 +33,22 @@ func _ready() -> void:
 	Net.host(true)
 	await wait(10)
 	var g: Game = main._view
+	ok(g.phase == Sim.REST and g.arena.floor_no == 0, "Chơi mới thì ở phòng nghỉ")
+	await press(KEY_B)
+	ok(g.hud.shop != null, "Bấm B mở xưởng")
+	await press(KEY_B)
+	ok(g.hud.shop == null, "Bấm B lần nữa đóng xưởng")
+	await get_tree().create_timer(0.3).timeout
+	g.pos = g.arena.spots_of(Arena.CRAFT)[0] + Vector2(0, 16)
+	await wait()
+	await press(KEY_E)
+	ok(g.hud.shop != null, "Bấm E ở bàn chế tạo mở xưởng")
+	await press(KEY_E)
+	ok(g.hud.shop == null, "Bấm E lần nữa đóng xưởng, không mở lại")
+	g.pos = g.arena.lift.get_center()
+	await get_tree().create_timer(Tuning.LIFT_TIME + 0.8).timeout
+	g = main._view
+	ok(g.phase == Sim.PLAY and g.round_no == 1 and g.arena.floor_no == 1, "Đứng trong thang máy thì tới tầng 1")
 	Net.sim.to_spawn = 5
 	Net.sim._spawn_t = 9999.0
 	ok(g is Game and g.mine() != null, "Vào trận chơi đơn")
@@ -68,12 +84,17 @@ func _ready() -> void:
 	ok(Net.sim.ps[0].state == Sim.NORMAL, "Chế độ bấm một lần: tự dùng Medkit không cần giữ phím")
 	Net.sim.to_spawn = 0
 	Net.sim.zs.clear()
-	await wait(10)
-	ok(g.phase == Sim.REST, "Vào khu nghỉ")
+	Net.sim.switches = [1.0, 1.0, 1.0]
+	await get_tree().create_timer(0.3).timeout
+	ok(g.phase == Sim.CLEAR, "Xong tầng thì thang máy mở")
+	g.pos = g.arena.lift.get_center()
+	await get_tree().create_timer(Tuning.LIFT_TIME + 0.8).timeout
+	g = main._view
+	ok(g.phase == Sim.REST and g.round_no == 1, "Lên thang máy thì về phòng nghỉ")
 	Net.sim.ps[0].pc = 90
 	Net.sim.bank.dirty = true
 	await press(KEY_B)
-	ok(g.hud.shop != null, "Bấm B mở xưởng")
+	ok(g.hud.shop != null, "Mở lại xưởng")
 	var from := g.pos
 	await press(KEY_D)
 	ok(g.pos.distance_to(from) < 1.0, "Đang mở xưởng thì nhân vật đứng yên")
@@ -88,9 +109,8 @@ func _ready() -> void:
 	await press(KEY_B)
 	await press(KEY_ESCAPE)
 	ok(g.hud.shop == null and not g.hud.menu_open, "Esc đóng xưởng, không mở menu")
-	Net.act(["ready"])
-	await get_tree().create_timer(2.0).timeout
-	ok(g.phase == Sim.PLAY and g.round_no == 2, "Sẵn sàng thì vào Round 2")
+	await _boss_box(main)
+	g = main._view
 	Settings.put("hud", 140)
 	await wait()
 	ok(absf(g.hud._c.scale.x - 1.4) < 0.01 and absf(g.hud._c.size.x * 1.4 - 1280.0) < 2.0, "Cỡ chữ lớn không tràn màn hình")
@@ -98,3 +118,40 @@ func _ready() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	print("%d/%d đạt" % [n - bad, n])
 	get_tree().quit(bad)
+
+## Chơi canh kim bằng phím thật ở hộp điện của Boss.
+func _boss_box(main: Node) -> void:
+	Net.start_game({"next": 5}, true)
+	await wait(6)
+	var g: Game = main._view
+	var b := Net.sim.boss
+	b.poles = [false, false]
+	b.t = 99.0
+	b._trickle = 999.0
+	g.pos = g.arena.spots_of(Arena.POWER)[0] + Vector2(0, 16)
+	await get_tree().create_timer(0.3).timeout
+	await press(KEY_E)
+	ok(g.puzzle != null and g.puzzle.kind == Mini.NEEDLE, "Bấm E ở hộp điện mở canh kim")
+	await press(KEY_D)
+	Input.action_release("right")
+	await get_tree().create_timer(0.4).timeout
+	for i in 900:
+		if g.puzzle == null:
+			await press(KEY_E)
+			await get_tree().create_timer(0.3).timeout
+		elif g.puzzle.inside() and g.puzzle.wait <= 0.0:
+			await press(KEY_E)
+		if b.poles[0]:
+			break
+		await get_tree().process_frame
+	ok(b.poles[0] and b.poles[1], "Canh trúng thì 2 cột điện hồi lại")
+	await wait(5)
+	ok(g.puzzle == null, "Xong thì mini game tự đóng")
+	b.stage = 2
+	b.pos = g.arena.zone
+	b.state = Brute.DAZED
+	g.pos = g.arena.spots_of(Arena.LEVER)[0] + Vector2(0, 16)
+	await get_tree().create_timer(0.3).timeout
+	await press(KEY_E)
+	await get_tree().create_timer(0.9).timeout
+	ok(b.armor == 0.5, "Bấm E ở cần kéo thì thả container")

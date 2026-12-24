@@ -8,6 +8,7 @@ var nades: Array = []   # [từ, tới, tổng thời gian, đã qua]
 var rings: Array = []   # [vị trí, tiến độ, bán kính, màu, thời gian]
 var booms: Array = []   # [vị trí, thời gian đã nổ]
 var bits: Array = []    # [vị trí, vận tốc, thời gian, màu, cỡ]
+var bolts: Array = []   # [từ, tới, tiến độ]
 const UP := Vector2(0, -9)
 
 func shot(p: Vector2, ang: float) -> void:
@@ -15,6 +16,10 @@ func shot(p: Vector2, ang: float) -> void:
 
 func ring(p: Vector2, r: float, c: Color, time := 0.6) -> void:
 	rings.append([p, 0.0, r, c, time])
+
+## Tia điện ngoằn ngoèo giữa hai điểm.
+func zap(a: Vector2, b: Vector2) -> void:
+	bolts.append([a - Vector2(0, 40), b - Vector2(0, 18), 0.0])
 
 func boom(p: Vector2) -> void:
 	booms.append([p, 0.0])
@@ -55,6 +60,9 @@ func _process(dt: float) -> void:
 		b[1] += dt * 2.8
 	for n: Array in nades:
 		n[3] += dt
+	for z: Array in bolts:
+		z[2] += dt * 1.1
+	bolts = bolts.filter(func(z: Array) -> bool: return z[2] < 1.0)
 	nades = nades.filter(func(n: Array) -> bool: return n[3] < n[2])
 	for r: Array in rings:
 		r[1] += dt / r[4]
@@ -88,6 +96,12 @@ func _draw() -> void:
 		draw_circle(Vector2.ZERO, r * 0.6 * (1.0 - k), Color(1.0, 0.97, 0.75, 0.9 * (1.0 - k)))
 		draw_arc(Vector2.ZERO, r, 0, TAU, 40, Color(0.95, 1.0, 0.55, 1.0 - k), 2.5)
 		draw_set_transform(Vector2.ZERO)
+	for z: Array in bolts:
+		for k in 3:
+			var line := PackedVector2Array()
+			for i in 9:
+				line.append(z[0].lerp(z[1], i / 8.0) + (Vector2.ZERO if i % 8 == 0 else Vector2(randf_range(-9, 9), randf_range(-9, 9))))
+			draw_polyline(line, Color(0.75, 0.95, 1.0, 1.0 - z[2]), 2.5 - k)
 	for b: Array in bits:
 		draw_rect(Rect2(b[0], Vector2(b[4], b[4])), b[3])
 

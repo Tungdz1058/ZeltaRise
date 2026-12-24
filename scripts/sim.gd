@@ -2,7 +2,7 @@ class_name Sim
 extends RefCounted
 ## Luật chơi. Chỉ chạy trên máy host; mọi kết quả (máu, chết, nhặt đồ) do host quyết định.
 enum { NORMAL, DOWNED, OUT }
-enum { PLAY, REST, WIPE, WIN, LOST }  # LOST: máy phát điện bị phá, sắp chơi lại Round
+enum { PLAY, CLEAR, REST, WIPE, WIN, LOST }  # CLEAR: xong tầng, chờ lên thang máy. LOST: máy phát điện bị phá
 enum { WALK, WINDUP, RECOVER, RISE }
 const F_ROLL := 1
 const F_USE := 2
@@ -19,7 +19,7 @@ class P:
 	var pc := 0.0
 	var vest := 0         # áo giáp
 	var nades := 0
-	var work := 0.0       # điểm đóng góp trong Round
+	var work := 0.0       # điểm đóng góp trong tầng
 	var on := true
 	var pos := Vector2.ZERO
 	var aim := 0.0
@@ -51,6 +51,8 @@ class P:
 	var heat := 0.0
 	var kills := 0
 	var saves := 0
+	var steady := -9999   # lần cuối được thưởng giữ áp suất
+	var shocked := 0      # lần cuối bấm ở hộp điện
 
 class Z:
 	var id := 0
@@ -95,7 +97,7 @@ class G:
 	var b := Vector2.ZERO
 	var flow := PackedInt32Array()
 
-var arena := Arena.new()
+var arena: Arena
 var ps: Array[P] = []
 var zs: Array[Z] = []
 var bs: Array[B] = []
@@ -108,12 +110,16 @@ var phase := PLAY
 var round_no := 1
 var to_spawn := 0
 var alive_cap := 0
-var rest := 0.0
-var hold := 0.0              # Round phòng thủ: còn phải giữ bao nhiêu giây
+var rest := 0.0              # LOST: còn bao lâu thì về phòng nghỉ
+var lift_t := 0.0            # mọi người đã đứng trong thang máy bao lâu
+var riding := false          # thang máy đang chạy, sắp dựng tầng mới
+var fresh := false           # vừa qua tầng: phòng nghỉ sắp tới còn quà chưa đặt
+var switches: Array[float] = []  # tầng 1: tiến độ từng cầu dao, 1 là đã bật
+var hold := 0.0              # tầng phòng thủ: còn phải giữ bao nhiêu giây
 var gen := G.new()           # máy phát điện
 var gen_on := false
 var core_given := false
-var check := {}              # hiện trạng để chơi lại Round, cũng là nội dung file lưu
+var check := {}              # hiện trạng lúc bước vào phòng nghỉ, cũng là nội dung file lưu
 var session := 0
 var step_ms := 0.0           # thời gian tính toán mỗi bước, để theo dõi hiệu năng
 var _next := 1
@@ -125,30 +131,52 @@ var _hash := {}
 
 static var _session_seq := 0
 
-func setup(roster: Array, from := {}) -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(arena):
+		arena.free()  # Arena là Node nên phải tự giải phóng khi bỏ tầng cũ
+
+## from: hiện trạng để vào chơi, rỗng là chơi mới. go: vào thẳng tầng `next`, không thì ở phòng nghỉ trước nó.
+## keep: hiện trạng để quay về khi thua phòng thủ, mặc định là `from`.
+func setup(roster: Array, from := {}, go := false, keep := {}) -> void:
 	_session_seq = (_session_seq + 1) % 250
 	session = _session_seq
+	var next: int = from.get("next", 1)
+	round_no = next if go else next - 1
+	arena = Arena.new(next if go else 0)
 	check = from
 	gen.kind = -1
 	gen.pos = Arena.GEN
 	gen.hp_max = Tuning.GEN_HP
 	gen.hp = gen.hp_max
-	gen.flow = arena.flow([Arena.GEN])
+	if arena.has_gen:
+		gen.flow = arena.flow([Arena.GEN])
+	core_given = from.get("core_given", false)
+	bank.tf = from.get("tf", 0)
+	bank.upg = from.get("upg", [0, 0, 0]).duplicate()
 	for i in 4:
 		if not roster[i].is_empty():
 			_add_player(i, roster[i].peer != 0, roster[i])
-	if from.is_empty():
-		_begin_round(1)
+	if not keep.is_empty():
+		check = keep
+	if go:
+		_begin_round(next)
 		return
-	core_given = from.core_given
-	bank.tf = from.get("tf", 0)
-	bank.upg = from.get("upg", [0, 0, 0]).duplicate()
-	for d: Array in from.drops:
-		_next += 1
-		drops[_next] = [d[0], Vector2(d[1], d[2])]
 	phase = REST
-	round_no = from.next - 1
-	rest = Tuning.RESUME_TIME
+	for d: Array in from.get("drops", []):
+		_place(d[0], Vector2(d[1], d[2]))
+	if from.get("fresh", false):
+		_place(1, arena.supply)
+		if round_no == Tuning.CORE_AFTER and not core_given:
+			core_given = true
+			_place(2, arena.supply + Vector2(0, 40))
+	_checkpoint(next)
+
+## Đặt đồ sẵn trong phòng nghỉ, trước khi máy khách dựng hình.
+func _place(kind: int, at: Vector2) -> void:
+	if arena.is_solid(at.x, at.y):  # file lưu của bản cũ có vị trí theo bản đồ khác
+		at = arena.supply + Vector2(0, 40 if kind == 2 else 0)
+	_next += 1
+	drops[_next] = [kind, at]
 
 func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	var p := P.new()
@@ -160,6 +188,8 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	p.slot = s
 	p.on = on
 	p.pos = arena.starts[s]
+	p.epoch = (session * 37) % 256  # gói vị trí gửi từ tầng trước sẽ bị bỏ qua
+	p.pc = Dev.num("pc", Tuning.START_PC)
 	p.id = r.get("id", "slot%d" % s)
 	p.name = r.get("name", "")
 	for d: Dictionary in check.get("players", []):
@@ -179,27 +209,37 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	ps.append(p)
 	return p
 
-## Ghi lại hiện trạng ngay trước Round `next`.
-func _checkpoint(next: int) -> void:
-	var o := {"next": next, "core_given": core_given, "players": [], "drops": [], "tf": bank.tf, "upg": bank.upg.duplicate()}
+## Hiện trạng của mọi người, để dựng tầng `next` hoặc phòng nghỉ trước nó.
+func snapshot_for(next: int) -> Dictionary:
+	var o := {"next": next, "core_given": core_given, "players": [], "drops": [], "tf": bank.tf, "upg": bank.upg.duplicate(), "fresh": fresh}
 	for p in ps:
 		o.players.append({"id": p.id, "name": p.name, "hp": p.hp, "medkits": p.medkits, "mag": p.mag, "reserve": p.reserve,
 			"kills": p.kills, "saves": p.saves, "downs": p.times_down, "core": p.core, "pc": int(p.pc), "vest": p.vest, "nades": p.nades})
 	for d: Dictionary in check.get("players", []):  # người trong file lưu nhưng chưa vào phòng
 		if not ps.any(func(p: P) -> bool: return p.id == d.id):
 			o.players.append(d)
-	for d: Array in drops.values():
-		o.drops.append([d[0], d[1].x, d[1].y])
-	check = o
+	if phase == REST:
+		for d: Array in drops.values():
+			o.drops.append([d[0], d[1].x, d[1].y])
+	return o
+
+func _checkpoint(next: int) -> void:
+	check = snapshot_for(next)
 	Net.save_progress(check)
 
-## Yêu cầu từ người chơi: mua, bỏ phiếu, sẵn sàng, ném lựu đạn.
+## Yêu cầu từ người chơi: mua, bỏ phiếu, ném lựu đạn, mini game, cần cẩu.
 func act(slot: int, a: Array) -> void:
 	var p := get_p(slot)
 	if p == null or a.is_empty():
 		return
-	if a[0] == "ready":
-		bank.set_ready(self, p)
+	if a[0] == "press":
+		_steady(p)
+	elif a[0] == "crane":
+		if boss and _by(p, Arena.LEVER) >= 0:
+			boss.pull(self, p)
+	elif a.size() == 2 and a[0] == "needle" and a[1] is bool:
+		if boss and _by(p, Arena.POWER) >= 0:
+			boss.needle(self, p, a[1])
 	elif a.size() == 2 and a[1] is int:
 		if a[0] == "buy":
 			bank.buy(self, p, a[1])
@@ -217,6 +257,26 @@ func _throw(p: P, from: Vector2, to: Vector2) -> void:
 	var time := 0.35 + from.distance_to(to) / 420.0
 	booms.append([time, to, p.slot, true])
 	Net.send_event(["nade", from, to, time])
+
+## Đồ dùng loại `kind` nằm trong tầm tay người chơi: số thứ tự, hoặc -1.
+func _by(p: P, kind: int) -> int:
+	if p.state != NORMAL or not p.on or phase != PLAY:
+		return -1
+	var at := arena.spots_of(kind)
+	for i in at.size():
+		if at[i].distance_to(p.pos) < Tuning.USE_RANGE + 8.0:  # nới một chút vì vị trí tới trễ
+			return i
+	return -1
+
+## Giữ áp suất đủ lâu ở vùng xanh: máy phát điện được thưởng một khoản máu.
+func _steady(p: P) -> void:
+	if not defending() or p.state != NORMAL or arena.gen_dist(p.pos) > 2.8 or _tick - p.steady < int(Tuning.PRESS_GOAL * 0.8 * 60):
+		return
+	p.steady = _tick
+	var add := minf(gen.hp_max - gen.hp, Tuning.PRESS_BONUS)
+	gen.hp += add
+	p.work += add * Tuning.WORK_FIX
+	Net.send_event(["steady", p.slot])
 
 func defending() -> bool:
 	return phase == PLAY and Tuning.DEFEND[round_no - 1]
@@ -246,7 +306,6 @@ func set_connected(s: int, on: bool) -> void:
 		p.epoch = (p.epoch + 1) % 256
 	else:
 		bank.forget(s)
-		bank.check_ready(self)
 		_check_wipe()
 
 func full_state(s: int) -> Dictionary:
@@ -257,7 +316,7 @@ func full_state(s: int) -> Dictionary:
 	var gl: Array = []
 	for g in gs:
 		gl.append(Skills.describe(g))
-	return {"bank": bank.describe(self), "gadgets": gl, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
+	return {"bank": bank.describe(self), "gadgets": gl, "floor": arena.floor_no, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
 		"pos": p.pos, "epoch": p.epoch, "mag": p.mag, "reserve": p.reserve}
 
 func stats() -> Array:
@@ -312,7 +371,9 @@ func step(dt: float) -> void:
 	_tick += 1
 	if Dev.has("stress") and zs.size() < int(Dev.num("stress")):
 		_spawn_at_gate()
-	if phase == PLAY or phase == REST:
+	if riding:
+		return
+	if phase <= REST:
 		_players(dt)
 		_bullets(dt)
 		_zombies(dt)
@@ -327,6 +388,7 @@ func step(dt: float) -> void:
 	elif phase == LOST and rest > 0.0:
 		rest -= dt
 		if rest <= 0.0:
+			riding = true
 			Net.start_game.call_deferred(check)
 	if _tick % 3 == 0 and not Net.solo:
 		_send()
@@ -369,9 +431,10 @@ func _phoenix(p: P) -> void:
 	p.hp = roundi(p.max_hp * Tuning.CORE_HP)
 	p.prog = 0.0
 	p.grace = Tuning.CORE_GRACE
-	for d: Dictionary in check.get("players", []):  # đã dùng là mất, kể cả khi chơi lại Round
-		if d.id == p.id:
-			d.core = false
+	for d: Dictionary in check.get("players", []):  # đã dùng là mất, kể cả khi chơi lại tầng
+		d.core = false
+	if check.has("drops"):
+		check.drops = check.drops.filter(func(d: Array) -> bool: return d[0] != 2)
 	Net.save_progress(check)
 	Net.send_event(["phoenix", p.slot])
 
@@ -383,6 +446,8 @@ func _repair(dt: float) -> void:
 			var d := _nearest_down(p)
 			if d == null or p.medkits == 0 or d.pos.distance_to(p.pos) >= Tuning.REVIVE_RANGE:
 				var add: float = Tuning.FIX_RATE * dt * by_team(Tuning.FIX_K) * (Tuning.FIX_KENZA if p.chr == Skills.KENZA else 1.0)
+				if online() >= Tuning.PRESS_FROM:  # máy người chơi chỉ báo "đang sửa" khi kim áp suất ở vùng xanh
+					add *= Tuning.PRESS_FIX
 				if gen.hp < gen.hp_max:
 					p.work += add * Tuning.WORK_FIX
 				gen.hp = minf(gen.hp_max, gen.hp + add)
@@ -413,7 +478,7 @@ func _nearest_down(p: P) -> P:
 	return best
 
 func _hurt(p: P, dmg: int) -> void:
-	if Dev.has("god") or p.state != NORMAL or not p.on or p.grace > 0.0:
+	if Dev.has("god") or phase != PLAY or p.state != NORMAL or not p.on or p.grace > 0.0:
 		return
 	if p.flags & F_ROLL:
 		Skills.dodged(p)
@@ -440,7 +505,7 @@ func _hurt(p: P, dmg: int) -> void:
 	_check_wipe()
 
 func _check_wipe() -> void:
-	if phase != PLAY and phase != REST:
+	if phase != PLAY:
 		return
 	var alone := online() == 1
 	for p in ps:
@@ -468,8 +533,9 @@ func _bullets(dt: float) -> void:
 				break
 			if boss and boss.touch(b.pos):
 				gone = true
-				Net.send_fx(["bhit", b.pos, b.vel.angle(), boss.armor > 0.0])
-				Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
+				Net.send_fx(["bhit", b.pos, b.vel.angle(), boss.open <= 0.0])
+				if boss.open > 0.0:
+					Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
 				boss.hit(self, b.dmg)
 				break
 			for z in _near(b.pos):
@@ -545,7 +611,7 @@ func _blasts(dt: float) -> void:
 		for g in gs.duplicate():
 			if g.pos.distance_to(at) < Tuning.BOOM_RADIUS:
 				Skills.damage(self, g, Tuning.BOOM_DMG_PLAYER)
-		if at.distance_to(Arena.GEN) < Tuning.BOOM_RADIUS:
+		if arena.has_gen and at.distance_to(Arena.GEN) < Tuning.BOOM_RADIUS:
 			_hit_gen(Tuning.GEN_BOOM)
 
 func _hit_gen(dmg: float) -> void:
@@ -563,7 +629,7 @@ func drop(kind: int, at: Vector2) -> void:
 	drops[_next] = [kind, at]
 	Net.send_event(["drop", _next, kind, at])
 
-## Không để ai hết sạch đạn giữa Round: thả 2 hộp đạn ở giữa sân khi có người sắp cạn.
+## Không để ai hết sạch đạn giữa tầng: thả 2 hộp đạn ở giữa sân khi có người sắp cạn.
 func _resupply(dt: float) -> void:
 	_supply_t -= dt
 	if phase != PLAY or _supply_t > 0.0:
@@ -571,11 +637,11 @@ func _resupply(dt: float) -> void:
 	for p in ps:
 		if p.on and p.state == NORMAL and p.mag + p.reserve <= Tuning.LOW_AMMO:
 			for d: Array in drops.values():
-				if d[0] == 0 and d[1].distance_to(Arena.SUPPLY) < 30.0:
+				if d[0] == 0 and d[1].distance_to(arena.supply) < 30.0:
 					return
 			_supply_t = Tuning.SUPPLY_CD
-			drop(0, Arena.SUPPLY + Vector2(-14, 0))
-			drop(0, Arena.SUPPLY + Vector2(14, 0))
+			drop(0, arena.supply + Vector2(-14, 0))
+			drop(0, arena.supply + Vector2(14, 0))
 			return
 
 func _pickups() -> void:
@@ -650,7 +716,7 @@ func _walk(z: Z, dt: float) -> void:
 	var near := 676.0 if z.kind == 2 else 196.0
 	if z.lure and not _real(z.lure):
 		z.lure = null
-	var step := z.dir * z.speed * dt * (Tuning.SNARE_SLOW if z.slow > 0.0 else 1.0)
+	var step := z.dir * z.speed * dt * (Tuning.SNARE_SLOW if z.slow > 0.0 else 1.0) + arena.push(z.pos) * dt
 	var w := Skills.wall(self, z.pos, z.pos + step + z.dir * 6.0)
 	if w:
 		_wind_up(z, w, w.pos)
@@ -759,54 +825,96 @@ func stress(n: int) -> void:
 	for i in n:
 		_spawn_at_gate()
 
-# ---------- Round ----------
+# ---------- Tầng ----------
 func _begin_round(n: int) -> void:
 	round_no = n
 	phase = PLAY
-	_checkpoint(n)
 	gen.hp_max = bank.gen_hp()
 	gen.hp = gen.hp_max
 	gen_on = Tuning.DEFEND[n - 1]
 	hold = Dev.num("hold", roundf(Tuning.HOLD_TIME[n - 1] * by_team(Tuning.HOLD_TIME_K)))
-	var k: float = Tuning.PLAYER_FACTOR[clampi(online() - 1, 0, 3)]
+	var k := by_team(Tuning.PLAYER_FACTOR)
 	to_spawn = int(Dev.num("zombies", Tuning.ROUND_ZOMBIES[n - 1] * k))
 	alive_cap = int(Dev.num("zombies", Tuning.ROUND_ALIVE[n - 1] * k))
+	switches.clear()
+	for i in arena.spots_of(Arena.SWITCH):
+		switches.append(0.0)
 	if gen_on:
 		to_spawn = 0
 		alive_cap = maxi(4, int(Tuning.HOLD_ALIVE[n - 1] * by_team(Tuning.HOLD_K)))
 	if n == Tuning.ROUNDS:
 		to_spawn = 0
-		boss = Brute.new(online())
+		boss = Brute.new(online(), arena.boss_at)
 	_spawn_t = 2.0
-	Net.send_event(["phase", phase, round_no, stats()])
 
-## Số giây hiện trên màn hình: nghỉ, hoặc còn phải giữ máy.
+## Số giây hiện trên màn hình: còn phải giữ máy, hoặc còn lộ lõi.
 func clock() -> int:
 	return clampi(ceili(hold if defending() else rest), 0, 255)
 
 func remaining() -> int:
 	return to_spawn + zs.size()
 
+## 4 số riêng của từng tầng để vẽ: tiến độ cầu dao (tầng 1) hoặc cột điện, hộp điện, cần cẩu (Boss).
+func aux() -> PackedByteArray:
+	var o := PackedByteArray([0, 0, 0, 0])
+	if boss:
+		return boss.aux()
+	for i in switches.size():
+		o[i] = int(switches[i] * 255.0)
+	return o
+
 func _rounds(dt: float) -> void:
-	if phase == REST:
-		rest -= dt
-		if rest <= 0.0:
-			_begin_round(round_no + 1)
-		return
 	if phase != PLAY:
+		_lift(dt)
 		return
 	if boss:
 		return
+	_flip(dt)
 	if gen_on:
 		_hold(dt)
 	elif to_spawn > 0:
 		_spawn_t -= dt
 		if _spawn_t <= 0.0 and zs.size() < alive_cap:
-			_spawn_t = maxf(0.07, 0.42 - round_no * 0.07) / Tuning.PLAYER_FACTOR[clampi(online() - 1, 0, 3)]
+			_spawn_t = maxf(0.07, 0.42 - round_no * 0.07) / by_team(Tuning.PLAYER_FACTOR)
 			to_spawn -= 1
 			_spawn_at_gate()
-	elif zs.is_empty() and booms.is_empty():
+	elif zs.is_empty() and booms.is_empty() and switches.all(func(x: float) -> bool: return x >= 1.0):
 		_round_cleared()
+
+## Cầu dao: đứng yên giữ phím dùng. Bỏ giữa chừng thì tiến độ còn nguyên.
+func _flip(dt: float) -> void:
+	for p in ps:
+		if switches.is_empty() or not p.flags & F_USE or p.flags & (F_MOVE | F_ROLL) or p.jolt > 0.0:
+			continue
+		var i := _by(p, Arena.SWITCH)
+		if i >= 0 and switches[i] < 1.0:
+			switches[i] = minf(1.0, switches[i] + dt / Tuning.SWITCH_TIME)
+			if switches[i] >= 1.0:
+				p.work += Tuning.WORK_SWITCH
+				Net.send_event(["switch", i, p.slot])
+
+## Người chưa đứng trong thang máy. Ai mất kết nối cũng phải đợi.
+func missing() -> Array[P]:
+	var o: Array[P] = []
+	for p in ps:
+		if not p.on or p.state != NORMAL or not arena.lift.has_point(p.pos):
+			o.append(p)
+	return o
+
+func _lift(dt: float) -> void:
+	if not missing().is_empty():
+		lift_t = 0.0
+		return
+	if lift_t == 0.0:
+		Net.send_event(["lift"])
+	lift_t += dt
+	if lift_t < Tuning.LIFT_TIME:
+		return
+	riding = true
+	if phase == REST:
+		Net.start_game.call_deferred(snapshot_for(round_no + 1), true, check)
+	else:
+		Net.start_game.call_deferred(snapshot_for(round_no + 1))
 
 ## Boss chết: cả đám zombie gục theo, đội thắng Region.
 func boss_down() -> void:
@@ -832,34 +940,24 @@ func _hold(dt: float) -> void:
 		Net.send_event(["sweep"])
 		_round_cleared()
 
+## Xong tầng: ai đang gục hoặc bị loại thì đứng dậy ở thang máy với ít HP, rồi mở thang máy.
 func _round_cleared() -> void:
 	gen_on = false
-	if round_no >= Tuning.ROUNDS:
-		phase = WIN
-		Net.erase_progress()
-		Net.send_event(["phase", phase, round_no, stats()])
-		return
-	phase = REST
-	rest = Tuning.REST_TIME
-	var near := arena.starts[0]
+	phase = CLEAR
 	for p in ps:
-		if p.on and p.state == NORMAL:
-			near = p.pos
-	for p in ps:
-		if p.state == OUT:  # chỉ trở lại khi đội đã qua được Round
+		if p.state != NORMAL:
+			if p.state == OUT:
+				p.pos = arena.lift.position + Vector2(16 + p.slot * 11, 26)
+				p.epoch = (p.epoch + 1) % 256
+				Net.send_event(["place", p.slot, p.pos, p.epoch])
 			p.state = NORMAL
 			p.hp = Tuning.RETURN_HP
-			p.pos = near
-			p.epoch = (p.epoch + 1) % 256
-			Net.send_event(["place", p.slot, p.pos, p.epoch])
-		elif p.state == NORMAL:
+			p.prog = 0.0
+		else:
 			p.hp = mini(p.max_hp, p.hp + Tuning.REST_HEAL)
 		p.reserve = Tuning.RESERVE_MAX
 	bank.round_end(self)
-	drop(1, Arena.SUPPLY)
-	if round_no == Tuning.CORE_AFTER and not core_given:
-		core_given = true
-		drop(2, Arena.SUPPLY + Vector2(0, -26) + Vector2(40, 0))
+	fresh = true
 	_checkpoint(round_no + 1)
 	Net.send_event(["phase", phase, round_no, stats()])
 
@@ -867,7 +965,7 @@ func _round_cleared() -> void:
 func _send() -> void:
 	var now := Time.get_ticks_msec()
 	var b := PackedByteArray()
-	b.resize(13 + ps.size() * 16)
+	b.resize(17 + ps.size() * 16)
 	b[0] = 0
 	b[1] = session
 	b.encode_u32(2, now)
@@ -877,7 +975,10 @@ func _send() -> void:
 	b[10] = clock()
 	b[12] = int(gen.hp / gen.hp_max * 255.0)
 	b[11] = ps.size()
-	var o := 13
+	var x := aux()
+	for k in 4:
+		b[13 + k] = x[k]
+	var o := 17
 	for p in ps:
 		b[o] = p.slot
 		b.encode_u16(o + 1, int(p.pos.x * 16))
@@ -904,7 +1005,7 @@ func _send() -> void:
 		b.encode_u16(8, int(boss.pos.y * 16))
 		b[10] = boss.state | (16 if boss.left else 0) | (32 if boss.open > 0.0 else 0)
 		b[11] = ceili(boss.hp / boss.hp_max * 255.0)
-		b[12] = ceili(boss.armor / boss.armor_max * 255.0)
+		b[12] = ceili(boss.armor * 255.0)
 		b[13] = boss.stage
 		b[14] = int(fposmod(boss.dir.angle(), TAU) / TAU * 256.0) & 255
 		Net.send_snapshot(b)

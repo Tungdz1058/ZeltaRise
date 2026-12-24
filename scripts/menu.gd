@@ -167,7 +167,7 @@ func _home() -> void:
 	row2.add_child(h)
 	var old := SaveGame.read(true)
 	if not old.is_empty():
-		var go := UI.button("Chơi tiếp một mình (Round %d)" % old.next)
+		var go := UI.button("Chơi tiếp một mình (tầng %d)" % old.next)
 		go.size_flags_horizontal = SIZE_EXPAND_FILL
 		go.pressed.connect(func() -> void:
 			_keep()
@@ -237,7 +237,7 @@ func _lobby() -> void:
 				cp.text = "Đã chép")
 			row.add_child(cp)
 		if not Net.resume.is_empty():
-			var go := UI.button("Chơi tiếp Round %d" % Net.resume.next, true)
+			var go := UI.button("Chơi tiếp tầng %d" % Net.resume.next, true)
 			go.size_flags_horizontal = SIZE_EXPAND_FILL
 			go.pressed.connect(func() -> void: Net.start_game(Net.resume))
 			row.add_child(go)

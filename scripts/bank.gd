@@ -9,7 +9,6 @@ enum { GUN, GEN, MEDIC }
 var tf := 0
 var upg := [0, 0, 0]
 var votes := [[], [], []]   # slot đã bỏ phiếu cho từng nâng cấp
-var ready: Array = []       # slot đã sẵn sàng
 var dirty := true
 var _wait := 0.0
 
@@ -24,7 +23,7 @@ func describe(s: Sim) -> Dictionary:
 	var o := {}
 	for p in s.ps:
 		o[p.slot] = [int(p.pc), p.vest, p.nades]
-	return {"tf": tf, "upg": upg.duplicate(), "votes": votes.duplicate(true), "ready": ready.duplicate(), "ps": o, "need": need(s)}
+	return {"tf": tf, "upg": upg.duplicate(), "votes": votes.duplicate(true), "ps": o, "need": need(s)}
 
 # ---------- Thu nhập ----------
 ## Mỗi zombie cho cả đội số tiền như nhau; đội ít người gặp ít zombie hơn nên mỗi con đáng giá hơn.
@@ -34,7 +33,7 @@ func earn(s: Sim, kind: int) -> void:
 		p.pc += each
 	dirty = true
 
-## Cuối Round: thưởng TF cho đội và PC thêm cho từng người theo đóng góp, có trần.
+## Xong tầng: thưởng TF cho đội và PC thêm cho từng người theo đóng góp, có trần.
 func round_end(s: Sim) -> void:
 	var got: int = Tuning.TF_ROUND[s.round_no - 1]
 	tf += got
@@ -44,12 +43,11 @@ func round_end(s: Sim) -> void:
 		p.work = 0.0
 		p.pc += b
 		list.append([p.slot, b])
-	ready.clear()
 	votes = [[], [], []]
 	dirty = true
 	Net.send_event(["bonus", got, list])
 
-# ---------- Mua sắm, chỉ ở khu nghỉ ----------
+# ---------- Mua sắm, chỉ ở phòng nghỉ ----------
 static func cost(chr: int, item: int) -> int:
 	var c: float = Tuning.SHOP_COST[item]
 	return roundi(c * (Tuning.KENZA_CRAFT if chr == Skills.KENZA else 1.0))
@@ -92,20 +90,7 @@ func vote(s: Sim, p: Sim.P, u: int) -> void:
 		votes[u].clear()
 		Net.send_event(["upg", u, upg[u]])
 
-func set_ready(s: Sim, p: Sim.P) -> void:
-	if s.phase == Sim.REST and not p.slot in ready:
-		ready.append(p.slot)
-		dirty = true
-		check_ready(s)
-
-func check_ready(s: Sim) -> void:
-	for p in s.ps:
-		if p.on and not p.slot in ready:
-			return
-	s.rest = minf(s.rest, 1.5)
-
 func forget(slot: int) -> void:
-	ready.erase(slot)
 	for v: Array in votes:
 		v.erase(slot)
 	dirty = true

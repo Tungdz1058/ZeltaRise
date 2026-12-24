@@ -14,6 +14,7 @@ var _flash := 0.0
 var _slam := 0.0
 var _spr := Sprite2D.new()
 var _light := PointLight2D.new()
+var _cracks := Cracks.new()
 
 func _ready() -> void:
 	_spr.texture = load("res://assets/img/brute.png")
@@ -21,6 +22,7 @@ func _ready() -> void:
 	_spr.vframes = 2
 	_spr.offset = Vector2(0, -32)
 	add_child(_spr)
+	_spr.add_child(_cracks)
 	_light.texture = load("res://assets/img/light.png")
 	_light.position.y = -28
 	_light.texture_scale = 0.9
@@ -52,14 +54,29 @@ func _process(dt: float) -> void:
 	_spr.flip_h = left if not state in [Brute.AIM, Brute.CHARGE] else cos(ang) < 0.0
 	_spr.position.x = randf_range(-1.2, 1.2) if state in [Brute.SLAM, Brute.AIM, Brute.ROAR] else 0.0
 	_spr.self_modulate = Color(1 + _flash * 0.9, 1 + _flash * 0.8, 1 + _flash * 0.8)
+	if stage == 3:
+		_spr.self_modulate *= Color(1.25, 0.82, 0.8)
 	_light.color = Color("ff9a3c") if open else Color("ff5a3a")
 	_light.energy = 0.9 + 0.2 * sin(_t * 9.0) if open else 0.25 + 0.1 * stage
+	var cracked := not open and armor > 0.1 and armor < 0.9
+	if cracked != _cracks.on:
+		_cracks.on = cracked
+		_cracks.queue_redraw()
 	queue_redraw()
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
 	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.38))
 	draw_set_transform(Vector2.ZERO)
+
+## Vết nứt trên giáp, vẽ đè lên hình Boss.
+class Cracks extends Node2D:
+	var on := false
+	func _draw() -> void:
+		if on:
+			for l: Array in [[-14, -44, -6, -38], [-6, -38, -9, -31], [-9, -31, -2, -27], [4, -45, 8, -37], [8, -37, 3, -32], [3, -32, 11, -26], [-20, -49, -15, -44]]:
+				draw_line(Vector2(l[0], l[1]), Vector2(l[2], l[3]), Color("15131c"), 2.0)
+				draw_line(Vector2(l[0] + 1, l[1]), Vector2(l[2] + 1, l[3]), Color(1.0, 0.6, 0.25, 0.9), 0.8)
 
 ## Vùng báo trước đòn đánh, vẽ sát mặt đất.
 class Warns extends Node2D:

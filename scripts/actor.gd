@@ -30,6 +30,8 @@ var _gun := Sprite2D.new()
 var _muzzle := PointLight2D.new()
 var _tag: Label
 var _lamp := PointLight2D.new()
+var torch := false          # tầng tối: đèn pin chiếu theo hướng ngắm
+var _cone := PointLight2D.new()
 var crowd := 0              # số đồng đội đứng gần, để đèn không cộng dồn làm chói
 
 func _ready() -> void:
@@ -54,6 +56,16 @@ func _ready() -> void:
 	l.color = Color("ffe9c9")
 	l.position.y = -8
 	add_child(l)
+	if torch:
+		l.texture_scale = 1.0 if me else 0.7
+		_cone.texture = load("res://assets/img/cone.png")
+		_cone.offset = Vector2(128, 0)
+		_cone.texture_scale = 1.15 if me else 0.9
+		_cone.color = Color("fff0d0")
+		_cone.position.y = -8
+	else:
+		_cone.enabled = false
+	add_child(_cone)
 	_muzzle.texture = l.texture
 	_muzzle.texture_scale = 0.8
 	_muzzle.color = Color("ffb454")
@@ -120,6 +132,8 @@ func _process(dt: float) -> void:
 	_gun.show_behind_parent = false
 	_muzzle.position = Vector2(0, -9) + Vector2.from_angle(aim) * 17.0
 	_lamp.energy = lerpf(_lamp.energy, (0.55 if me else 0.4) / (1.0 + 0.9 * crowd), minf(1.0, dt * 5.0))
+	_cone.rotation = aim
+	_cone.energy = (1.05 if me else 0.7) if state == 0 and on else 0.0
 	queue_redraw()
 
 func _draw() -> void:

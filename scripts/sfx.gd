@@ -12,7 +12,7 @@ func _ready() -> void:
 	for n in ["shot", "hit", "kill", "reload", "empty", "roll", "hurt", "down", "pickup", "revive", "round", "clear", "lose", "groan0", "groan1", "groan2",
 			"boom", "barrier", "clang", "zap", "beep", "rage", "dash", "ready", "reflex", "fuse",
 			"phoenix", "alarm", "repair", "sweep", "genlost", "saved",
-			"roar", "slam", "break", "rush", "tink", "buy", "vote", "upgrade", "throw"]:
+			"roar", "slam", "break", "rush", "tink", "buy", "vote", "upgrade", "throw", "lift", "power"]:
 		_bank[n] = load("res://assets/sfx/%s.wav" % n)
 	for i in 24:
 		var p := AudioStreamPlayer.new()
@@ -29,7 +29,7 @@ func _ready() -> void:
 		add_child(p)
 		_music[n] = p
 
-## Chuyển nhạc nền mượt giữa "calm" (menu, khu nghỉ) và "battle" (đang đánh).
+## Chuyển nhạc nền mượt giữa "calm" (menu, phòng nghỉ) và "battle" (đang đánh).
 func mood(m: String) -> void:
 	if m == _mood:
 		return

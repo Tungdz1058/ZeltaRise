@@ -41,6 +41,8 @@ func _process(_d: float) -> void:
 			Dev.a.erase("downslot")
 			p.grace = 0.0
 			Net.sim._hurt(p, 999)
+		if Dev.has("once") and not Net.sim.phase in [Sim.PLAY, Sim.REST]:  # đo độ khó một tầng: xong hoặc thua là thoát
+			get_tree().quit()
 		if Dev.has("replay") and Net.sim.phase in [Sim.WIPE, Sim.WIN]:
 			Dev.a.erase("replay")
 			Net.start_game()

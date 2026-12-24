@@ -22,6 +22,8 @@ var _panel: Control
 var _shown := -1
 var _kbs := 0.0
 var _kb_t := 0.0
+var _dim := ColorRect.new()  # màn hình tối đi khi thang máy chạy
+var _fade := 1.0
 
 func _ready() -> void:
 	show_debug = Dev.has("debug")
@@ -35,6 +37,10 @@ func _ready() -> void:
 		l.add_theme_constant_override("outline_size", 10)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_c.add_child(l)
+	_dim.color = Color("07080b")
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dim)
 	_big.offset_top = 120
 	_sub.offset_top = 196
 	Net.link_changed.connect(func(t: String) -> void: _link = t)
@@ -61,6 +67,9 @@ func _fit() -> void:
 func _process(dt: float) -> void:
 	_fit()
 	_ban_t -= dt
+	var dark := game.ride >= 0.0 and game.ride < 0.5
+	_fade = move_toward(_fade, 1.0 if dark else 0.0, dt * (2.2 if dark else 1.6))
+	_dim.color.a = _fade
 	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1)
 	_sub.modulate.a = _big.modulate.a
 	pain = maxf(0.0, pain - dt * 2.0)
@@ -148,10 +157,14 @@ func _draw_hud() -> void:
 		_txt(Vector2(s.x - 92, y), "/ %d" % game.reserve, 22, UI.DIM if game.reserve > 0 else UI.RED)
 	# Trên giữa: round
 	var defend := game.defending()
-	var head := "Round %d/%d" % [game.round_no, Tuning.ROUNDS]
+	var head := "Tầng %d/%d: %s" % [game.round_no, Tuning.ROUNDS, Tuning.FLOORS[game.round_no]]
 	var line := "Còn %d zombie" % game.left_n
-	if game.phase == Sim.REST:
-		line = "Round tiếp theo sau %d giây" % game.rest
+	var ready := game.phase == Sim.REST or game.phase == Sim.CLEAR
+	if ready:
+		if game.phase == Sim.REST:
+			head = "Phòng nghỉ"
+		line = _boarding()
+		_pointer(game.arena.lift.get_center(), s, UI.GREEN, "Thang máy")
 	elif game.phase == Sim.LOST:
 		line = "Máy phát điện bị phá"
 	elif defend:
@@ -160,15 +173,23 @@ func _draw_hud() -> void:
 		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
 		_pointer(Arena.GEN, s, UI.RED if k < 0.35 else Color("6ff2d0"), "%d%%" % int(k * 100))
 	elif game.boss and game.phase == Sim.PLAY:
-		head = "Mutated Brute"
-		line = "LỘ LÕI! Bắn ngay" if game.boss.open else "Phá giáp để lộ lõi"
+		head = "Mutated Brute, giai đoạn %d" % game.boss.stage
+		line = _boss_line(s)
 		_bar(Rect2(s.x * 0.5 - 220, 78, 440, 14), game.boss.hp, UI.RED)
-		for k in [1, 2]:
-			_c.draw_rect(Rect2(s.x * 0.5 - 220 + 440.0 * k / 3.0, 78, 2, 14), Color("0d1015"))
+		for k: float in [Tuning.BOSS_FLOOR[1], Tuning.BOSS_FLOOR[2]]:
+			_c.draw_rect(Rect2(s.x * 0.5 - 220 + 440.0 * k, 78, 2, 14), Color("0d1015"))
 		_bar(Rect2(s.x * 0.5 - 220, 98, 440, 7), game.boss.armor, Color("98a1aa"))
 		_pointer(game.boss.position, s, UI.RED, "Boss")
+	elif game.phase == Sim.PLAY and game.round_no == 1:
+		var left := 0
+		var at := game.arena.spots_of(Arena.SWITCH)
+		for k in at.size():
+			if game.aux[k] < 255:
+				left += 1
+				_pointer(at[k], s, Color("ff9a5a"), "Cầu dao")
+		line = "Còn %d zombie, %d cầu dao chưa bật" % [game.left_n, left]
 	_txt(Vector2(0, 38), head, 24, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	_txt(Vector2(0, 64), line, 18, UI.HOT if game.phase == Sim.REST or defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_txt(Vector2(0, 64), line, 18, UI.GREEN if ready else UI.HOT if defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# Trái trên: đồng đội
 	var ty := 40.0
 	for t: Actor in game.actors.values():
@@ -199,6 +220,8 @@ func _draw_hud() -> void:
 		fy += 25
 	if game.phase < Sim.WIPE:
 		_prompts(me, s)
+	if game.puzzle:
+		_puzzle(game.puzzle, s)
 	if _toast_t > 0.0:
 		_txt(Vector2(0, s.y * 0.5 + 70), _toast, 20, Color(UI.GREEN, clampf(_toast_t * 2, 0, 1)), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if _link != "":
@@ -221,7 +244,7 @@ func _pointer(at: Vector2, s: Vector2, c: Color, note: String) -> void:
 		return
 	var mid := s * 0.5
 	var d := p - mid
-	var k := minf((mid.x - 46) / maxf(absf(d.x), 1), (mid.y - 90) / maxf(absf(d.y), 1))
+	var k := minf((mid.x - 46) / maxf(absf(d.x), 1), (mid.y - (130 if d.y > 0.0 else 100)) / maxf(absf(d.y), 1))
 	var q := mid + d * k
 	var n := d.normalized()
 	_c.draw_colored_polygon(PackedVector2Array([q + n * 15, q + n.orthogonal() * 9, q - n.orthogonal() * 9]), c)
@@ -281,7 +304,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 			t = "Bạn bị hạ gục. Chờ đồng đội dùng Medkit cứu (còn %d giây)" % me.bleed
 		prog = me.prog
 	elif me.state == Sim.OUT:
-		t = "Bạn sẽ trở lại với %d HP nếu đội qua Round này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
+		t = "Bạn sẽ trở lại với %d HP nếu đội qua tầng này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
 		c = UI.DIM
 	else:
 		var h := game._helping()
@@ -296,19 +319,96 @@ func _prompts(me: Actor, s: Vector2) -> void:
 			t = "%s để nhận Phoenix Core. Bàn với đồng đội trước" % _use_text()
 			c = UI.HOT
 		elif game.use_target() == "fix":
-			t = "%s và đứng yên để sửa máy phát điện" % _use_text()
+			t = "%s và đứng yên để sửa máy phát điện" % _use_text() if game.online() < Tuning.PRESS_FROM else "Bấm %s để sửa máy bằng cách giữ áp suất" % Settings.key_name("use")
 			prog = game.gen.frac
+		else:
+			match game.use_target():
+				"switch":
+					t = "%s và đứng yên để bật cầu dao" % _use_text()
+				"power":
+					t = "Bấm %s chơi canh kim để hồi 2 cột điện" % Settings.key_name("use")
+					c = UI.HOT
+				"crane":
+					t = "BẤM %s ĐỂ THẢ CONTAINER!" % Settings.key_name("use")
+					c = UI.GREEN
+				"wait":
+					t = "Cần cẩu đang kéo container mới" if not game.aux[0] & 8 else "Chờ Boss đi vào ô đánh dấu rồi thả container"
+					c = UI.DIM
+				"shop":
+					t = "Bấm %s để mua đồ và nâng cấp" % Settings.key_name("use")
+					c = UI.HOT
+		if game.puzzle:
+			t = ""
+			prog = 0.0
 	if t == "" and game.phase == Sim.PLAY and me.state == Sim.NORMAL and game.mag + game.reserve <= Tuning.LOW_AMMO:
-		t = "Sắp hết đạn. Có hộp đạn tiếp tế ở giữa sân"
+		t = "Sắp hết đạn. Đi theo mũi tên Đạn để lấy đạn tiếp tế"
 		c = UI.HOT
-		_pointer(Arena.SUPPLY, s, Color("f0c04a"), "Đạn")
+		_pointer(game.arena.supply, s, Color("f0c04a"), "Đạn")
 	if t == "" and game.phase == Sim.REST and shop == null:
-		t = "Bấm %s mở xưởng: mua đồ, nâng cấp đội, sẵn sàng vào Round" % Settings.key_name("shop")
+		t = "Tới bàn chế tạo hoặc bấm %s để mua đồ, nâng cấp đội" % Settings.key_name("shop")
 		c = UI.HOT
 	if t != "":
 		_txt(Vector2(0, s.y - 130), t, 21, c, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if prog > 0.0:
 		_bar(Rect2(s.x * 0.5 - 130, s.y - 116, 260, 12), prog, UI.GREEN)
+
+## Ai đang giữ chân thang máy.
+func _boarding() -> String:
+	if game.ride >= 0.0:
+		return "Thang máy đang chạy"
+	var wait := game.missing()
+	var all := game.actors.size()
+	if wait.size() == all:
+		return "Mọi người cùng vào thang máy để tới tầng %d" % (game.round_no + 1) if game.phase == Sim.REST else "Mọi người cùng vào thang máy để về phòng nghỉ"
+	var names := ", ".join(wait.map(func(a: Actor) -> String: return a.who if a.on else a.who + " (mất kết nối)"))
+	return "Thang máy %d/%d. Đang đợi: %s" % [all - wait.size(), all, names]
+
+func _boss_line(s: Vector2) -> String:
+	var a := game.aux[0]
+	var ar := game.arena
+	if game.boss.stage == 3:
+		return "Boss hóa điên, mất giáp hoàn toàn. Bắn vào lõi!"
+	if a & 4:
+		_pointer(ar.spots_of(Arena.POWER)[0], s, Color("ffcf5a"), "Hộp điện")
+	if game.boss.open:
+		return "LỘ LÕI! Còn %d giây%s" % [game.aux[3], ". Hộp điện đã mở" if a & 4 else ""]
+	if game.boss.stage == 2:
+		_pointer(ar.zone, s, Color("ffcf4a"), "Ô thả")
+		return "Dụ Boss vào ô đánh dấu, rồi thả container (cần %d lần)" % (1 if game.boss.armor < 0.9 else 2)
+	if a & 4:
+		return "Hết cột điện. Canh kim ở hộp điện để hồi 2 cột"
+	var at := ar.spots_of(Arena.POLE_AT)
+	for k in 2:
+		if a & (1 << k):
+			_pointer(at[k], s, Color("8fe6ff"), "Cột điện")
+	return "Đứng sau cột điện để dụ Boss lao vào (cần %d lần)" % (1 if game.boss.armor < 0.9 else 2)
+
+## Bảng mini game, nằm thấp để không che trận đấu.
+func _puzzle(m: Mini, s: Vector2) -> void:
+	var key := Settings.key_name("use")
+	var needle := m.kind == Mini.NEEDLE
+	var o := Vector2(s.x * 0.5 - 210, s.y * 0.5 + 92)
+	_c.draw_rect(Rect2(o, Vector2(420, 112)), Color(UI.BG, 0.94))
+	_c.draw_rect(Rect2(o, Vector2(420, 112)), UI.GREEN if m.flash > 0.0 else UI.RED if m.flash < 0.0 else UI.LINE, false, 2.0)
+	var t := "Canh kim: bấm %s khi kim ở vạch xanh (%d/%d)" % [key, m.hits(), m.need()] if needle else "Giữ áp suất: giữ và nhả %s để kim ở vùng xanh" % key
+	_txt(o + Vector2(0, 28), t, 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	var bar := Rect2(o + Vector2(20, 46), Vector2(380, 24))
+	_c.draw_rect(bar.grow(2), Color("0d1015"))
+	_c.draw_rect(bar, Color("3a2428"))
+	var z := Rect2(bar.position + Vector2(380.0 * clampf(m.mid - m.width * 0.5, 0, 1), 0), Vector2(380.0 * m.width, 24))
+	z = z.intersection(bar)
+	_c.draw_rect(z, Color("2f7a4c") if not m.inside() else Color("46b06d"))
+	for k in 3:  # vạch chéo để phân biệt cả khi không nhìn rõ màu
+		var zx := z.position.x + z.size.x * (k + 1) / 4.0
+		_c.draw_line(Vector2(zx - 4, z.end.y - 3), Vector2(zx + 4, z.position.y + 3), Color(1, 1, 1, 0.45), 2.0)
+	var nx := bar.position.x + 380.0 * m.x
+	_c.draw_rect(Rect2(nx - 2, bar.position.y - 6, 5, 36), Color("fff3c0"))
+	if needle:
+		_txt(o + Vector2(0, 100), "Trượt!" if m.flash < 0.0 else "Trúng!" if m.flash > 0.0 else "Di chuyển để thoát", 15, UI.RED if m.flash < 0.0 else UI.GREEN if m.flash > 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	else:
+		_bar(Rect2(o + Vector2(20, 86), Vector2(200, 8)), m.good / Tuning.PRESS_GOAL, UI.GREEN)
+		_txt(o + Vector2(232, 97), "Máy %d%%" % int(game.gen.frac * 100), 16, Color("6ff2d0"))
+		_txt(o + Vector2(310, 97), "Đang sửa" if m.inside() else "Ngừng sửa", 15, UI.GREEN if m.inside() else UI.RED)
 
 func _use_text() -> String:
 	return ("Bấm %s" if Settings.v.use_toggle else "Giữ %s") % Settings.key_name("use")
@@ -332,7 +432,7 @@ func _open_panel(kind: int) -> void:
 	var ttl: String = {Sim.WIPE: "CẢ ĐỘI ĐÃ GỤC", Sim.WIN: "QUA KHU VỰC!", 9: "Menu"}[kind]
 	v.add_child(UI.label(ttl, 38, UI.RED if kind == Sim.WIPE else UI.HOT))
 	if kind != 9:
-		v.add_child(UI.label("Dừng ở Round %d/%d" % [game.round_no, Tuning.ROUNDS] if kind == Sim.WIPE else "Đội đã vượt qua cả %d Round" % Tuning.ROUNDS, 18, UI.DIM))
+		v.add_child(UI.label("Dừng ở tầng %d/%d" % [game.round_no, Tuning.ROUNDS] if kind == Sim.WIPE else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS, 18, UI.DIM))
 		var g := GridContainer.new()
 		g.columns = 4
 		g.add_theme_constant_override("h_separation", 34)
@@ -355,7 +455,7 @@ func _open_panel(kind: int) -> void:
 		var k := func(a: String) -> String: return Settings.key_name(a)
 		for l: String in ["%s %s %s %s: di chuyển      %s: bắn" % [k.call("up"), k.call("left"), k.call("down"), k.call("right"), k.call("shoot")],
 				"%s: né      %s: nạp đạn      %s: %s" % [k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
-				"%s: cứu, sửa, nhận đồ      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("nade"), k.call("shop")]]:
+				"%s: cứu, sửa, dùng đồ      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("nade"), k.call("shop")]]:
 			v.add_child(UI.label(l, 18, UI.DIM))
 		var back := UI.button("Tiếp tục", true)
 		back.pressed.connect(toggle_menu)

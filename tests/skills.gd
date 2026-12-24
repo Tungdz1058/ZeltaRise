@@ -197,7 +197,7 @@ func _zombies() -> void:
 	s.booms.append([0.5, Vector2(100, 100), -1])
 	s.to_spawn = 0
 	run(s, 0.1)
-	ok(s.phase == Sim.PLAY, "Chờ vụ nổ cuối xong mới qua Round")
+	ok(s.phase == Sim.PLAY, "Chờ vụ nổ cuối xong mới qua tầng")
 
 func _settings() -> void:
 	Settings.path = "user://test_settings.cfg"

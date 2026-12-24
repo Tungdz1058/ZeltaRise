@@ -17,12 +17,29 @@ func make(k: int) -> Sim:
 	for i in k:
 		Net.roster[i] = {"name": "P%d" % i, "char": i, "peer": i + 1}
 	var s := Sim.new()
-	s.setup(Net.roster)
+	s.setup(Net.roster, {"next": 1}, true)
+	s.arena.free()  # dùng bản đồ rộng ở tầng 3 cho mọi bài kiểm tra luật
+	s.arena = Arena.new(3)
+	s.gen.flow = s.arena.flow([Arena.GEN])
+	s.switches.clear()
 	s.to_spawn = 5
 	s._spawn_t = 9999.0
 	for p in s.ps:
 		p.pos = Vector2(500, 305)
+		p.pc = 0.0
 	return s
+
+func board(s: Sim) -> void:
+	for p in s.ps:
+		p.pos = s.arena.lift.get_center()
+
+## Chờ Net dựng tầng mới sau khi thang máy chạy.
+func next_sim(s: Sim) -> Sim:
+	for i in 6:
+		if Net.sim != s:
+			break
+		await get_tree().process_frame
+	return Net.sim
 
 func run(s: Sim, sec: float) -> void:
 	for i in int(sec * 60):
@@ -63,14 +80,13 @@ func _ready() -> void:
 	run(s, 3)
 	ok(a.state == Sim.OUT, "Eliminated không tự trở lại giữa Round")
 	clear(s)
-	ok(s.phase == Sim.REST and a.state == Sim.NORMAL and a.hp == Tuning.RETURN_HP, "Đội qua Round: Eliminated trở lại với %d HP" % Tuning.RETURN_HP)
-	run(s, Tuning.REST_TIME + 0.1)
-	ok(s.phase == Sim.PLAY and s.round_no == 2, "Hết giờ nghỉ thì sang Round 2")
+	ok(s.phase == Sim.CLEAR and a.state == Sim.NORMAL and a.hp == Tuning.RETURN_HP, "Đội qua tầng: Eliminated trở lại với %d HP" % Tuning.RETURN_HP)
+	s = make(4)
 	for p in s.ps:
 		hit(s, p)
 	ok(s.phase == Sim.WIPE, "Cả đội gục: thua")
 	s = make(4)
-	ok(s.round_no == 1 and s.ps[0].medkits == 1, "Chơi lại từ Round 1, mỗi người 1 Medkit")
+	ok(s.round_no == 1 and s.ps[0].medkits == 1, "Chơi lại từ tầng 1, mỗi người 1 Medkit")
 	s.set_connected(2, false)
 	hit(s, s.ps[2])
 	ok(s.ps[2].state == Sim.NORMAL, "Người rớt mạng không bị đánh")
@@ -94,19 +110,100 @@ func _ready() -> void:
 	ok(s.ps[0].state == Sim.NORMAL and s.ps[0].medkits == 0, "Chơi một mình: tự dùng Medkit")
 	hit(s, s.ps[0])
 	ok(s.phase == Sim.WIPE, "Chơi một mình, hết Medkit: thua")
-	s = make(4)
-	s.round_no = Tuning.ROUNDS
-	clear(s)
-	ok(s.phase == Sim.WIN, "Qua Round cuối: thắng")
-	var f := s.arena.flow([s.arena.starts[0]])
-	var cut := 0
-	for i in Arena.W * Arena.H:
-		if s.arena.solid[i] == 0 and f[i] > 9999:
-			cut += 1
-	ok(cut == 0, "Mọi ô trống trên bản đồ đều đi tới được")
-	var gate_ok := true
-	for g in s.arena.gates:
-		gate_ok = gate_ok and not s.arena.blocked(g.x - 9, g.y - 3, 4) and not s.arena.blocked(g.x + 9, g.y + 3, 4)
-	ok(gate_ok, "Zombie không chui lên trong tường")
+	await _lift()
+	await _switches()
+	_maps()
 	print("%d/%d đạt" % [n - bad, n])
 	get_tree().quit(bad)
+
+## Phòng nghỉ không tính giờ; thang máy đợi đủ người, kể cả người mất kết nối.
+func _lift() -> void:
+	make(4)
+	var s := Sim.new()
+	s.setup(Net.roster)
+	Net.sim = s
+	ok(s.phase == Sim.REST and s.round_no == 0 and s.arena.floor_no == 0, "Chơi mới: bắt đầu ở phòng nghỉ")
+	ok(s.ps.all(func(p: Sim.P) -> bool: return int(p.pc) == Tuning.START_PC), "Phòng nghỉ đầu tiên: mỗi người có sẵn %d PC" % Tuning.START_PC)
+	run(s, 90)
+	ok(s.phase == Sim.REST and not s.riding, "Phòng nghỉ không tính giờ")
+	s.act(0, ["buy", Bank.MEDKIT])
+	board(s)
+	s.ps[3].pos = s.arena.starts[3]
+	run(s, 10)
+	ok(not s.riding, "Thiếu một người thì thang máy không chạy")
+	board(s)
+	s.set_connected(2, false)
+	run(s, 10)
+	ok(not s.riding and s.missing().size() == 1, "Có người mất kết nối thì thang máy đợi")
+	s.set_connected(2, true)
+	run(s, 1)
+	s.ps[1].pos = s.arena.starts[1]
+	run(s, 0.1)
+	ok(s.lift_t == 0.0, "Bước ra khi đang đếm thì đếm lại từ đầu")
+	board(s)
+	run(s, Tuning.LIFT_TIME + 0.1)
+	var r := await next_sim(s)
+	ok(r != s and r.phase == Sim.PLAY and r.round_no == 1 and r.arena.floor_no == 1, "Đủ người: tới tầng 1")
+	ok(r.ps[0].medkits == 2 and int(r.ps[0].pc) == 20, "Đồ đã mua được mang theo")
+	ok(r.ps[0].epoch != s.ps[0].epoch, "Gói vị trí gửi trễ từ tầng trước bị bỏ qua")
+	r.to_spawn = 0
+	r.switches = [1.0, 1.0, 1.0]
+	run(r, 0.1)
+	ok(r.phase == Sim.CLEAR and not r.riding, "Xong tầng: thang máy mở, chưa đi đâu cả")
+	var at := r.ps[0]
+	at.grace = 0.0
+	r._hurt(at, 50)
+	ok(at.hp == at.max_hp, "Xong tầng rồi thì không mất máu nữa")
+	board(r)
+	run(r, Tuning.LIFT_TIME + 0.1)
+	var q := await next_sim(r)
+	ok(q.phase == Sim.REST and q.round_no == 1 and q.drops.size() == 1, "Lên thang máy: phòng nghỉ, có 1 Medkit chung")
+	ok(q.check.next == 2 and not q.check.fresh, "Hiện trạng được ghi lúc bước vào phòng nghỉ")
+
+func _switches() -> void:
+	var s := Sim.new()
+	s.setup(Net.roster, {"next": 1}, true)
+	s.to_spawn = 0
+	run(s, 1)
+	ok(s.phase == Sim.PLAY, "Tầng 1: hết zombie mà chưa bật cầu dao thì chưa xong")
+	var at := s.arena.spots_of(Arena.SWITCH)
+	var p := s.ps[0]
+	p.pos = at[0] + Vector2(0, 14)
+	p.flags = Sim.F_USE
+	run(s, Tuning.SWITCH_TIME * 0.5)
+	p.flags = 0
+	run(s, 1)
+	ok(s.switches[0] > 0.4 and s.switches[0] < 0.6, "Bỏ giữa chừng: tiến độ cầu dao còn nguyên")
+	p.flags = Sim.F_USE
+	for k in 3:
+		p.pos = at[k] + Vector2(0, 14)
+		run(s, Tuning.SWITCH_TIME + 0.2)
+	ok(s.phase == Sim.CLEAR, "Bật đủ 3 cầu dao: xong tầng 1")
+	s = Sim.new()
+	s.setup(Net.roster, {"next": 2}, true)
+	s._spawn_t = 9999.0
+	var z := Sim.Z.new()
+	z.pos = Vector2(400, 180)
+	z.t = 99.0
+	z.state = Sim.WALK
+	s.zs.append(z)
+	var x := z.pos.x
+	s._walk(z, 0.5)
+	ok(absf(z.pos.x - x) > Tuning.BELT_SPEED * 0.3, "Tầng 2: băng chuyền đẩy zombie")
+
+func _maps() -> void:
+	for no in 6:
+		var a := Arena.new(no)
+		var f := a.flow([a.starts[0]])
+		var cut := 0
+		for i in Arena.W * Arena.H:
+			if a.solid[i] == 0 and f[i] > 9999:
+				cut += 1
+		var fit := a.starts.all(func(q: Vector2) -> bool: return not a.blocked(q.x, q.y, 5.0) and a.entry.has_point(q))
+		var reach := func(q: Vector2) -> bool:
+			return [Vector2(0, 16), Vector2(16, 0), Vector2(-16, 0), Vector2(0, -16)].any(func(o: Vector2) -> bool: return not a.is_solid(q.x + o.x, q.y + o.y))
+		var use := a.spots.all(func(c: Array) -> bool: return reach.call(c[1]))
+		ok(cut == 0 and fit and use and not a.is_solid(a.supply.x, a.supply.y) and f[a.cell(a.lift.get_center())] < 999, "Bản đồ %d (%s): mọi ô, thang máy và đồ dùng đều tới được" % [no, Tuning.FLOORS[no]])
+		var gate_ok := a.gates.all(func(g: Vector2) -> bool: return not a.blocked(g.x - 9, g.y - 3, 4) and not a.blocked(g.x + 9, g.y + 3, 4))
+		ok(gate_ok and (no == 0 or a.gates.size() >= 8), "Bản đồ %d: zombie không chui lên trong tường" % no)
+		a.free()

@@ -1,5 +1,43 @@
 # Nhật ký thay đổi
 
+## 0.5.0 (2026-12-24): Năm tầng, thang máy và Boss 3 giai đoạn
+
+### Thêm
+- **Region 1 chia thành 5 tầng**, mỗi tầng một địa hình: Kho hàng, Dây chuyền, Phòng máy, Tầng hầm, Trạm biến áp.
+  - Kho hàng: lối hẹp giữa các dãy container, diệt zombie và bật 3 cầu dao.
+  - Dây chuyền: băng chuyền đẩy cả người lẫn zombie.
+  - Tầng hầm: tối, chỉ có đèn pin của người chơi, mắt zombie phát sáng.
+- **Phòng nghỉ giữa các tầng, không tính giờ**, có bàn chế tạo và bàn nâng cấp. Phòng nghỉ đầu tiên cho sẵn mỗi người 60 PC.
+- **Thang máy:** chạy khi mọi người đều đứng vào. Có người mất kết nối thì đợi họ vào lại.
+- **Boss 3 giai đoạn**, súng không phá được giáp:
+  1. Dụ Boss lao vào 2 cột điện để vỡ giáp, lộ lõi 12 giây. Canh kim ở hộp điện hồi 2 cột đúng một lần để làm lại lần nữa.
+  2. Dụ Boss vào ô đánh dấu rồi thả container, trúng 2 lần thì giáp bể hẳn.
+  3. Boss hóa điên, lộ lõi đến hết trận. Boss còn càng nhiều máu thì càng dữ.
+  - Boss ưu tiên lao vào người đứng sau cột điện, và đi về phía người đứng ở cần kéo, nên cả đội chủ động dụ được nó.
+  - Đội 3 hoặc 4 người được tiếp tế 1 Medkit mỗi khi Boss sang giai đoạn mới.
+- **Mini game canh kim** ở hộp điện: 3 lần trúng, chơi một mình chỉ cần 1 lần.
+- **Mini game giữ áp suất** khi sửa máy phát điện, chỉ có khi từ 2 người. Giữ đủ 4 giây ở vùng xanh thì máy được hồi thêm.
+- Hình cầu dao, cột điện, hộp điện, cần cẩu, bàn chế tạo, băng chuyền, đèn pin; 2 âm thanh mới.
+- `design/0.5-tang-va-boss.md`: bản thiết kế tầng và bảng chuyển trạng thái của Boss.
+
+### Sửa
+- **Phòng thủ máy phát điện** nay chỉ ở tầng 3 và khó hơn bản 0.4 khi ít người: nhiều zombie hơn, nhiều zombie nổ hơn, máy yếu hơn.
+- **Máy phát điện bị phá** thì về phòng nghỉ trước đó, tiền đã tiêu được hoàn lại để mua cách khác.
+- Lưu game khi xong tầng và khi bước vào phòng nghỉ. File lưu của bản 0.3 và 0.4 vẫn dùng được.
+- Xong tầng thì không ai mất máu nữa, người đang gục hoặc bị loại đứng dậy với 30 HP.
+- Đòn đập đất của Boss báo trước 1 giây (trước là 0,8 giây).
+- Khiên của Fort vẫn chặn được cú lao và làm Boss choáng, nhưng không làm hỏng giáp.
+- Bản đồ của tầng cũ được giải phóng khỏi bộ nhớ khi sang tầng mới.
+
+### Xóa
+- Đếm ngược 40 giây ở khu nghỉ và nút Sẵn sàng, thay bằng thang máy.
+- Giáp Boss tính bằng máu, và việc Boss mất giáp khi đâm vào tường.
+- Round phòng thủ thứ hai (Round 4 cũ), nay là Tầng hầm.
+
+### Lưu ý
+- Không chơi chung được với bản 0.4. Cả nhóm cần cập nhật.
+- Tầng 2 và tầng 4 tạm là diệt zombie. Nhiệm vụ riêng (mật mã, nối dây, mang linh kiện) sẽ có ở bản 0.6.
+
 ## 0.4.0 (2026-12-24): Boss, tiền và xưởng, dễ hơn khi chơi một mình
 
 ### Thêm
