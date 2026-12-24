@@ -79,7 +79,7 @@ func _kenza() -> void:
 	s = make(4)
 	k = s.ps[1]
 	far(s, 1)
-	k.pos = Vector2(600, 350)
+	k.pos = Vector2(600, 305)
 	s.ps[1].on = true
 	Skills.use(s, 1, k.pos, 0.0)
 	var trap := s.gs[0].pos
@@ -95,9 +95,9 @@ func _kenza() -> void:
 	k = s.ps[1]
 	far(s, 1)
 	k.rig = 1
-	Skills.use(s, 1, Vector2(540, 350), 0.0)
-	k.pos = Vector2(430, 350)
-	z = zed(s, Vector2(470, 350))
+	Skills.use(s, 1, Vector2(540, 305), 0.0)
+	k.pos = Vector2(430, 305)
+	z = zed(s, Vector2(470, 305))
 	run(s, 1.4)
 	ok(z.pos.x > 500.0 and k.hp == k.max_hp, "Mồi âm thanh kéo zombie rời khỏi người chơi")
 	run(s, 2)
@@ -108,10 +108,10 @@ func _kenza() -> void:
 	k = s.ps[1]
 	far(s, 1)
 	k.rig = 2
-	Skills.use(s, 1, Vector2(540, 350), 0.0)
-	k.pos = Vector2(430, 350)
+	Skills.use(s, 1, Vector2(540, 305), 0.0)
+	k.pos = Vector2(430, 305)
 	run(s, 0.6)
-	z = zed(s, Vector2(565, 350))
+	z = zed(s, Vector2(565, 305))
 	run(s, 0.1)
 	ok(z.stun > 1.0 and z.hp == Tuning.Z_HP[0] - Tuning.PULSE_DMG, "Bẫy xung làm choáng và gây sát thương")
 	run(s, 9)
@@ -170,9 +170,9 @@ func _zombies() -> void:
 	var s := make(4)
 	far(s, 1)
 	var p := s.ps[1]
-	p.pos = Vector2(500, 350)
-	var a := zed(s, Vector2(620, 350), 2)
-	var b := zed(s, Vector2(645, 350), 0)
+	p.pos = Vector2(500, 305)
+	var a := zed(s, Vector2(620, 305), 2)
+	var b := zed(s, Vector2(645, 305), 0)
 	s.harm(a, 999, 0, 0.0, a.pos)
 	run(s, 0.3)
 	ok(b.hp <= 0 or not b in s.zs, "Zombie nổ bị bắn chết: nổ lan sang zombie bên cạnh")

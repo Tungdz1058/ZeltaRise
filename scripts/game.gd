@@ -22,6 +22,7 @@ var decals := Fx.Decals.new()
 var fx := Fx.new()
 var cam := Camera2D.new()
 var hud := Hud.new()
+var gen := GeneratorView.new()
 var actors := {}           # slot: Actor
 var zv := {}               # id: ZV
 var dead := {}             # id zombie vừa chết: bỏ qua gói tin đến muộn
@@ -59,6 +60,7 @@ var _send_t := 0.0
 var _groan := 2.0
 var _empty_t := 0.0
 var _use_on := false
+var _fix_t := 0.0
 var _dark := CanvasModulate.new()
 var _was_ready := true
 
@@ -77,6 +79,7 @@ func _ready() -> void:
 	world.y_sort_enabled = true
 	add_child(world)
 	arena.draw_into(world)
+	world.add_child(gen)
 	fx.arena = arena
 	fx.game = self
 	fx.z_index = 5
@@ -86,7 +89,7 @@ func _ready() -> void:
 		var p := PointLight2D.new()
 		p.texture = load("res://assets/img/light.png")
 		p.texture_scale = 1.7
-		p.energy = 0.5
+		p.energy = 0.22 if l == arena.lamps[4] else 0.5  # giữa sân đã có đèn của máy và người chơi
 		p.color = Color("ffb56b")
 		p.position = l
 		add_child(p)
@@ -116,8 +119,19 @@ func _ready() -> void:
 		bot = Bot.new()
 		bot.g = self
 	if phase == Sim.PLAY:
+		_announce()
+	elif phase == Sim.REST:
+		hud.banner("CHUẨN BỊ", "Sắp vào Round %d" % (round_no + 1))
+
+func _announce() -> void:
+	if Tuning.DEFEND[round_no - 1]:
+		hud.banner("ROUND %d" % round_no, "Bảo vệ máy phát điện trong %d giây" % Tuning.HOLD_TIME[round_no - 1])
+	else:
 		hud.banner("ROUND %d" % round_no, "Tiêu diệt toàn bộ zombie")
-		Sfx.play("round")
+	Sfx.play("round")
+
+func defending() -> bool:
+	return phase == Sim.PLAY and Tuning.DEFEND[round_no - 1]
 
 func _apply_settings() -> void:
 	var b: float = Settings.v.bright / 100.0
@@ -161,6 +175,13 @@ func _process(dt: float) -> void:
 		_read_sim()
 	else:
 		_interpolate(dt)
+	for a: Actor in actors.values():
+		a.crowd = 0
+		for b: Actor in actors.values():
+			if a != b and b.visible and a.position.distance_to(b.position) < 120.0:
+				a.crowd += 1
+	gen.on = defending()
+	gen.broken = phase == Sim.LOST
 	_control(dt)
 	_draw_zombies(dt)
 	_camera(dt)
@@ -202,7 +223,7 @@ func _use_key() -> bool:
 	if Input.is_action_just_pressed("use"):
 		_use_on = not _use_on
 	var self_heal := mine().state == Sim.DOWNED
-	if not self_heal and (_helping() == null or Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
+	if not self_heal and (use_target() == "" or Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
 		_use_on = false
 	return _use_on
 
@@ -234,7 +255,12 @@ func _control(dt: float) -> void:
 		var rush: bool = a.chr == Skills.RENNA and a.marks & Skills.M_BOOST
 		stamina = minf(Tuning.CHAR_STAMINA[a.chr], stamina + Tuning.STAMINA_REGEN * dt * (Tuning.TIRED_REGEN if tired else 1.0))
 		var cost := Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0)
-		var busy: bool = using and _helping() != null
+		var busy: bool = using and use_target() != ""
+		_fix_t -= dt
+		if using and use_target() == "fix" and _fix_t <= 0.0:
+			_fix_t = 0.28
+			Sfx.play("repair", pos)
+			fx.burst(pos.lerp(Arena.GEN, 0.6), -PI / 2, 3, Color("ffd27a"), 60.0)
 		var sp: float = Tuning.SPEED * Tuning.CHAR_SPEED[a.chr] * (Tuning.RUSH_SPEED if rush else Tuning.TIRED_SPEED if tired else 1.0)
 		sp *= 0.3 if cast_t > 0.0 else 1.0
 		sp *= (Tuning.SPEED_SHOOTING if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
@@ -306,6 +332,21 @@ func _gun(i: Dictionary, dt: float) -> void:
 		_show_shot(Net.my_slot, pos, ang)
 		Net.send_shot(pos, ang)
 
+## Việc phím cứu sẽ làm lúc này: "help" cứu người, "core" nhận Phoenix Core, "fix" sửa máy, "" không có gì.
+func use_target() -> String:
+	var a := mine()
+	if a.state != Sim.NORMAL:
+		return ""
+	if _helping() and a.medkits > 0:
+		return "help"
+	if not a.marks & Skills.M_CORE:
+		for s: Sprite2D in drops.values():
+			if s.frame == 2 and s.position.distance_to(pos) < 16.0:
+				return "core"
+	if defending() and gen.frac < 0.995 and arena.gen_dist(pos) < 2.4:
+		return "fix"
+	return ""
+
 ## Đồng đội đang gục trong tầm cứu, nếu có.
 func _helping() -> Actor:
 	for a: Actor in actors.values():
@@ -334,7 +375,8 @@ func _read_sim() -> void:
 	var s := Net.sim
 	phase = s.phase
 	left_n = s.remaining()
-	rest = maxi(0, ceili(s.rest))
+	rest = s.clock()
+	gen.frac = s.gen.hp / s.gen.hp_max
 	for p in s.ps:
 		var a: Actor = actors.get(p.slot)
 		if a == null:
@@ -375,8 +417,9 @@ func _on_snapshot(b: PackedByteArray) -> void:
 		round_no = b[7]
 		left_n = b.decode_u16(8)
 		rest = b[10]
+		gen.frac = b[12] / 255.0
 		for k in b[11]:
-			var o := 12 + k * 16
+			var o := 13 + k * 16
 			var a: Actor = actors.get(b[o])
 			if a == null:
 				continue
@@ -506,12 +549,18 @@ func _add_drop(id: int, kind: int, p: Vector2) -> void:
 		return
 	var s := Sprite2D.new()
 	s.texture = load("res://assets/img/items.png")
-	s.hframes = 2
+	s.hframes = 3
 	s.frame = kind
 	s.offset = Vector2(0, -5)
 	s.position = p
 	world.add_child(s)
 	drops[id] = s
+	if kind == 2:
+		var l := PointLight2D.new()
+		l.texture = load("res://assets/img/light.png")
+		l.texture_scale = 0.5
+		l.color = Color("ff9a4a")
+		s.add_child(l)
 	var tw := s.create_tween().set_loops()
 	tw.tween_property(s, "offset:y", -8.0, 0.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(s, "offset:y", -5.0, 0.6).set_trans(Tween.TRANS_SINE)
@@ -558,8 +607,11 @@ func _on_event(e: Array) -> void:
 			if e[2] == Net.my_slot:
 				if e[3] == 0:
 					reserve = mini(Tuning.RESERVE_MAX, reserve + Tuning.AMMO_PICKUP)
-				hud.toast("+%d đạn" % Tuning.AMMO_PICKUP if e[3] == 0 else "+1 Medkit")
+				hud.toast(["+%d đạn" % Tuning.AMMO_PICKUP, "+1 Medkit", "Bạn đang giữ Phoenix Core"][e[3]])
 				Sfx.play("pickup")
+			if e[3] == 2:
+				Dev.say("core %d" % e[2])
+				hud.feed("%s đang giữ Phoenix Core" % nm(e[2]), UI.HOT)
 		"gad":
 			_add_gadget(e.slice(1))
 			Sfx.play("barrier", e[3])
@@ -584,6 +636,25 @@ func _on_event(e: Array) -> void:
 		"fuse":
 			if zv.has(e[1]):
 				Sfx.play("fuse", zv[e[1]].node.position)
+		"sweep":
+			Sfx.play("sweep")
+			shake = 6.0
+			fx.ring(Arena.GEN, 620.0, Color("6ff2d0"), 0.9)
+			for id: int in zv.keys():
+				dead[id] = true
+				fx.burst(zv[id].node.position, randf() * TAU, 6, Color("6ff2d0"))
+				decals.add(zv[id].node.position)
+				_drop_zv(id)
+		"phoenix":
+			Dev.say("phoenix %d" % e[1])
+			Sfx.play("phoenix")
+			hud.feed("%s hồi sinh nhờ Phoenix Core" % nm(e[1]), UI.HOT)
+			if actors.has(e[1]):
+				var at: Vector2 = actors[e[1]].position
+				fx.ring(at, 90.0, Color("ff9a4a"))
+				fx.burst(at, -PI / 2, 24, Color("ffb03c"), 150.0)
+		"nosave":
+			hud.feed("Không ghi được file lưu", UI.RED)
 		"boost":
 			var who: Actor = actors.get(e[1])
 			if who:
@@ -631,11 +702,19 @@ func _on_event(e: Array) -> void:
 			Dev.say("phase %d round %d" % [phase, round_no])
 			match phase:
 				Sim.PLAY:
-					hud.banner("ROUND %d" % round_no, "Tiêu diệt toàn bộ zombie")
-					Sfx.play("round")
+					_announce()
+				Sim.LOST:
+					hud.banner("MÁY PHÁT ĐIỆN BỊ PHÁ", "Chơi lại Round %d" % round_no)
+					fx.boom(Arena.GEN)
+					shake = 8.0
+					Sfx.play("genlost")
 				Sim.REST:
 					reserve = Tuning.RESERVE_MAX
 					hud.banner("QUA ROUND %d" % round_no, "Nạp đầy đạn, hồi %d HP. Có 1 Medkit ở giữa sân" % Tuning.REST_HEAL)
+					if round_no == Tuning.CORE_AFTER:
+						hud.feed("Phoenix Core đã xuất hiện ở giữa sân", UI.HOT)
+					if Net.is_host():
+						hud.feed("Đã lưu tiến trình", UI.DIM)
 					Sfx.play("clear")
 				Sim.WIPE:
 					Sfx.play("lose")

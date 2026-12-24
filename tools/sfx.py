@@ -37,3 +37,10 @@ a=t(.9); sv("rage",np.tanh(3*sw(a,70,190))*np.minimum(1,a*8)*np.exp(-a*1.8)+.4*l
 a=t(.5); sv("dash",lp(N(a),5)*np.sin(np.pi*a/.5)**2+.3*sw(a,300,900)*np.sin(np.pi*a/.5),.45)
 sv("ready",notes([784,1175],.06,16),.3); sv("reflex",notes([1319,1760],.05,18),.35)
 a=t(.6); sv("fuse",sw(a,300,1100)*(np.sin(2*np.pi*14*a)>0)*.7+.3*lp(N(a),3),.4)
+# 0.3: máy phát điện, Phoenix Core
+a=t(1.3); x=notes([523,659,784,1047,1319],.1,5); y=np.zeros(max(len(a),len(x))); y[:len(x)]+=x; y[:len(a)]+=.7*sw(a,140,620)*np.sin(np.pi*a/1.3); sv("phoenix",y,.6)
+a=t(.5); sv("alarm",np.sign(np.sin(2*np.pi*np.where(a<.25,740,560)*a))*.5*np.minimum(1,(.5-a)*12),.28)
+a=t(.13); sv("repair",(np.sin(2*np.pi*980*a)+.5*np.sin(2*np.pi*2300*a))*np.exp(-a*40)+.3*N(a)*np.exp(-a*90),.3)
+a=t(1.4); sv("sweep",sw(a,80,1500)*np.exp(-a*1.5)*.8+lp(N(a),6)*np.exp(-a*3)*1.2,.7)
+a=t(1.5); sv("genlost",sw(a,420,24)*np.exp(-a*1.2)+lp(N(a),20)*np.exp(-a*2.5)*1.3,.7)
+sv("saved",notes([880,1109],.05,20),.2)

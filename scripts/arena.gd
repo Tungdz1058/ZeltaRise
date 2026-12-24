@@ -10,6 +10,10 @@ var grid := PackedByteArray()
 var solid := PackedByteArray()
 var deco := PackedByteArray()
 var boxes: Array = []           # container: [ô x, ô y, màu]
+const GEN := Vector2(512, 356)   # chân máy phát điện giữa sân
+const GEN_SIZE := Vector2(25, 14)
+const SUPPLY := Vector2(512, 398) # chỗ đồ tiếp tế ở khu nghỉ
+
 var gates: Array[Vector2] = []  # chỗ zombie chui lên
 var starts: Array[Vector2] = []
 var lamps: Array[Vector2] = []
@@ -107,7 +111,21 @@ func slide(p: Vector2, d: Vector2, r: float) -> Vector2:
 		p.x += d.x
 	if not blocked(p.x, p.y + d.y, r):
 		p.y += d.y
-	return p
+	return _around_gen(p, d)
+
+## Khoảng cách tới máy phát điện, tính theo hình bầu dục: dưới 1 là ở trong máy.
+func gen_dist(p: Vector2) -> float:
+	return ((p - GEN) / GEN_SIZE).length()
+
+func _around_gen(p: Vector2, d: Vector2) -> Vector2:
+	var k := gen_dist(p)
+	if k >= 1.0:
+		return p
+	var out := (p - GEN) / GEN_SIZE
+	out = out.normalized() if k > 0.01 else Vector2.DOWN
+	var side := out.orthogonal()  # đi thẳng vào máy thì trượt vòng qua
+	out = (out + side * signf(side.dot(d) + 0.001) * d.length() * 0.05).normalized()
+	return GEN + out * GEN_SIZE * 1.001
 
 func sees(a: Vector2, b: Vector2) -> bool:
 	var n := int(a.distance_to(b) / 6.0) + 1

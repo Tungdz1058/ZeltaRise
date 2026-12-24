@@ -10,7 +10,8 @@ var _mood := ""
 
 func _ready() -> void:
 	for n in ["shot", "hit", "kill", "reload", "empty", "roll", "hurt", "down", "pickup", "revive", "round", "clear", "lose", "groan0", "groan1", "groan2",
-			"boom", "barrier", "clang", "zap", "beep", "rage", "dash", "ready", "reflex", "fuse"]:
+			"boom", "barrier", "clang", "zap", "beep", "rage", "dash", "ready", "reflex", "fuse",
+			"phoenix", "alarm", "repair", "sweep", "genlost", "saved"]:
 		_bank[n] = load("res://assets/sfx/%s.wav" % n)
 	for i in 24:
 		var p := AudioStreamPlayer.new()

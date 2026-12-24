@@ -5,6 +5,7 @@ enum { SHIELD, SNARE, DECOY, PULSE }
 const M_BOOST := 1
 const M_AFTER := 2
 const M_GUARD := 4
+const M_CORE := 8     # đang giữ Phoenix Core
 
 # ---------- Kích hoạt ----------
 static func use(s: Sim, slot: int, pos: Vector2, aim: float) -> void:
@@ -209,4 +210,4 @@ static func meter(p: Sim.P) -> float:
 	return p.boost / Tuning.RUSH_TIME if p.boost > 0.0 else 1.0 - p.cd / Tuning.RUSH_CD
 
 static func marks(p: Sim.P) -> int:
-	return (M_BOOST if p.boost > 0.0 else 0) | (M_AFTER if p.after > 0.0 else 0) | (M_GUARD if p.guard > 0.0 else 0) | (p.charges << 4)
+	return (M_BOOST if p.boost > 0.0 else 0) | (M_AFTER if p.after > 0.0 else 0) | (M_GUARD if p.guard > 0.0 else 0) | (M_CORE if p.core else 0) | (p.charges << 4)

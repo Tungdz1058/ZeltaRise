@@ -1,5 +1,35 @@
 # Nhật ký thay đổi
 
+## 0.3.0 (2026-12-24): Round phòng thủ, Phoenix Core và file lưu
+
+### Thêm
+- **Round phòng thủ** (Round 2 và Round 4): giữ máy phát điện giữa sân trong 60 và 80 giây.
+  - Một phần zombie nhắm vào máy, zombie nổ luôn nhắm vào máy. Đứng sát thì chúng bỏ máy để đánh bạn.
+  - Giữ E cạnh máy để sửa. Kenza sửa nhanh hơn 80%.
+  - Giữ đủ giờ thì máy phóng điện quét sạch zombie.
+  - Máy bị phá thì chỉ chơi lại Round đó, HP, đạn và Medkit trở về như trước Round.
+- **Phoenix Core:** 1 viên mỗi Region, xuất hiện ở khu nghỉ sau Round 3, giữ E để nhận.
+  - Hết giờ chờ cứu thì tự đứng dậy với 35% HP. Cả đội cùng gục thì kích hoạt ngay.
+  - Đã dùng là mất, kể cả khi chơi lại Round hoặc chơi tiếp từ file lưu.
+- **File lưu của host:** lưu khi vào khu nghỉ và khi bắt đầu Round.
+  - Phòng chờ có nút **Chơi tiếp Round ...**. Chơi đơn có file lưu riêng, nút nằm ở menu chính.
+  - Ai vào lại cũng nhận đúng HP, đạn, Medkit và Phoenix Core của mình.
+- Thanh máu máy phát điện, mũi tên chỉ về máy, còi báo khi máy sắp hỏng, 6 âm thanh mới.
+- Kiểm tra tự động `tests/defend.tscn`.
+
+### Sửa
+- Zombie chọn lại mục tiêu sau mỗi đòn. Trước đây chúng có thể đánh mãi một mục tiêu dù có người đứng ngay cạnh.
+- Đèn của 4 người đứng gần nhau không còn cộng dồn làm hình cháy trắng.
+- Medkit ở khu nghỉ nằm phía dưới máy phát điện.
+- Người chơi và zombie đi vòng qua máy phát điện, đạn vẫn bay qua.
+
+### Xóa
+- Round 2 và Round 4 không còn là Round tiêu diệt.
+
+### Lưu ý
+- Không chơi chung được với bản 0.2. Cả nhóm cần cập nhật.
+- Cả đội gục hết hoặc thắng thì file lưu bị xóa. Bấm **Chơi mới từ đầu** cũng xóa trận đang lưu.
+
 ## 0.2.0 (2026-12-24): kỹ năng, zombie mới và bảng cài đặt
 
 ### Thêm

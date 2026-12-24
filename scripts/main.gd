@@ -7,7 +7,7 @@ func _ready() -> void:
 	Net.left.connect(_to_menu)
 	_to_menu("")
 	if Dev.has("solo"):
-		Net.host.call_deferred(true)
+		Net.host.call_deferred(true, Dev.has("resume"))
 	elif Dev.has("host"):
 		Net.host.call_deferred()
 	elif Dev.has("join"):
@@ -34,13 +34,13 @@ func _to_game(state: Dictionary) -> void:
 
 func _process(_d: float) -> void:
 	if Dev.has("autostart") and Net.is_host() and not Net.in_game and not Net.solo and Net.peers().size() + 1 >= int(Dev.num("autostart")):
-		Net.start_game()
+		Net.start_game(Net.resume if Dev.has("resume") else {})
 	if Net.in_game and Net.sim:
 		if Dev.has("downslot") and Time.get_ticks_msec() > 9000:  # thử cứu người qua mạng
 			var p := Net.sim.get_p(int(Dev.num("downslot")))
 			Dev.a.erase("downslot")
 			p.grace = 0.0
 			Net.sim._hurt(p, 999)
-		if Dev.has("replay") and Net.sim.phase >= Sim.WIPE:
+		if Dev.has("replay") and Net.sim.phase in [Sim.WIPE, Sim.WIN]:
 			Dev.a.erase("replay")
 			Net.start_game()

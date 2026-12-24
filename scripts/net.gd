@@ -25,6 +25,8 @@ var last_ip := ""
 var token := ""
 var roster: Array = [{}, {}, {}, {}] # mỗi ô: {name, char, rig, peer}; host giữ thêm {token}
 var sim: Sim
+var saving := true                  # bài kiểm tra tắt đi để không đụng file lưu thật
+var resume := {}                    # file lưu của phòng, nếu có
 var bytes_out := 0
 
 var _tries := 0
@@ -68,6 +70,10 @@ func save_profile() -> void:
 	c.set_value("me", "token", token)
 	c.save(_cfg_path())
 
+## Mã nhận dạng dùng trong file lưu, không suy ngược ra token được.
+static func _pid(tok: String) -> String:
+	return tok.sha256_text().left(16)
+
 static func clean_name(s: String) -> String:
 	s = s.strip_edges().strip_escapes().left(16)
 	return s if s != "" else "Người chơi"
@@ -87,16 +93,17 @@ func _open_client(ip: String) -> Error:
 		multiplayer.multiplayer_peer = p
 	return err
 
-func host(alone := false) -> String:
+func host(alone := false, go_on := false) -> String:
 	solo = alone
+	resume = SaveGame.read(alone)
 	if not alone and _open_server() != OK:
 		return "Không mở được cổng %d. Có thể một phòng khác đang chạy trên máy này." % PORT
 	mode = HOST
 	my_slot = 0
-	roster = [{"name": my_name, "char": my_char, "rig": my_rig, "peer": 1, "token": token}, {}, {}, {}]
+	roster = [{"name": my_name, "char": my_char, "rig": my_rig, "peer": 1, "token": token, "id": _pid(token)}, {}, {}, {}]
 	save_profile()
 	if alone:
-		start_game()
+		start_game(resume if go_on else {})
 	else:
 		joined_lobby.emit()
 	return ""
@@ -240,7 +247,7 @@ func on_hello(id: int, info: Dictionary) -> void:
 		if s < 0:
 			_turn_away(id, "Phòng đã đủ 4 người.")
 			return
-		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "rig": clampi(rig, 0, 2), "token": tok}
+		roster[s] = {"name": clean_name(nm), "char": _free_char(clampi(ch, 0, 3)), "rig": clampi(rig, 0, 2), "token": tok, "id": _pid(tok)}
 	roster[s].peer = id
 	Dev.say("slot %d joined as peer %d" % [s, id])
 	_welcome.rpc_id(id, s)
@@ -343,12 +350,15 @@ func _set_char(s: int, c: int) -> void:
 	_push_roster()
 
 # ---------- Trận đấu ----------
-func start_game() -> void:
+## from rỗng: chơi mới. Có dữ liệu: chơi tiếp từ file lưu, hoặc chơi lại Round vừa thua.
+func start_game(from := {}) -> void:
 	if mode != HOST:
 		return
+	if from.is_empty():
+		erase_progress()
 	in_game = true
 	sim = Sim.new()
-	sim.setup(roster)
+	sim.setup(roster, from)
 	for id in peers():
 		_start.rpc_id(id, sim.full_state(slot_of(id)))
 	game_started.emit(sim.full_state(0))
@@ -357,6 +367,15 @@ func start_game() -> void:
 func _start(state: Dictionary) -> void:
 	in_game = true
 	game_started.emit(state)
+
+func save_progress(d: Dictionary) -> void:
+	if saving and d.get("next", 1) > 1 and not SaveGame.write(solo, d):
+		event.emit(["nosave"])
+
+func erase_progress() -> void:
+	resume = {}
+	if saving:
+		SaveGame.erase(solo)
 
 ## Sự kiện quan trọng (chết, gục, nhặt đồ): luôn tới nơi, đúng thứ tự.
 func send_event(ev: Array) -> void:

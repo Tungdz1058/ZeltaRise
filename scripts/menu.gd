@@ -165,7 +165,15 @@ func _home() -> void:
 		_keep()
 		_say(Net.host()))
 	row2.add_child(h)
-	var s := UI.button("Chơi một mình")
+	var old := SaveGame.read(true)
+	if not old.is_empty():
+		var go := UI.button("Chơi tiếp một mình (Round %d)" % old.next)
+		go.size_flags_horizontal = SIZE_EXPAND_FILL
+		go.pressed.connect(func() -> void:
+			_keep()
+			Net.host(true, true))
+		row2.add_child(go)
+	var s := UI.button("Chơi một mình" if old.is_empty() else "Chơi một mình từ đầu")
 	s.size_flags_horizontal = SIZE_EXPAND_FILL
 	s.pressed.connect(func() -> void:
 		_keep()
@@ -228,9 +236,18 @@ func _lobby() -> void:
 				DisplayServer.clipboard_set(ips[0])
 				cp.text = "Đã chép")
 			row.add_child(cp)
-		var s := UI.button("Bắt đầu", true)
+		if not Net.resume.is_empty():
+			var go := UI.button("Chơi tiếp Round %d" % Net.resume.next, true)
+			go.size_flags_horizontal = SIZE_EXPAND_FILL
+			go.pressed.connect(func() -> void: Net.start_game(Net.resume))
+			row.add_child(go)
+			var who := ", ".join(Net.resume.players.map(func(d: Dictionary) -> String: return d.name))
+			var l2 := UI.label("Trận đã lưu của %s. Chơi mới sẽ xóa trận này." % who, 16, UI.DIM)
+			l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_root.add_child(l2)
+		var s := UI.button("Bắt đầu" if Net.resume.is_empty() else "Chơi mới từ đầu", Net.resume.is_empty())
 		s.size_flags_horizontal = SIZE_EXPAND_FILL
-		s.pressed.connect(Net.start_game)
+		s.pressed.connect(func() -> void: Net.start_game())
 		row.add_child(s)
 	else:
 		var w := UI.label("Chờ host bấm bắt đầu...", 19, UI.DIM)

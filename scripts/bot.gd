@@ -37,8 +37,16 @@ func think() -> Dictionary:
 		return o
 	if goal == Vector2.INF:
 		for s: Sprite2D in g.drops.values():
-			if s.position.distance_to(g.pos) < 160.0:
+			if s.position.distance_to(g.pos) < 160.0 and not (s.frame == 2 and me.marks & Skills.M_CORE):
 				goal = s.position
+		if g.use_target() == "core":
+			o.use = true
+			return o
+		if g.defending():
+			goal = Arena.GEN + Vector2.from_angle(TAU * Net.my_slot / 4.0 + 0.6) * Vector2(44, 28)
+			if g.use_target() == "fix" and g.gen.frac < 0.85 and bd > 60.0:
+				o.use = true
+				return o
 	if goal == Vector2.INF:
 		goal = g.arena.lamps[(int(_t / 700.0) + Net.my_slot) % 5]
 	if _t % 20 == 1 or _flow.is_empty():

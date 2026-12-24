@@ -26,6 +26,7 @@ func _ready() -> void:
 	Settings.path = "user://test_ui.cfg"
 	Settings.reset(["keys", "use_toggle"])
 	Net.my_char = 0
+	Net.saving = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	await wait()

@@ -55,7 +55,27 @@ const ROUND_ZOMBIES := [30, 50, 75, 105, 140]  # tổng số khi đủ 4 ngườ
 const ROUND_ALIVE := [18, 32, 50, 75, 100]     # số zombie cùng lúc khi đủ 4 người
 const PLAYER_FACTOR := [0.4, 0.6, 0.8, 1.0]    # 1, 2, 3, 4 người
 const REST_TIME := 15.0
+const RESUME_TIME := 10.0      # nghỉ trước khi chơi lại Round hoặc chơi tiếp từ file lưu
 const REST_HEAL := 50
+
+# --- Round phòng thủ máy phát điện ---
+const DEFEND := [false, true, false, true, false]  # Round nào là phòng thủ
+const HOLD_TIME := [0, 60, 0, 80, 0]               # giữ máy bao nhiêu giây
+const HOLD_ALIVE := [0, 30, 0, 60, 0]              # số zombie cùng lúc khi đủ 4 người
+const HOLD_GAP := [0.0, 0.5, 0.0, 0.27, 0.0]       # giây giữa hai zombie khi đủ 4 người
+const GEN_HP := 1000.0
+const GEN_TAKEN := 0.5         # hệ số sát thương zombie thường và nhanh gây cho máy
+const GEN_BOOM := 90.0         # mỗi vụ nổ cạnh máy
+const GEN_SIEGE := [0.65, 0.15, 1.0]  # tỷ lệ từng loại zombie nhắm vào máy
+const GEN_DISTRACT := 46.0     # người chơi đứng gần hơn mức này thì zombie bỏ máy để đánh người
+const FIX_RATE := 26.0         # HP máy hồi mỗi giây khi có người sửa
+const FIX_KENZA := 1.8         # Kenza sửa nhanh hơn
+const LOST_TIME := 4.0
+
+# --- Phoenix Core ---
+const CORE_AFTER := 3          # xuất hiện ở khu nghỉ sau Round này
+const CORE_HP := 0.35
+const CORE_GRACE := 2.0
 
 # --- Nhân vật ---
 const CHARS := ["Fort", "Kenza", "Bucker", "Renna"]

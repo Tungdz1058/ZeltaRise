@@ -29,6 +29,8 @@ var _body := Sprite2D.new()
 var _gun := Sprite2D.new()
 var _muzzle := PointLight2D.new()
 var _tag: Label
+var _lamp := PointLight2D.new()
+var crowd := 0              # số đồng đội đứng gần, để đèn không cộng dồn làm chói
 
 func _ready() -> void:
 	max_hp = Tuning.CHAR_HP[chr]
@@ -45,7 +47,7 @@ func _ready() -> void:
 	_gun.centered = false
 	_gun.offset = Vector2(-4, -4)
 	add_child(_gun)
-	var l := PointLight2D.new()
+	var l := _lamp
 	l.texture = load("res://assets/img/light.png")
 	l.texture_scale = 1.9 if me else 1.3
 	l.energy = 0.55 if me else 0.4
@@ -117,6 +119,7 @@ func _process(dt: float) -> void:
 	_gun.position = Vector2(0, -8) - Vector2.from_angle(aim) * _kick * 2.5
 	_gun.show_behind_parent = false
 	_muzzle.position = Vector2(0, -9) + Vector2.from_angle(aim) * 17.0
+	_lamp.energy = lerpf(_lamp.energy, (0.55 if me else 0.4) / (1.0 + 0.9 * crowd), minf(1.0, dt * 5.0))
 	queue_redraw()
 
 func _draw() -> void:

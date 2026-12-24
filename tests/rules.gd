@@ -12,6 +12,7 @@ func ok(c: bool, what: String) -> void:
 func make(k: int) -> Sim:
 	Net.mode = Net.HOST
 	Net.solo = true  # không gửi mạng
+	Net.saving = false
 	Net.roster = [{}, {}, {}, {}]
 	for i in k:
 		Net.roster[i] = {"name": "P%d" % i, "char": i, "peer": i + 1}
@@ -20,7 +21,7 @@ func make(k: int) -> Sim:
 	s.to_spawn = 5
 	s._spawn_t = 9999.0
 	for p in s.ps:
-		p.pos = Vector2(500, 350)
+		p.pos = Vector2(500, 305)
 	return s
 
 func run(s: Sim, sec: float) -> void:

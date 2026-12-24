@@ -172,7 +172,24 @@ a=Image.new("RGBA",(28,14))
 s=S(14,14); s.r(2,4,10,8,"5d6b3c"); s.r(2,4,10,2,"7f9152"); 
 for x in (4,7,10): s.r(x-1,7,1,4,"f0c04a")
 a.paste(s.outline().im,(0,0))
-s=S(14,14); s.r(1,4,12,8,"efe9dc"); s.r(4,2,6,2,"b9b2a0"); s.r(6,5,2,6,"d8323a"); s.r(4,7,6,2,"d8323a"); a.paste(s.outline().im,(14,0)); a.save(OUT+"/items.png")
+s=S(14,14); s.r(1,4,12,8,"efe9dc"); s.r(4,2,6,2,"b9b2a0"); s.r(6,5,2,6,"d8323a"); s.r(4,7,6,2,"d8323a"); a.paste(s.outline().im,(14,0))
+b=Image.new("RGBA",(42,14)); b.paste(a,(0,0))  # ô thứ 3: Phoenix Core
+s=S(14,14); s.r(6,1,2,2,"ffe88a"); s.r(4,3,6,8,"f0702c"); s.r(3,5,8,4,"f0702c"); s.r(5,4,4,6,"ffb03c"); s.r(6,5,2,4,"fff3c0"); s.r(5,11,4,1,"a83a1e"); s.r(1,4,1,3,"ffb03c"); s.r(12,4,1,3,"ffb03c"); s.r(2,7,1,2,"f0702c"); s.r(11,7,1,2,"f0702c")
+b.paste(s.outline().im,(28,0)); b.save(OUT+"/items.png")
+# máy phát điện 40x46: tắt, chạy, hỏng
+def gen(k):
+    s=S(40,46); m,d,l=("56646c","3b464d","74858e") if k<2 else ("5a5254","3a3436","766c6e")
+    s.r(3,16,34,26,m); s.r(3,16,34,2,l); s.r(3,38,34,4,d); s.r(5,42,6,2,"24282e"); s.r(29,42,6,2,"24282e")
+    s.r(7,5,26,12,l); s.r(9,3,22,14,l); s.r(9,3,22,2,"93a5ae" if k<2 else "8b8082"); s.r(13,7,14,8,"22282e")
+    g=["3a4a4e","6ff2d0","5c2a22"][k]; h=["455a5e","d8fff4","c2502c"][k]
+    s.r(14,8,12,6,g); s.r(17,9,6,4,h)
+    s.r(6,20,12,12,"24282e"); [s.r(7,21+i*3,10,1,l) for i in range(4)]
+    s.r(21,20,13,9,"22282e"); s.r(22,21,11,2,["30383e","7dffa8","e5484d"][k]); s.r(22,24,7,2,["30383e","ffcf5a","30383e"][k]); s.r(31,25,2,3,["4a2a2c","7dffa8","ff5a4a"][k])
+    for i in range(0,34): s.r(3+i,34,1,3,"c29a35" if (i//4)%2 else "2f2d31")
+    s.r(1,22,2,12,d); s.r(37,22,2,12,d)
+    if k==2: s.r(10,10,5,1,"1b1518"); s.r(14,11,1,5,"1b1518"); s.r(24,30,8,1,"1b1518"); s.r(30,18,2,6,"1b1518"); s.r(4,17,4,3,"1b1518")
+    return s.outline().im
+g=Image.new("RGBA",(120,46)); [g.paste(gen(k),(k*40,0)) for k in range(3)]; g.save(OUT+"/generator.png")
 # ánh sáng tròn, bóng, vết máu, tâm ngắm
 import numpy as np
 n=256; yy,xx=np.mgrid[0:n,0:n]; d=np.hypot(xx-n/2+.5,yy-n/2+.5)/(n/2); v=np.clip(1-d,0,1)**1.4

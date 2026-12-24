@@ -1,4 +1,4 @@
-# ZeltaRise 0.2
+# ZeltaRise 0.3
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -23,7 +23,7 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | Space hoặc Shift | Né, không trúng đòn khi đang lăn |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
-| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên) |
+| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), sửa máy phát điện, nhận Phoenix Core |
 | Esc | Menu, cài đặt (trận online không dừng) |
 | F3 | Thông số: FPS, ping, số zombie |
 | F9 | Chỉ host: thả thêm 100 zombie để thử tải |
@@ -37,6 +37,23 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | Kenza | 100 | Đặt thiết bị, mang 2 cái, mỗi cái nạp 13 giây | Đổi thiết bị ở menu hoặc phòng chờ |
 | Bucker | 110 | Cuồng nộ khi đầy thanh, 6 giây | Đừng để hết giờ khi đang bị vây, vì sau đó kiệt sức |
 | Renna | 80 | Tăng tốc 5 giây, hồi 18 giây | Lăn đúng lúc zombie đánh để hồi thể lực |
+
+## Các Round
+
+| Round | Nhiệm vụ | Thua Round thì sao |
+|---|---|---|
+| 1, 3, 5 | Tiêu diệt toàn bộ zombie | Cả đội gục hết: chơi lại từ đầu Region |
+| 2, 4 | Giữ máy phát điện 60 và 80 giây | Máy bị phá: chơi lại Round đó. Cả đội gục hết: chơi lại từ đầu Region |
+
+Sau Round 3 có 1 **Phoenix Core** ở khu nghỉ. Người giữ nó được tự hồi sinh một lần với 35% HP, nên cả đội hãy bàn ai giữ.
+
+## Lưu và chơi tiếp
+
+Game tự lưu trên máy host khi vào khu nghỉ và khi bắt đầu Round. Muốn chơi tiếp: host bấm **Tạo phòng**, chờ mọi người vào, rồi bấm **Chơi tiếp Round ...**. Thoát giữa Round thì chơi lại từ đầu Round đó.
+
+- Phải cùng một người làm host, vì file lưu nằm trên máy host.
+- Đổi nhân vật được, đồ vẫn đi theo người chơi.
+- Trên Windows, file lưu nằm ở `%APPDATA%\Godot\app_userdata\ZeltaRise`.
 
 ## Zombie
 
@@ -54,6 +71,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 |---|---|
 | `scripts/tuning.gd` | Mọi con số cân bằng: máu, tốc độ, súng, số zombie, Medkit |
 | `scripts/sim.gd` | Luật chơi, chỉ chạy trên máy host |
+| `scripts/save_game.gd` | Đọc và ghi file lưu |
 | `scripts/skills.gd` | Luật kỹ năng và thiết bị, chỉ chạy trên máy host |
 | `scripts/settings.gd` | Cài đặt và phím bấm |
 | `scripts/door.gd` | Kiểm tra phiên bản khi vào phòng. Không đổi các hàm trong file này |
@@ -62,7 +80,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/arena.gd` | Bản đồ, va chạm, tìm đường |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 

@@ -71,7 +71,7 @@ func _process(dt: float) -> void:
 		_kbs = Net.bytes_out / 1024.0 / _kb_t
 		Net.bytes_out = 0
 		_kb_t = 0.0
-	var want := game.phase if game.phase >= Sim.WIPE else (9 if menu_open else -1)
+	var want := game.phase if game.phase in [Sim.WIPE, Sim.WIN] else (9 if menu_open else -1)
 	if want != _shown:
 		_shown = want
 		_open_panel(want)
@@ -113,6 +113,9 @@ func _draw_hud() -> void:
 	_bar(Rect2(28, y - 8, 260, 9), game.stamina / Tuning.CHAR_STAMINA[me.chr], Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
 	_c.draw_texture_rect_region(_items, Rect2(302, y - 46, 42, 42), Rect2(14, 0, 14, 14))
 	_txt(Vector2(350, y - 16), "x%d" % me.medkits, 24, UI.TEXT if me.medkits > 0 else UI.RED)
+	if me.marks & Skills.M_CORE:
+		_c.draw_texture_rect_region(_items, Rect2(28, y - 90, 35, 35), Rect2(28, 0, 14, 14))
+		_txt(Vector2(70, y - 66), "Phoenix Core", 17, UI.HOT)
 	_skill_box(me, Vector2(418, y - 48))
 	# Góc phải dưới: đạn
 	if game.reload_t > 0.0:
@@ -122,12 +125,20 @@ func _draw_hud() -> void:
 		_txt(Vector2(s.x - 230, y), "%d" % game.mag, 46, UI.TEXT if game.mag > 8 else UI.RED, HORIZONTAL_ALIGNMENT_RIGHT, 130)
 		_txt(Vector2(s.x - 92, y), "/ %d" % game.reserve, 22, UI.DIM if game.reserve > 0 else UI.RED)
 	# Trên giữa: round
+	var defend := game.defending()
 	var head := "Round %d/%d" % [game.round_no, Tuning.ROUNDS]
 	var line := "Còn %d zombie" % game.left_n
 	if game.phase == Sim.REST:
 		line = "Round tiếp theo sau %d giây" % game.rest
+	elif game.phase == Sim.LOST:
+		line = "Máy phát điện bị phá"
+	elif defend:
+		line = "Giữ máy phát điện thêm %d giây" % game.rest
+		var k := game.gen.frac
+		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
+		_pointer(Arena.GEN, s, UI.RED if k < 0.35 else Color("6ff2d0"), "%d%%" % int(k * 100))
 	_txt(Vector2(0, 38), head, 24, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	_txt(Vector2(0, 64), line, 18, UI.HOT if game.phase == Sim.REST else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_txt(Vector2(0, 64), line, 18, UI.HOT if game.phase == Sim.REST or defend else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# Trái trên: đồng đội
 	var ty := 40.0
 	for t: Actor in game.actors.values():
@@ -146,6 +157,8 @@ func _draw_hud() -> void:
 		else:
 			_bar(Rect2(30, ty + 9, 130, 8), t.hp / float(t.max_hp), UI.GREEN if t.hp > t.max_hp * 0.35 else UI.RED)
 			_txt(Vector2(172, ty + 19), "Medkit %d" % t.medkits, 14, UI.DIM)
+			if t.marks & Skills.M_CORE:
+				_c.draw_texture_rect_region(_items, Rect2(240, ty + 1, 21, 21), Rect2(28, 0, 14, 14))
 		ty += 52
 		if t.on and t.state != Sim.OUT:
 			_arrow(t, s)
@@ -165,11 +178,15 @@ func _draw_hud() -> void:
 		var d := "FPS %d   zombie %d   ping %d ms" % [Engine.get_frames_per_second(), game.zv.size(), Net.ping_ms()]
 		if Net.is_host() and Net.sim:
 			d += "   luật chơi %.1f ms/bước   gửi %.0f KB/s" % [Net.sim.step_ms, _kbs]
-		_txt(Vector2(0, 90), d, 15, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, 112), d, 15, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 ## Mũi tên ở mép màn hình chỉ về đồng đội ngoài tầm nhìn.
 func _arrow(t: Actor, s: Vector2) -> void:
-	var p := t.get_global_transform_with_canvas().origin / _c.scale
+	var down := t.state == Sim.DOWNED
+	_pointer(t.position, s, UI.RED if down else Tuning.COLORS[t.chr], "%ds" % t.bleed if down else "")
+
+func _pointer(at: Vector2, s: Vector2, c: Color, note: String) -> void:
+	var p := game.get_global_transform_with_canvas() * at / _c.scale
 	if Rect2(Vector2.ZERO, s).grow(-20).has_point(p):
 		return
 	var mid := s * 0.5
@@ -177,10 +194,9 @@ func _arrow(t: Actor, s: Vector2) -> void:
 	var k := minf((mid.x - 46) / maxf(absf(d.x), 1), (mid.y - 90) / maxf(absf(d.y), 1))
 	var q := mid + d * k
 	var n := d.normalized()
-	var c: Color = UI.RED if t.state == Sim.DOWNED else Tuning.COLORS[t.chr]
 	_c.draw_colored_polygon(PackedVector2Array([q + n * 15, q + n.orthogonal() * 9, q - n.orthogonal() * 9]), c)
-	if t.state == Sim.DOWNED:
-		_txt(q - n * 24 + Vector2(-14, 6), "%ds" % t.bleed, 17, UI.RED)
+	if note != "":
+		_txt(q - n * 28 + Vector2(-16, 6), note, 17, c)
 
 ## Ô kỹ năng: biểu tượng, phím bấm, mức hồi và trạng thái đang có.
 func _skill_box(me: Actor, p: Vector2) -> void:
@@ -243,6 +259,12 @@ func _prompts(me: Actor, s: Vector2) -> void:
 			else:
 				t = "Không có Medkit để cứu %s" % h.who
 				c = UI.RED
+		elif game.use_target() == "core":
+			t = "%s để nhận Phoenix Core. Bàn với đồng đội trước" % _use_text()
+			c = UI.HOT
+		elif game.use_target() == "fix":
+			t = "%s và đứng yên để sửa máy phát điện" % _use_text()
+			prog = game.gen.frac
 	if t != "":
 		_txt(Vector2(0, s.y - 130), t, 21, c, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if prog > 0.0:
@@ -283,7 +305,7 @@ func _open_panel(kind: int) -> void:
 				g.add_child(UI.label(str(r[k]), 19))
 		if Net.is_host():
 			var again := UI.button("Chơi lại từ đầu khu vực", true)
-			again.pressed.connect(Net.start_game)
+			again.pressed.connect(func() -> void: Net.start_game())
 			v.add_child(again)
 		else:
 			v.add_child(UI.label("Chờ host chọn chơi lại...", 18, UI.DIM))
