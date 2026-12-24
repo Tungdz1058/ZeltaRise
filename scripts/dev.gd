@@ -16,6 +16,7 @@ func num(k: String, d := 0.0) -> float:
 	return float(a[k]) if a.has(k) else d
 
 func _ready() -> void:
+	Engine.time_scale = num("speed", 1.0)  # chạy nhanh khi đo độ khó, chỉ dùng cho chơi đơn
 	if has("quit"):
 		get_tree().create_timer(num("quit")).timeout.connect(get_tree().quit)
 	if has("shots"):  # --shots=/duong/dan/a --at=3,8

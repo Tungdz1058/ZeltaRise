@@ -1,4 +1,4 @@
-# ZeltaRise 0.3
+# ZeltaRise 0.4
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -24,6 +24,8 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), sửa máy phát điện, nhận Phoenix Core |
+| G | Ném lựu đạn tới chỗ con trỏ |
+| B | Mở xưởng, chỉ ở khu nghỉ |
 | Esc | Menu, cài đặt (trận online không dừng) |
 | F3 | Thông số: FPS, ping, số zombie |
 | F9 | Chỉ host: thả thêm 100 zombie để thử tải |
@@ -42,10 +44,25 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 
 | Round | Nhiệm vụ | Thua Round thì sao |
 |---|---|---|
-| 1, 3, 5 | Tiêu diệt toàn bộ zombie | Cả đội gục hết: chơi lại từ đầu Region |
-| 2, 4 | Giữ máy phát điện 60 và 80 giây | Máy bị phá: chơi lại Round đó. Cả đội gục hết: chơi lại từ đầu Region |
+| 1, 3 | Tiêu diệt toàn bộ zombie | Cả đội gục hết: chơi lại từ đầu Region |
+| 2, 4 | Giữ máy phát điện (4 người: 60 và 80 giây) | Máy bị phá: chơi lại Round đó. Cả đội gục hết: chơi lại từ đầu Region |
+| 5 | Hạ Boss Mutated Brute | Cả đội gục hết: chơi lại từ đầu Region |
 
 Sau Round 3 có 1 **Phoenix Core** ở khu nghỉ. Người giữ nó được tự hồi sinh một lần với 35% HP, nên cả đội hãy bàn ai giữ.
+
+## Boss Mutated Brute
+
+1. Bắn vỡ giáp (thanh xám). Boss choáng và lộ lõi, lúc này mới mất HP (thanh đỏ).
+2. Giáp mọc lại sau 7 giây, kèm một đợt zombie.
+3. Thấy vùng đỏ thì ra khỏi đó hoặc lăn: vòng tròn quanh Boss là đập đất, dải dài là cú lao, vòng nhỏ là đá rơi.
+4. Đứng sao cho tường hoặc container nằm sau lưng bạn rồi né: Boss đâm vào đó sẽ choáng. Khiên của Fort có tác dụng tương tự.
+
+## Xưởng
+
+| Tiền | Kiếm từ đâu | Dùng để |
+|---|---|---|
+| PC, của riêng bạn | Zombie bị hạ (cả đội nhận như nhau), thưởng đóng góp cuối Round | Medkit, áo giáp, lựu đạn |
+| TF, quỹ chung | Qua mỗi Round | Nâng cấp cả đội, phải đủ phiếu |
 
 ## Lưu và chơi tiếp
 
@@ -71,6 +88,8 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 |---|---|
 | `scripts/tuning.gd` | Mọi con số cân bằng: máu, tốc độ, súng, số zombie, Medkit |
 | `scripts/sim.gd` | Luật chơi, chỉ chạy trên máy host |
+| `scripts/brute.gd` | Luật của Boss |
+| `scripts/bank.gd` | Tiền, xưởng, bỏ phiếu |
 | `scripts/save_game.gd` | Đọc và ghi file lưu |
 | `scripts/skills.gd` | Luật kỹ năng và thiết bị, chỉ chạy trên máy host |
 | `scripts/settings.gd` | Cài đặt và phím bấm |
@@ -80,9 +99,11 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/arena.gd` | Bản đồ, va chạm, tìm đường |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 
-    ZeltaRise.exe -- --host --profile=1
-    ZeltaRise.exe -- --join=127.0.0.1 --profile=2
+```
+ZeltaRise.exe -- --host --profile=1
+ZeltaRise.exe -- --join=127.0.0.1 --profile=2
+```

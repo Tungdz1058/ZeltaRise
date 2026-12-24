@@ -48,18 +48,20 @@ const BOOM_CHAIN := 0.14       # nổ dây chuyền sau bao lâu
 const DROP_AMMO := 0.09
 const DROP_MEDKIT := 0.006
 const AMMO_PICKUP := 45
+const LOW_AMMO := 24            # tổng đạn còn dưới mức này thì có tiếp tế ở giữa sân
+const SUPPLY_CD := 10.0
 
 # --- Round ---
 const ROUNDS := 5
 const ROUND_ZOMBIES := [30, 50, 75, 105, 140]  # tổng số khi đủ 4 người
 const ROUND_ALIVE := [18, 32, 50, 75, 100]     # số zombie cùng lúc khi đủ 4 người
 const PLAYER_FACTOR := [0.4, 0.6, 0.8, 1.0]    # 1, 2, 3, 4 người
-const REST_TIME := 15.0
+const REST_TIME := 40.0        # cả đội bấm Sẵn sàng thì vào Round ngay
 const RESUME_TIME := 10.0      # nghỉ trước khi chơi lại Round hoặc chơi tiếp từ file lưu
 const REST_HEAL := 50
 
 # --- Round phòng thủ máy phát điện ---
-const DEFEND := [false, true, false, true, false]  # Round nào là phòng thủ
+const DEFEND := [false, true, false, true, false]  # Round nào là phòng thủ; Round cuối luôn là Boss
 const HOLD_TIME := [0, 60, 0, 80, 0]               # giữ máy bao nhiêu giây
 const HOLD_ALIVE := [0, 30, 0, 60, 0]              # số zombie cùng lúc khi đủ 4 người
 const HOLD_GAP := [0.0, 0.5, 0.0, 0.27, 0.0]       # giây giữa hai zombie khi đủ 4 người
@@ -68,9 +70,69 @@ const GEN_TAKEN := 0.5         # hệ số sát thương zombie thường và nh
 const GEN_BOOM := 90.0         # mỗi vụ nổ cạnh máy
 const GEN_SIEGE := [0.65, 0.15, 1.0]  # tỷ lệ từng loại zombie nhắm vào máy
 const GEN_DISTRACT := 46.0     # người chơi đứng gần hơn mức này thì zombie bỏ máy để đánh người
+# Theo số người chơi [1, 2, 3, 4]: ít người thì máy bị vây nhẹ hơn, dễ sửa hơn
+const HOLD_K := [0.24, 0.52, 0.8, 1.0]         # số zombie và tốc độ xuất hiện
+const HOLD_TIME_K := [0.75, 0.9, 1.0, 1.0]
+const BOOM_K := [0.35, 0.7, 0.9, 1.0]          # tỷ lệ zombie nổ, áp dụng cho mọi Round
+const BOOM_SIEGE_K := [0.45, 0.8, 1.0, 1.0]    # tỷ lệ zombie nổ nhắm vào máy
+const GEN_TAKEN_K := [0.5, 0.75, 0.9, 1.0]     # sát thương máy phải nhận
+const FIX_K := [1.7, 1.3, 1.0, 1.0]
 const FIX_RATE := 26.0         # HP máy hồi mỗi giây khi có người sửa
 const FIX_KENZA := 1.8         # Kenza sửa nhanh hơn
 const LOST_TIME := 4.0
+
+# --- Boss: Mutated Brute (số liệu cho 4 người, nhân với BOSS_FACTOR) ---
+const BOSS_FACTOR := [0.19, 0.44, 0.73, 1.0]
+const BOSS_START := Vector2(512, 62)
+const BOSS_HP := 14800.0
+const BOSS_ARMOR := 2950.0
+const BOSS_OPEN := 7.0             # lộ lõi bao lâu trước khi giáp mọc lại
+const BOSS_BREAK_DAZE := 2.6
+const BOSS_SPEED := [44.0, 50.0, 57.0]
+const BOSS_SUMMON := [7, 12, 14]   # số zombie gọi thêm theo giai đoạn
+const BOSS_SLAM_AT := 48.0
+const BOSS_SLAM_RADIUS := 62.0
+const BOSS_SLAM_WARN := 0.8
+const BOSS_SLAM_DMG := 28
+const BOSS_SLAM_CD := 2.4
+const BOSS_CHARGE_WARN := 0.95
+const BOSS_CHARGE_SPEED := 320.0
+const BOSS_CHARGE_TIME := 1.0
+const BOSS_CHARGE_DMG := 26
+const BOSS_CHARGE_CD := 8.0
+const BOSS_CRASH_WALL := 0.25      # lao vào tường: mất bao nhiêu phần giáp
+const BOSS_CRASH_SHIELD := 0.5     # lao vào khiên của Fort
+const BOSS_ROCK_WARN := 1.15
+const BOSS_ROCK_RADIUS := 30.0
+const BOSS_ROCK_DMG := 18
+const BOSS_ROCK_CD := 6.0
+const BOSS_JOLT_CD := 9.0          # bẫy xung chỉ làm khựng Boss một lần mỗi 9 giây
+
+# --- Tiền và xưởng ---
+const PC_KILL := [5, 7, 9]                     # zombie thường, nhanh, nổ
+const PC_SHARE := [1.0, 0.67, 0.5, 0.4]        # theo số người, để thu nhập mỗi người như nhau
+const TF_ROUND := [40, 70, 60, 90, 0]
+const BONUS_MAX := 40
+const WORK_KILL := 0.4                         # điểm đóng góp, 1 điểm = 1 PC
+const WORK_SAVE := 10.0
+const WORK_BLOCK := 0.06                       # mỗi sát thương khiên hoặc mồi chịu thay
+const WORK_TRAP := 4.0
+const WORK_FIX := 0.07                         # mỗi HP máy phát điện sửa được
+const SHOP := ["Medkit", "Áo giáp", "Lựu đạn"]
+const SHOP_COST := [40, 55, 30]
+const SHOP_TEXT := ["Cứu đồng đội, mang tối đa 3", "Đỡ thay 50 sát thương, mặc lại thì đầy", "Nổ diện rộng, mang tối đa 3"]
+const KENZA_CRAFT := 0.85                      # Kenza chế tạo rẻ hơn
+const VEST_MAX := 50
+const NADE_MAX := 3
+const NADE_RANGE := 200.0
+const NADE_DMG_PLAYER := 16
+const UPG := ["Súng cả đội", "Máy phát điện", "Túi cứu thương"]
+const UPG_COST := [[70, 110, 150], [50, 80], [60, 90]]
+const UPG_TEXT := ["Đạn mạnh hơn 15% mỗi cấp", "Máy thêm 25% máu mỗi cấp", "Cứu nhanh hơn 20%, hồi thêm 15 HP mỗi cấp"]
+const UPG_GUN := 0.15
+const UPG_GEN := 0.25
+const UPG_REVIVE := 0.2
+const UPG_REVIVE_HP := 15
 
 # --- Phoenix Core ---
 const CORE_AFTER := 3          # xuất hiện ở khu nghỉ sau Round này

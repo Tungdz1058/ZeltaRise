@@ -1,7 +1,7 @@
 class_name SaveGame
 ## File lưu của host. Một file cho phòng chơi chung, một file riêng cho chơi đơn.
 ## Người chơi được nhận ra bằng mã băm, không lưu mã danh tính thật.
-const VERSION := 1
+const VERSION := 2
 
 static func path(solo: bool) -> String:
 	return "user://save_%s%s.json" % ["solo" if solo else "team", Dev.a.get("profile", "")]
@@ -30,9 +30,12 @@ static func read(solo: bool) -> Dictionary:
 		return {}
 	var r: Dictionary = j.data
 	var next := _int(r, "next", 1, Tuning.ROUNDS, 0)
-	if _int(r, "v", 0, 999, 0) != VERSION or next < 2 or not r.get("players") is Array:
+	if not _int(r, "v", 0, 999, 0) in [1, VERSION] or next < 2 or not r.get("players") is Array:
 		return {}
-	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": []}
+	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": [], "tf": _int(r, "tf", 0, 99999, 0), "upg": [0, 0, 0]}
+	if r.get("upg") is Array and r.upg.size() == 3:
+		for i in 3:
+			o.upg[i] = clampi(int(r.upg[i]), 0, Tuning.UPG_COST[i].size()) if r.upg[i] is float else 0
 	for p: Variant in r.players:
 		if p is Dictionary and o.players.size() < 8:
 			o.players.append(_player(p))
@@ -51,4 +54,5 @@ static func _player(p: Dictionary) -> Dictionary:
 		"hp": _int(p, "hp", 0, 200, 100), "medkits": _int(p, "medkits", 0, Tuning.MEDKIT_MAX, 0),
 		"mag": _int(p, "mag", 0, Tuning.MAG, Tuning.MAG), "reserve": _int(p, "reserve", 0, Tuning.RESERVE_MAX, 0),
 		"kills": _int(p, "kills", 0, 60000, 0), "saves": _int(p, "saves", 0, 9999, 0), "downs": _int(p, "downs", 0, 9999, 0),
+		"pc": _int(p, "pc", 0, 99999, 0), "vest": _int(p, "vest", 0, Tuning.VEST_MAX, 0), "nades": _int(p, "nades", 0, Tuning.NADE_MAX, 0),
 		"core": p.get("core") == true}

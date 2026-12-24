@@ -23,6 +23,9 @@ var fx := Fx.new()
 var cam := Camera2D.new()
 var hud := Hud.new()
 var gen := GeneratorView.new()
+var boss: BruteView
+var warns := BruteView.Warns.new()
+var bank := {"tf": 0, "upg": [0, 0, 0], "votes": [[], [], []], "ready": [], "ps": {}, "need": 1}
 var actors := {}           # slot: Actor
 var zv := {}               # id: ZV
 var dead := {}             # id zombie vừa chết: bỏ qua gói tin đến muộn
@@ -76,6 +79,9 @@ func _ready() -> void:
 	add_child(arena)
 	decals.z_index = -5
 	add_child(decals)
+	warns.z_index = -4
+	add_child(warns)
+	bank = boot.bank
 	world.y_sort_enabled = true
 	add_child(world)
 	arena.draw_into(world)
@@ -124,8 +130,12 @@ func _ready() -> void:
 		hud.banner("CHUẨN BỊ", "Sắp vào Round %d" % (round_no + 1))
 
 func _announce() -> void:
+	if round_no == Tuning.ROUNDS:
+		hud.banner("MUTATED BRUTE", "Phá giáp để lộ lõi, rồi bắn vào lõi")
+		Sfx.play("roar")
+		return
 	if Tuning.DEFEND[round_no - 1]:
-		hud.banner("ROUND %d" % round_no, "Bảo vệ máy phát điện trong %d giây" % Tuning.HOLD_TIME[round_no - 1])
+		hud.banner("ROUND %d" % round_no, "Bảo vệ máy phát điện cho tới khi nạp đủ điện")
 	else:
 		hud.banner("ROUND %d" % round_no, "Tiêu diệt toàn bộ zombie")
 	Sfx.play("round")
@@ -214,7 +224,7 @@ func read_input() -> Dictionary:
 	var gun := pos + Vector2(0, -9)
 	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
-		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "skill": Input.is_action_just_pressed("skill")}
+		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade")}
 
 ## Giữ phím, hoặc bấm một lần nếu người chơi bật trong cài đặt.
 func _use_key() -> bool:
@@ -230,9 +240,9 @@ func _use_key() -> bool:
 func _control(dt: float) -> void:
 	var a := mine()
 	var i := read_input()
-	var live := (phase == Sim.PLAY or phase == Sim.REST) and not hud.menu_open
+	var live := (phase == Sim.PLAY or phase == Sim.REST) and not hud.menu_open and hud.shop == null
 	if not live:
-		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "skill": false}
+		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "skill": false, "nade": false}
 	using = i.use
 	cool -= dt
 	_empty_t -= dt
@@ -274,12 +284,25 @@ func _control(dt: float) -> void:
 			Sfx.play("roll", pos)
 		elif not busy:
 			_skill(i, dt)
+			if i.nade and skill_lock <= 0.0:
+				_nade()
 			if cast_t <= 0.0:
 				_gun(i, dt)
 	a.cast = 1.0 - cast_t / _place_time() if cast_t > 0.0 else 0.0
 	pos = arena.slide(pos, vel * dt, 5.0)
 	a.position = pos
 	a.aim = aim
+
+func my_bank() -> Array:
+	return bank.ps.get(Net.my_slot, [0, 0, 0])
+
+func _nade() -> void:
+	skill_lock = 0.45
+	if my_bank()[2] <= 0:
+		Sfx.play("empty")
+		return
+	var to := pos + Vector2.from_angle(aim) * 120.0 if bot else get_global_mouse_position()
+	Net.act(["nade", pos, pos + (to - pos).limit_length(Tuning.NADE_RANGE)])
 
 func _place_time() -> float:
 	return Tuning.RIG_PLACE * Tuning.RIG_PLACE_KENZA
@@ -393,6 +416,16 @@ func _read_sim() -> void:
 			a.flags = p.flags
 			a.aim = p.aim
 			a.position = a.position.lerp(p.pos, 0.3) if a.position.distance_to(p.pos) < 60.0 else p.pos
+	if s.boss:
+		var w := _boss()
+		w.position = s.boss.pos
+		w.state = s.boss.state
+		w.left = s.boss.left
+		w.open = s.boss.open > 0.0
+		w.hp = s.boss.hp / s.boss.hp_max
+		w.armor = s.boss.armor / s.boss.armor_max
+		w.stage = s.boss.stage
+		w.ang = s.boss.dir.angle()
 	var alive := {}
 	for z in s.zs:
 		if z.hp > 0:
@@ -435,6 +468,18 @@ func _on_snapshot(b: PackedByteArray) -> void:
 				a.aim = b[o + 5] / 256.0 * TAU
 				a.flags = b[o + 6]
 				_push(a.trail, t, Vector2(b.decode_u16(o + 1), b.decode_u16(o + 3)) / 16.0)
+	elif b[0] == 2 and b.size() == 15:
+		if phase != Sim.PLAY:
+			return
+		var w := _boss()
+		w.state = b[10] & 15
+		w.left = b[10] & 16 != 0
+		w.open = b[10] & 32 != 0
+		w.hp = b[11] / 255.0
+		w.armor = b[12] / 255.0
+		w.stage = b[13]
+		w.ang = b[14] / 256.0 * TAU
+		_push(w.trail, t, Vector2(b.decode_u16(6), b.decode_u16(8)) / 16.0)
 	else:
 		for k in b[6]:
 			var o := 7 + k * 7
@@ -475,6 +520,8 @@ func _interpolate(_dt: float) -> void:
 	for a: Actor in actors.values():
 		if not a.me:
 			a.position = _at(a.trail, now - DELAY, a.position)
+	if boss:
+		boss.position = _at(boss.trail, now - DELAY, boss.position)
 	for id: int in zv.keys():
 		var v: ZV = zv[id]
 		v.node.position = _at(v.trail, now - DELAY, v.node.position)
@@ -532,7 +579,16 @@ func _draw_zombies(dt: float) -> void:
 			tint = Color(1.0 + k, 1.0 + k * 0.6, 0.8)
 		v.node.self_modulate = tint
 
+func _boss() -> BruteView:
+	if boss == null:
+		boss = BruteView.new()
+		boss.position = Tuning.BOSS_START
+		world.add_child(boss)
+	return boss
+
 func zombie_near(p: Vector2) -> bool:
+	if boss and absf(p.x - boss.position.x) < 17.0 and absf(p.y - boss.position.y) < 13.0:
+		return true
 	for v: ZV in zv.values():
 		if v.node.position.distance_squared_to(p) < 81.0:
 			return true
@@ -575,6 +631,19 @@ func _add_gadget(d: Array) -> void:
 
 func nm(slot: int) -> String:
 	return actors[slot].who if actors.has(slot) else "?"
+
+func _quake(at: Vector2, r: float) -> void:
+	fx.ring(at, r, Color("d8c8b0"), 0.45)
+	fx.burst(at, -PI / 2, 12, Color("7b838d"), 130.0)
+	shake = maxf(shake, 7.0 * (1.0 - minf(1.0, pos.distance_to(at) / 300.0)))
+	Sfx.play("slam", at)
+
+func _clear_zombies(c: Color) -> void:
+	for id: int in zv.keys():
+		dead[id] = true
+		fx.burst(zv[id].node.position, randf() * TAU, 6, c)
+		decals.add(zv[id].node.position)
+		_drop_zv(id)
 
 func _on_event(e: Array) -> void:
 	match e[0]:
@@ -640,11 +709,69 @@ func _on_event(e: Array) -> void:
 			Sfx.play("sweep")
 			shake = 6.0
 			fx.ring(Arena.GEN, 620.0, Color("6ff2d0"), 0.9)
-			for id: int in zv.keys():
-				dead[id] = true
-				fx.burst(zv[id].node.position, randf() * TAU, 6, Color("6ff2d0"))
-				decals.add(zv[id].node.position)
-				_drop_zv(id)
+			_clear_zombies(Color("6ff2d0"))
+		"bank":
+			var old := my_bank()
+			bank = e[1]
+			if phase == Sim.REST and my_bank()[0] < old[0]:
+				Sfx.play("buy")
+		"bonus":
+			hud.feed("Cả đội nhận %d TF" % e[1], Color("6fb7e8"))
+			for x: Array in e[2]:
+				if x[0] == Net.my_slot and x[1] > 0:
+					hud.feed("Thưởng đóng góp: +%d PC" % x[1], Color("f0c04a"))
+		"upg":
+			hud.feed("%s lên cấp %d" % [Tuning.UPG[e[1]], e[2]], UI.GREEN)
+			Sfx.play("upgrade")
+		"nade":
+			fx.nades.append([e[1], e[2], e[3], 0.0])
+			Sfx.play("throw", e[1])
+		"bhit":
+			if boss:
+				boss.hurt()
+			fx.burst(e[1], e[2] + PI, 3, Color("d8dde4") if e[3] else Color("ff7a3c"), 80.0)
+			Sfx.play("tink" if e[3] else "hit", e[1], -4.0)
+		"btel":
+			warns.add(e[1], e[2], e[3], e[4])
+		"bclear":
+			warns.clear_body()
+		"bcharge":
+			warns.clear_body()
+			if boss:
+				Sfx.play("rush", boss.position, 4.0)
+		"bslam":
+			if boss:
+				boss.slam()
+			_quake(e[1], Tuning.BOSS_SLAM_RADIUS)
+		"brock":
+			_quake(e[1], Tuning.BOSS_ROCK_RADIUS)
+		"bcrash":
+			_quake(e[1], 40.0)
+			hud.feed("Brute đâm sầm và choáng!", UI.GREEN)
+		"bopen":
+			warns.clear_body()
+			fx.burst(e[1], -PI / 2, 26, Color("98a1aa"), 190.0)
+			fx.ring(e[1], 70.0, Color("ffb03c"))
+			shake = 7.0
+			Sfx.play("break")
+			hud.banner("LỘ LÕI!", "Bắn ngay trước khi giáp mọc lại")
+		"broar":
+			Sfx.play("roar")
+			shake = maxf(shake, 4.0)
+		"bstage":
+			hud.feed("Brute nổi điên hơn!", UI.RED)
+		"bdead":
+			warns.list.clear()
+			if boss:
+				boss.queue_free()
+				boss = null
+			for k in 5:
+				fx.boom(e[1] + Vector2(randf_range(-26, 26), randf_range(-14, 14)))
+			fx.ring(e[1], 520.0, Color("ffb03c"), 1.1)
+			_clear_zombies(Color("ffb03c"))
+			shake = 10.0
+			Sfx.play("break")
+			Sfx.play("sweep")
 		"phoenix":
 			Dev.say("phoenix %d" % e[1])
 			Sfx.play("phoenix")
@@ -720,6 +847,10 @@ func _on_event(e: Array) -> void:
 					Sfx.play("lose")
 				Sim.WIN:
 					Sfx.play("clear")
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("shop") and phase == Sim.REST and not hud.menu_open and hud.shop == null:
+		hud.open_shop()
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo():

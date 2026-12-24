@@ -1,5 +1,34 @@
 # Nhật ký thay đổi
 
+## 0.4.0 (2026-12-24): Boss, tiền và xưởng, dễ hơn khi chơi một mình
+
+### Thêm
+- **Boss Mutated Brute** ở Round 5, thay cho Round tiêu diệt cuối.
+  - Có giáp che lõi: phá giáp thì Boss choáng và lộ lõi 7 giây, lúc đó mới mất HP. Hết giờ thì giáp mọc lại và Boss gọi thêm zombie.
+  - 3 giai đoạn, càng ít HP càng nhanh. Đòn đánh: đập đất, lao tới, ném đá. Đòn nào cũng có vùng đỏ báo trước.
+  - Dụ Boss lao vào tường thì nó choáng và mất giáp. Khiên của Fort chặn được cú lao và làm Boss mất nửa giáp.
+- **Tiền PC và quỹ TF:** hạ zombie thì cả đội nhận PC như nhau, cuối Round có thưởng riêng theo đóng góp (tối đa 40 PC). Qua Round thì đội nhận TF.
+- **Xưởng ở khu nghỉ (phím B):**
+  - Dùng PC mua Medkit, áo giáp, lựu đạn. Kenza trả ít hơn 15%.
+  - Dùng TF nâng cấp súng cả đội, máy phát điện, túi cứu thương. Phải bỏ phiếu: 4 người cần 3 phiếu, 3 hoặc 2 người cần 2 phiếu.
+  - Cả đội bấm Sẵn sàng thì vào Round ngay.
+- **Lựu đạn (phím G)** ném tới chỗ con trỏ chuột, không làm hỏng khiên và máy phát điện.
+- **Áo giáp** đỡ thay 50 sát thương.
+- **Tiếp tế đạn:** khi có người sắp hết đạn trong Round, 2 hộp đạn xuất hiện ở giữa sân.
+- Hình Boss, biểu tượng xưởng, 9 âm thanh mới, kiểm tra tự động `tests/boss.tscn`.
+
+### Sửa
+- **Round phòng thủ dễ hơn khi ít người.** Chơi một mình: khoảng 1/4 số zombie so với đội 4 người, ít zombie nổ hơn, giữ máy ngắn hơn 25%, máy chịu nửa sát thương và sửa nhanh hơn 70%.
+- Khu nghỉ dài 40 giây để kịp mua đồ.
+- File lưu ghi thêm tiền, đồ và nâng cấp. File lưu của bản 0.3 vẫn dùng được.
+- `project.godot` được lưu theo đúng thứ tự của Godot, để Pull không bị báo trùng thay đổi.
+
+### Xóa
+- Round 5 không còn là Round tiêu diệt.
+
+### Lưu ý
+- Không chơi chung được với bản 0.3. Cả nhóm cần cập nhật.
+
 ## 0.3.0 (2026-12-24): Round phòng thủ, Phoenix Core và file lưu
 
 ### Thêm

@@ -44,3 +44,11 @@ a=t(.13); sv("repair",(np.sin(2*np.pi*980*a)+.5*np.sin(2*np.pi*2300*a))*np.exp(-
 a=t(1.4); sv("sweep",sw(a,80,1500)*np.exp(-a*1.5)*.8+lp(N(a),6)*np.exp(-a*3)*1.2,.7)
 a=t(1.5); sv("genlost",sw(a,420,24)*np.exp(-a*1.2)+lp(N(a),20)*np.exp(-a*2.5)*1.3,.7)
 sv("saved",notes([880,1109],.05,20),.2)
+# 0.4: Boss, xưởng, lựu đạn
+a=t(1.5); f=np.linspace(95,58,len(a))+12*np.sin(2*np.pi*7*a); sv("roar",np.tanh(3*np.sin(2*np.pi*np.cumsum(f)/R)+1.5*lp(N(a),10))*np.minimum(1,a*9)*np.exp(-a*1.3),.8)
+a=t(.7); sv("slam",sw(a,95,22)*np.exp(-a*5)+lp(N(a),24)*np.exp(-a*7)*1.5,.85)
+a=t(1.0); sv("break",lp(N(a),3)*np.exp(-a*9)+.8*sum(np.sin(2*np.pi*q*a) for q in(410,877,1330))*np.exp(-a*7)+sw(a,160,40)*np.exp(-a*5),.75)
+a=t(.9); sv("rush",lp(N(a),8)*np.minimum(1,a*3)*np.exp(-a*.8)+.6*sw(a,60,130),.5)
+a=t(.12); sv("tink",(np.sin(2*np.pi*2100*a)+.6*np.sin(2*np.pi*3300*a))*np.exp(-a*45),.28)
+sv("buy",notes([1175,1568],.06,14),.35); sv("vote",notes([740],.05,16),.3); sv("upgrade",notes([523,659,784,1047],.08,8),.45)
+a=t(.3); sv("throw",lp(N(a),6)*np.sin(np.pi*a/.3)**2,.3)

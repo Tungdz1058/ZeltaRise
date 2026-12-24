@@ -11,11 +11,13 @@ const CROSS := [Color("fff4d0"), Color("7bff9b"), Color("5fe1ff"), Color("ff6bd6
 const ACTIONS := {
 	"up": "Đi lên", "down": "Đi xuống", "left": "Sang trái", "right": "Sang phải",
 	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "skill": "Kỹ năng", "use": "Cứu đồng đội",
+	"nade": "Ném lựu đạn", "shop": "Mở xưởng",
 }
 const KEYS := {
 	"up": "k%d" % KEY_W, "down": "k%d" % KEY_S, "left": "k%d" % KEY_A, "right": "k%d" % KEY_D,
 	"shoot": "m%d" % MOUSE_BUTTON_LEFT, "reload": "k%d" % KEY_R, "dodge": "k%d" % KEY_SPACE,
 	"skill": "k%d" % KEY_Q, "use": "k%d" % KEY_E,
+	"nade": "k%d" % KEY_G, "shop": "k%d" % KEY_B,
 }
 ## Phím phụ, chỉ có tác dụng khi chưa bị gán cho việc khác.
 const SPARE := {"up": "k%d" % KEY_UP, "down": "k%d" % KEY_DOWN, "left": "k%d" % KEY_LEFT, "right": "k%d" % KEY_RIGHT, "dodge": "k%d" % KEY_SHIFT}

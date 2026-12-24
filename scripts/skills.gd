@@ -87,6 +87,9 @@ static func damage(s: Sim, g: Sim.G, dmg: float) -> void:
 	if g.kind == SNARE or g.kind == PULSE:  # bẫy nằm sát đất, không bị đánh
 		return
 	g.hp -= dmg
+	var own := s.get_p(g.slot)
+	if own:
+		own.work += minf(dmg, g.hp_max) * Tuning.WORK_BLOCK
 	if g.hp <= 0.0:
 		remove(s, g)
 	else:
@@ -127,12 +130,15 @@ static func _player(p: Sim.P, dt: float) -> void:
 
 static func _snare(s: Sim, g: Sim.G) -> void:
 	if g.fired:
+		if s.boss and s.boss.pos.distance_to(g.pos) < Tuning.SNARE_RADIUS:
+			s.boss.slow = 0.15
 		for z in s.zs:
 			if z.pos.distance_squared_to(g.pos) < Tuning.SNARE_RADIUS * Tuning.SNARE_RADIUS:
 				z.slow = 0.15
 	elif g.t > Tuning.RIG_ARM and _touched(s, g, Tuning.SNARE_TRIGGER):
 		g.fired = true
 		g.life = g.t + Tuning.SNARE_TIME
+		_credit(s, g)
 		Net.send_event(["gadfire", g.id])
 
 static func _pulse(s: Sim, g: Sim.G) -> void:
@@ -141,6 +147,9 @@ static func _pulse(s: Sim, g: Sim.G) -> void:
 	g.count += 1
 	g.next_at = g.t + Tuning.PULSE_GAP
 	Net.send_event(["gadfire", g.id])
+	_credit(s, g)
+	if s.boss and s.boss.pos.distance_to(g.pos) < Tuning.PULSE_RADIUS:
+		s.boss.jolt()
 	for z in s.zs:
 		if z.pos.distance_to(g.pos) < Tuning.PULSE_RADIUS:
 			z.stun = Tuning.PULSE_STUN
@@ -148,7 +157,14 @@ static func _pulse(s: Sim, g: Sim.G) -> void:
 	if g.count >= Tuning.PULSE_COUNT:
 		remove(s, g)
 
+static func _credit(s: Sim, g: Sim.G) -> void:
+	var p := s.get_p(g.slot)
+	if p:
+		p.work += Tuning.WORK_TRAP
+
 static func _touched(s: Sim, g: Sim.G, r: float) -> bool:
+	if s.boss and s.boss.pos.distance_to(g.pos) < r + 8.0:
+		return true
 	for z in s.zs:
 		if z.hp > 0 and z.state != Sim.RISE and z.pos.distance_squared_to(g.pos) < r * r:
 			return true

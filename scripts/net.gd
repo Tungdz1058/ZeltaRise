@@ -446,6 +446,19 @@ func _skill(p: Vector2, ang: float) -> void:
 	if s > 0 and in_game and p.is_finite() and is_finite(ang):
 		Skills.use(sim, s, p, ang)
 
+## Mua đồ, bỏ phiếu, sẵn sàng, ném lựu đạn.
+func act(a: Array) -> void:
+	if mode == HOST:
+		sim.act(0, a)
+	elif linked:
+		_act.rpc_id(1, a)
+
+@rpc("any_peer", "call_remote", "reliable", 4)
+func _act(a: Array) -> void:
+	var s := slot_of(multiplayer.get_remote_sender_id())
+	if s > 0 and in_game and a.size() <= 3 and a.size() > 0 and a[0] is String:
+		sim.act(s, a)
+
 func ping_ms() -> int:
 	if mode == CLIENT and linked:
 		var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer

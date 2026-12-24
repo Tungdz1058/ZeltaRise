@@ -8,6 +8,8 @@ var menu_open := false
 var _c := Control.new()
 var _font: Font = ThemeDB.fallback_font
 var _icons: Texture2D = load("res://assets/img/skills.png")
+var shop: ShopPanel
+var _goods: Texture2D = load("res://assets/img/shop.png")
 var _items: Texture2D = load("res://assets/img/items.png")
 var _big := UI.label("", 58, UI.HOT)
 var _sub := UI.label("", 22)
@@ -80,6 +82,16 @@ func _process(dt: float) -> void:
 func toggle_menu() -> void:
 	menu_open = not menu_open
 
+func open_shop() -> void:
+	shop = ShopPanel.new()
+	shop.game = game
+	add_child(shop)
+
+func close_shop() -> void:
+	if shop:
+		shop.queue_free()
+		shop = null
+
 func open_settings() -> void:
 	var p := SettingsPanel.new()
 	p.closed.connect(func() -> void: _shown = -2)  # vẽ lại menu vì phím có thể đã đổi
@@ -117,6 +129,16 @@ func _draw_hud() -> void:
 		_c.draw_texture_rect_region(_items, Rect2(28, y - 90, 35, 35), Rect2(28, 0, 14, 14))
 		_txt(Vector2(70, y - 66), "Phoenix Core", 17, UI.HOT)
 	_skill_box(me, Vector2(418, y - 48))
+	var mine := game.my_bank()
+	if mine[1] > 0:
+		_c.draw_rect(Rect2(28, y - 50, 260.0 * mine[1] / Tuning.VEST_MAX, 5), Color("7fa3c0"))
+	_good(2, Vector2(622, y - 42), 34, 1.0 if mine[2] > 0 else 0.4)
+	_txt(Vector2(660, y - 25), Settings.key_name("nade"), 16, UI.TEXT if mine[2] > 0 else UI.DIM)
+	_txt(Vector2(660, y - 6), "x%d" % mine[2], 17, UI.TEXT if mine[2] > 0 else UI.DIM)
+	_good(6, Vector2(s.x - 236, y - 84), 24)
+	_txt(Vector2(s.x - 208, y - 65), "%d PC" % mine[0], 17, Color("f0c04a"))
+	_good(7, Vector2(s.x - 128, y - 84), 24)
+	_txt(Vector2(s.x - 100, y - 65), "%d TF" % game.bank.tf, 17, Color("6fb7e8"))
 	# Góc phải dưới: đạn
 	if game.reload_t > 0.0:
 		_txt(Vector2(s.x - 260, y - 24), "Đang nạp đạn", 20, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 230)
@@ -137,8 +159,16 @@ func _draw_hud() -> void:
 		var k := game.gen.frac
 		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
 		_pointer(Arena.GEN, s, UI.RED if k < 0.35 else Color("6ff2d0"), "%d%%" % int(k * 100))
+	elif game.boss and game.phase == Sim.PLAY:
+		head = "Mutated Brute"
+		line = "LỘ LÕI! Bắn ngay" if game.boss.open else "Phá giáp để lộ lõi"
+		_bar(Rect2(s.x * 0.5 - 220, 78, 440, 14), game.boss.hp, UI.RED)
+		for k in [1, 2]:
+			_c.draw_rect(Rect2(s.x * 0.5 - 220 + 440.0 * k / 3.0, 78, 2, 14), Color("0d1015"))
+		_bar(Rect2(s.x * 0.5 - 220, 98, 440, 7), game.boss.armor, Color("98a1aa"))
+		_pointer(game.boss.position, s, UI.RED, "Boss")
 	_txt(Vector2(0, 38), head, 24, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	_txt(Vector2(0, 64), line, 18, UI.HOT if game.phase == Sim.REST or defend else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+	_txt(Vector2(0, 64), line, 18, UI.HOT if game.phase == Sim.REST or defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# Trái trên: đồng đội
 	var ty := 40.0
 	for t: Actor in game.actors.values():
@@ -178,7 +208,7 @@ func _draw_hud() -> void:
 		var d := "FPS %d   zombie %d   ping %d ms" % [Engine.get_frames_per_second(), game.zv.size(), Net.ping_ms()]
 		if Net.is_host() and Net.sim:
 			d += "   luật chơi %.1f ms/bước   gửi %.0f KB/s" % [Net.sim.step_ms, _kbs]
-		_txt(Vector2(0, 112), d, 15, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
+		_txt(Vector2(0, 130), d, 15, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 
 ## Mũi tên ở mép màn hình chỉ về đồng đội ngoài tầm nhìn.
 func _arrow(t: Actor, s: Vector2) -> void:
@@ -236,6 +266,9 @@ func _skill_box(me: Actor, p: Vector2) -> void:
 		sc = UI.DIM
 	_txt(p + Vector2(62, 42), st, 16, sc)
 
+func _good(i: int, at: Vector2, size: float, a := 1.0) -> void:
+	_c.draw_texture_rect_region(_goods, Rect2(at, Vector2(size, size)), Rect2(i * 16, 0, 16, 16), Color(1, 1, 1, a))
+
 func _prompts(me: Actor, s: Vector2) -> void:
 	var t := ""
 	var c := UI.TEXT
@@ -265,6 +298,13 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		elif game.use_target() == "fix":
 			t = "%s và đứng yên để sửa máy phát điện" % _use_text()
 			prog = game.gen.frac
+	if t == "" and game.phase == Sim.PLAY and me.state == Sim.NORMAL and game.mag + game.reserve <= Tuning.LOW_AMMO:
+		t = "Sắp hết đạn. Có hộp đạn tiếp tế ở giữa sân"
+		c = UI.HOT
+		_pointer(Arena.SUPPLY, s, Color("f0c04a"), "Đạn")
+	if t == "" and game.phase == Sim.REST and shop == null:
+		t = "Bấm %s mở xưởng: mua đồ, nâng cấp đội, sẵn sàng vào Round" % Settings.key_name("shop")
+		c = UI.HOT
 	if t != "":
 		_txt(Vector2(0, s.y - 130), t, 21, c, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	if prog > 0.0:
@@ -315,7 +355,7 @@ func _open_panel(kind: int) -> void:
 		var k := func(a: String) -> String: return Settings.key_name(a)
 		for l: String in ["%s %s %s %s: di chuyển      %s: bắn" % [k.call("up"), k.call("left"), k.call("down"), k.call("right"), k.call("shoot")],
 				"%s: né      %s: nạp đạn      %s: %s" % [k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
-				"%s: cứu đồng đội      F3: thông số" % _use_text()]:
+				"%s: cứu, sửa, nhận đồ      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("nade"), k.call("shop")]]:
 			v.add_child(UI.label(l, 18, UI.DIM))
 		var back := UI.button("Tiếp tục", true)
 		back.pressed.connect(toggle_menu)

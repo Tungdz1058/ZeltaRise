@@ -18,14 +18,23 @@ var gates: Array[Vector2] = []  # chỗ zombie chui lên
 var starts: Array[Vector2] = []
 var lamps: Array[Vector2] = []
 var _nb: Array[PackedInt32Array] = []
+var _nb_big: Array[PackedInt32Array] = []  # cho Boss: thùng và máy nhỏ không cản được
+var big := PackedByteArray()
 
 func _init() -> void:
 	grid.resize(W * H)
 	deco.resize(W * H)
 	solid.resize(W * H)
 	_build()
+	big.resize(W * H)
 	for i in W * H:
 		solid[i] = 1 if grid[i] != FLOOR else 0
+		big[i] = 1 if grid[i] == WALL or grid[i] == BOX else 0
+	_nb = _links(solid)
+	_nb_big = _links(big)
+
+func _links(solid: PackedByteArray) -> Array[PackedInt32Array]:
+	var all: Array[PackedInt32Array] = []
 	for i in W * H:
 		var n := PackedInt32Array()
 		if solid[i] == 0:
@@ -35,7 +44,8 @@ func _init() -> void:
 			for o: Vector2i in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
 				if solid[i + o.x + o.y * W] == 0 and solid[i + o.x] == 0 and solid[i + o.y * W] == 0:
 					n.append(i + o.x + o.y * W)
-		_nb.append(n)
+		all.append(n)
+	return all
 
 func _rect(x: int, y: int, w: int, h: int, v: int) -> void:
 	for j in range(y, y + h):
@@ -127,6 +137,34 @@ func _around_gen(p: Vector2, d: Vector2) -> Vector2:
 	out = (out + side * signf(side.dot(d) + 0.001) * d.length() * 0.05).normalized()
 	return GEN + out * GEN_SIZE * 1.001
 
+## Boss di chuyển: giẫm qua thùng nhỏ, chỉ tường, container và máy phát điện cản được.
+func slide_big(p: Vector2, d: Vector2) -> Vector2:
+	var q := Vector2(p.x + d.x, p.y)
+	if not _big_hit(q):
+		p = q
+	q = Vector2(p.x, p.y + d.y)
+	if not _big_hit(q):
+		p = q
+	var out := (p - GEN) / (GEN_SIZE * 1.5)
+	if out.length() < 1.0:
+		out = (out + out.orthogonal() * 0.05).normalized()
+		p = GEN + out * GEN_SIZE * 1.501
+	return p
+
+func _big_at(x: float, y: float) -> bool:
+	var i := int(y / T) * W + int(x / T)
+	return i < 0 or i >= W * H or big[i] == 1
+
+func _big_hit(p: Vector2) -> bool:
+	return _big_at(p.x - 7, p.y - 5) or _big_at(p.x + 7, p.y - 5) or _big_at(p.x - 7, p.y + 1) or _big_at(p.x + 7, p.y + 1)
+
+func sees_big(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 7.0) + 1
+	for i in n:
+		if _big_hit(a.lerp(b, float(i) / n)):
+			return false
+	return true
+
 func sees(a: Vector2, b: Vector2) -> bool:
 	var n := int(a.distance_to(b) / 6.0) + 1
 	var s := (b - a) / n
@@ -137,7 +175,8 @@ func sees(a: Vector2, b: Vector2) -> bool:
 	return true
 
 ## Khoảng cách (số bước) từ mọi ô tới đích gần nhất.
-func flow(targets: Array[Vector2]) -> PackedInt32Array:
+func flow(targets: Array[Vector2], for_big := false) -> PackedInt32Array:
+	var links := _nb_big if for_big else _nb
 	var dist := PackedInt32Array()
 	dist.resize(W * H)
 	dist.fill(99999)
@@ -155,18 +194,18 @@ func flow(targets: Array[Vector2]) -> PackedInt32Array:
 		var c := q[head]
 		head += 1
 		var d := dist[c] + 1
-		for n in _nb[c]:
+		for n in links[c]:
 			if dist[n] > d:
 				dist[n] = d
 				q[tail] = n
 				tail += 1
 	return dist
 
-func next_step(f: PackedInt32Array, p: Vector2) -> Vector2:
+func next_step(f: PackedInt32Array, p: Vector2, for_big := false) -> Vector2:
 	var c := cell(p)
 	var best := f[c]
 	var to := c
-	for n in _nb[c]:
+	for n in (_nb_big if for_big else _nb)[c]:
 		if f[n] < best:
 			best = f[n]
 			to = n

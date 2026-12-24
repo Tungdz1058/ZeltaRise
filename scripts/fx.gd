@@ -4,6 +4,7 @@ extends Node2D
 var arena: Arena
 var game: Game
 var shots: Array = []   # [vị trí, vận tốc, thời gian còn lại]
+var nades: Array = []   # [từ, tới, tổng thời gian, đã qua]
 var rings: Array = []   # [vị trí, tiến độ, bán kính, màu, thời gian]
 var booms: Array = []   # [vị trí, thời gian đã nổ]
 var bits: Array = []    # [vị trí, vận tốc, thời gian, màu, cỡ]
@@ -52,6 +53,9 @@ func _process(dt: float) -> void:
 	bits = a
 	for b: Array in booms:
 		b[1] += dt * 2.8
+	for n: Array in nades:
+		n[3] += dt
+	nades = nades.filter(func(n: Array) -> bool: return n[3] < n[2])
 	for r: Array in rings:
 		r[1] += dt / r[4]
 	rings = rings.filter(func(r: Array) -> bool: return r[1] < 1.0)
@@ -63,6 +67,13 @@ func _draw() -> void:
 		var d: Vector2 = s[1].normalized()
 		draw_line(s[0] + UP - d * 13.0, s[0] + UP, Color(1, 0.72, 0.3, 0.55), 2.0)
 		draw_line(s[0] + UP - d * 5.0, s[0] + UP, Color(1, 0.96, 0.75), 1.5)
+	for n: Array in nades:
+		var k: float = n[3] / n[2]
+		var at: Vector2 = n[0].lerp(n[1], k)
+		draw_arc(n[1], 9.0, 0, TAU, 20, Color(1, 0.6, 0.3, 0.7), 1.5)
+		draw_circle(at, 2.5, Color(0, 0, 0, 0.35))
+		draw_circle(at - Vector2(0, 9 + sin(k * PI) * 38.0), 3.2, Color("5d7a3c"))
+		draw_circle(at - Vector2(1, 10 + sin(k * PI) * 38.0), 1.4, Color("c8e08a"))
 	for r: Array in rings:
 		var u: float = 1.0 - pow(1.0 - r[1], 2.0)
 		draw_set_transform(r[0], 0.0, Vector2(1.0, 0.72))

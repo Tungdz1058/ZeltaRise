@@ -211,3 +211,51 @@ for r in ((8,1,1,4),(8,12,1,4),(1,8,4,1),(12,8,4,1),(8,8,1,1)): s.r(*r,"fff4d0")
 s.outline().im.resize((34,34),0).save(OUT+"/crosshair.png")
 # icon
 im=sheet.crop((FW*0,0,FW,FH)); z=zs.crop((FW*4,0,FW*5,FH)).transpose(0); ic=Image.new("RGBA",(48,48),C("20303a")); ic.paste(z,(24,14),z); ic.paste(im,(2,16),im); ic.resize((256,256),0).save(OUT+"/icon.png")
+# 0.4: Boss Mutated Brute, khung 80x72, 8 cột: đi x4, giơ tay, đập, lao, choáng; 2 hàng: còn giáp, lộ lõi
+BW,BH=80,72
+def brute(open_,bob,l,mode):
+    s=S(BW,BH); sk,ss,sl="8c6a63","6a4c4a","a8857b"; pl,pd,ph="6f7780","4a5058","98a1aa"
+    cx=40; by=24+bob
+    if mode=="dazed": by+=5
+    s.r(cx-15+l[0],54,11,14-l[1],ss); s.r(cx+4+l[2],54,11,14-l[3],ss); s.r(cx-16+l[0],66-l[1],13,3,"3a2b2c"); s.r(cx+4+l[2],66-l[3],13,3,"3a2b2c")
+    s.r(cx-20,by+4,40,26,sk); s.r(cx-22,by+8,44,16,sk); s.r(cx-17,by+28,34,6,"3d3a44"); s.r(cx-20,by+4,40,3,sl); s.r(cx-20,by+22,40,6,ss)
+    for i in (0,1,2): s.r(cx-8+i*6,by+25,4,2,ss)
+    # tay: thường buông, giơ lên, đập xuống, chĩa tới
+    def arm(x,y,h,fx=0):
+        s.r(x,y,12,h,sk); s.r(x,y,3,h,ss if x<cx else sl); s.r(x-2+fx,y+h-4,16,12,sk); s.r(x-2+fx,y+h+4,16,4,ss); [s.r(x-1+fx+i*4,y+h+6,2,3,"d8ccb4") for i in range(4)]
+    if mode=="up": 
+        for x in (cx-31,cx+19): s.r(x,by-14,12,24,sk); s.r(x-2,by-22,16,12,sk); s.r(x-2,by-22,16,3,sl); s.r(x-2,by-12,16,2,ss)
+    elif mode=="slam": arm(cx-28,by+10,26,2); arm(cx+16,by+10,26,-2)
+    elif mode=="charge": s.r(cx+14,by+8,17,11,sk); s.r(cx+29,by+5,9,16,sk); s.r(cx+14,by+16,22,3,ss); arm(cx-31,by+6,16,-3)
+    else: arm(cx-32,by+6+(2 if l[0]>0 else 0),20); arm(cx+20,by+6+(2 if l[2]>0 else 0),20)
+    # đầu nhỏ, lệch
+    hx=cx-6+(8 if mode=="charge" else 0); hy=by-9+(4 if mode in("dazed","charge") else 0)
+    s.r(hx,hy,14,13,sk); s.r(hx+1,hy-1,12,2,sl); s.r(hx,hy+10,14,3,ss); s.r(hx+4,hy+9,9,3,"2a1216"); [s.r(hx+5+i*3,hy+9,1,2,"e8dcc4") for i in range(3)]
+    e="5a4a4a" if mode=="dazed" else "ff5a3a"; s.r(hx+6,hy+4,3,2,e); s.r(hx+11,hy+4,2,2,e)
+    if not open_:   # giáp bê tông và thép hàn vào người
+        s.r(cx-17,by+7,34,17,pl); s.r(cx-17,by+7,34,2,ph); s.r(cx-17,by+21,34,3,pd); s.r(cx-1,by+7,2,17,pd); [s.r(x,by+10,2,2,ph) for x in (cx-14,cx-5,cx+4,cx+12)]
+        s.r(cx-13,by+15,10,3,"c29a35"); s.r(cx-10,by+15,3,3,"2f2d31"); s.r(cx-25,by+1,14,9,pl); s.r(cx-25,by+1,14,2,ph); s.r(cx+11,by+1,14,9,pl); s.r(cx+11,by+1,14,2,ph); s.r(hx-1,hy-3,16,5,pl); s.r(hx-1,hy-3,16,1,ph)
+        for x,h in ((cx-23,7),(cx-17,5),(cx+15,6),(cx+21,8)): s.r(x,by+1-h,2,h,"8a5a3a")
+    else:           # lõi phát sáng
+        s.r(cx-9,by+8,18,15,"4a1a22"); s.r(cx-7,by+9,14,13,"c8501e"); s.r(cx-5,by+11,10,9,"ffb03c"); s.r(cx-2,by+13,5,5,"fff3c0")
+        for a,b,w,h in ((cx-16,by+11,7,1),(cx+9,by+13,8,1),(cx-13,by+19,4,1),(cx+9,by+20,5,1),(cx-1,by+3,1,5)): s.r(a,b,w,h,"ff7a3c")
+    return s.outline().im
+W4=[(2,0,-2,3),(0,1,0,0),(-2,3,2,0),(0,0,0,1)]
+sheet=Image.new("RGBA",(BW*8,BH*2))
+for r in (0,1):
+    f=[brute(r,-(i%2),W4[i],"walk") for i in range(4)]+[brute(r,0,(0,0,0,0),"up"),brute(r,3,(0,0,0,0),"slam"),brute(r,1,(3,0,-3,2),"charge"),brute(r,0,(0,0,0,0),"dazed")]
+    for i,x in enumerate(f): sheet.paste(x,(i*BW,r*BH))
+sheet.save(OUT+"/brute.png")
+# biểu tượng xưởng 16x16: medkit, giáp, lựu đạn, súng, máy phát, cứu thương, PC, TF
+def shop(k):
+    s=S(16,16)
+    if k==0: s.r(2,5,12,8,"efe9dc"); s.r(5,3,6,2,"b9b2a0"); s.r(7,6,2,6,"d8323a"); s.r(5,8,6,2,"d8323a")
+    if k==1: s.r(3,3,10,9,"5f7f9a"); s.r(5,12,6,2,"5f7f9a"); s.r(6,3,4,2,"15131c"); s.r(3,3,3,9,"7fa3c0"); s.r(5,8,6,1,"3e5a72")
+    if k==2: s.r(4,6,8,8,"5d7a3c"); s.r(5,5,6,10,"5d7a3c"); s.r(5,6,2,6,"7f9f52"); s.r(6,3,4,2,"98a2b0"); s.r(10,2,3,1,"f0c04a"); s.r(12,3,1,3,"f0c04a")
+    if k==3: s.r(1,6,14,3,"7c879c"); s.r(1,8,6,2,"6b4a33"); s.r(8,9,3,4,"4d5566"); s.r(12,5,2,1,"e04a52"); s.r(4,9,2,3,"6b4a33")
+    if k==4: s.r(3,5,10,9,"74858e"); s.r(5,3,6,3,"93a5ae"); s.r(6,6,4,4,"6ff2d0"); s.r(4,11,8,1,"c29a35")
+    if k==5: s.r(7,3,2,10,"7bd88f"); s.r(3,7,10,2,"7bd88f"); s.r(12,2,2,1,"fff4c4"); s.r(2,12,2,1,"fff4c4")
+    if k==6: s.r(4,3,8,10,"f0c04a"); s.r(3,5,10,6,"f0c04a"); s.r(6,5,4,1,"8a6420"); s.r(6,5,1,6,"8a6420"); s.r(9,5,1,3,"8a6420"); s.r(6,8,4,1,"8a6420")
+    if k==7: s.r(2,5,12,8,"6fb7e8"); s.r(2,5,12,2,"a5dcff"); s.r(6,8,4,3,"2b5f86"); s.r(6,3,4,2,"4d88b0")
+    return s.outline().im
+a=Image.new("RGBA",(128,16)); [a.paste(shop(k),(k*16,0)) for k in range(8)]; a.save(OUT+"/shop.png")

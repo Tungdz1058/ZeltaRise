@@ -64,8 +64,8 @@ func _ready() -> void:
 	ok(a.state == Sim.OUT, "Eliminated không tự trở lại giữa Round")
 	clear(s)
 	ok(s.phase == Sim.REST and a.state == Sim.NORMAL and a.hp == Tuning.RETURN_HP, "Đội qua Round: Eliminated trở lại với %d HP" % Tuning.RETURN_HP)
-	run(s, 15.1)
-	ok(s.phase == Sim.PLAY and s.round_no == 2, "Nghỉ 15 giây rồi sang Round 2")
+	run(s, Tuning.REST_TIME + 0.1)
+	ok(s.phase == Sim.PLAY and s.round_no == 2, "Hết giờ nghỉ thì sang Round 2")
 	for p in s.ps:
 		hit(s, p)
 	ok(s.phase == Sim.WIPE, "Cả đội gục: thua")
