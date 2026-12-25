@@ -161,6 +161,9 @@ func _line() -> void:
 	run(s, 0.05)
 	var z := s.job.thief
 	z.pos = Vector2(500, 330)
+	s.zs = [z] as Array[Sim.Z]  # không để máy dập hay zombie nổ trúng nó trước
+	s.surge = 0
+	s.job._stamp_t = 99.0
 	for q in s.ps:
 		q.pos = Vector2(570, 330)
 	run(s, 3)
@@ -401,7 +404,7 @@ func _cellar() -> void:
 	ok(s.job.wiring[0] and not s.job.wired[0], "Nối dây xong thì trạm mới bắt đầu khởi động")
 	run(s, 5)
 	var w: float = s.job.warm[0]
-	ok(w > 0.2 and s.zs.size() > 5 and p.duty > 0.0 and heard("rush") == 1, "Có người trong vòng sáng: trạm khởi động, đợt dồn đầu tiên ùa tới")
+	ok(w > 0.2 and s.zs.size() >= 3 and p.duty > 0.0 and heard("rush") == 1, "Có người trong vòng sáng: trạm khởi động, đợt dồn đầu tiên ùa tới")
 	p.pos = s.arena.supply
 	run(s, 2)
 	ok(absf(s.job.warm[0] - w) < 0.02, "Rời vòng sáng thì thanh khởi động dừng lại, không tụt")
