@@ -360,7 +360,7 @@ func _engine() -> void:
 	s.gen.hp = s.gen.hp_max
 	hp = s.gen.hp
 	run(s, 3)
-	ok(s.gen.hp <= hp - Tuning.ELITE_GEN * 0.9, "Kẻ bọc thép đập máy phát điện")
+	ok(s.gen.hp <= hp - Tuning.ELITE_GEN * s.by_team(Tuning.GEN_TAKEN_K) * 0.9, "Kẻ bọc thép đập máy phát điện")
 	s.gen.hp = s.gen.hp_max
 	s.hold = 0.05
 	run(s, 0.1)
