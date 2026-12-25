@@ -12,6 +12,8 @@ var ang := 0.0
 var _t := 0.0
 var _flash := 0.0
 var _slam := 0.0
+var _air := 0.0          # đang bay: còn bao lâu
+var _air_n := 1.0
 var _spr := Sprite2D.new()
 var _light := PointLight2D.new()
 var _cracks := Cracks.new()
@@ -31,6 +33,10 @@ func _ready() -> void:
 func hurt() -> void:
 	_flash = 1.0
 
+func leap(time: float) -> void:
+	_air = time
+	_air_n = time
+
 func slam() -> void:
 	_slam = 0.35
 
@@ -38,11 +44,15 @@ func _process(dt: float) -> void:
 	_t += dt
 	_flash = maxf(0.0, _flash - dt * 10.0)
 	_slam = maxf(0.0, _slam - dt)
+	_air = maxf(0.0, _air - dt)
+	_spr.position.y = -sin(clampf(_air / _air_n, 0.0, 1.0) * PI) * 95.0
 	var f := 0
 	match state:
 		Brute.SLAM:
 			f = 4
-		Brute.AIM, Brute.CHARGE:
+		Brute.CROUCH:
+			f = 7
+		Brute.AIM, Brute.CHARGE, Brute.AIR:
 			f = 6
 		Brute.DAZED:
 			f = 7
@@ -52,7 +62,7 @@ func _process(dt: float) -> void:
 			f = 5 if _slam > 0.0 else int(_t * (5.0 + stage)) % 4
 	_spr.frame = f + (8 if open else 0)
 	_spr.flip_h = left if not state in [Brute.AIM, Brute.CHARGE] else cos(ang) < 0.0
-	_spr.position.x = randf_range(-1.2, 1.2) if state in [Brute.SLAM, Brute.AIM, Brute.ROAR] else 0.0
+	_spr.position.x = randf_range(-1.2, 1.2) if state in [Brute.SLAM, Brute.AIM, Brute.ROAR, Brute.CROUCH] else 0.0
 	_spr.self_modulate = Color(1 + _flash * 0.9, 1 + _flash * 0.8, 1 + _flash * 0.8)
 	if stage == 3:
 		_spr.self_modulate *= Color(1.25, 0.82, 0.8)
@@ -83,19 +93,29 @@ class Warns extends Node2D:
 	var list: Array = []   # [loại, vị trí, vector, tổng thời gian, đã qua]
 	func add(kind: int, at: Vector2, v: Vector2, time: float) -> void:
 		list.append([kind, at, v, time, 0.0])
+	var waves: Array = []  # sóng xung kích: [tâm, bán kính]
+	func wave(at: Vector2) -> void:
+		waves.append([at, 24.0])
 	func clear_body() -> void:  # Boss bị choáng: bỏ báo đòn của cơ thể, đá đang rơi thì vẫn rơi
-		list = list.filter(func(w: Array) -> bool: return w[0] >= 2)
+		list = list.filter(func(w: Array) -> bool: return w[0] >= 2 and w[0] != 6)
 	func _process(dt: float) -> void:
+		for w: Array in waves:
+			w[1] += Tuning.BOSS_WAVE_SPEED * dt
+		waves = waves.filter(func(w: Array) -> bool: return w[1] < Tuning.BOSS_WAVE_MAX)
 		for w: Array in list:
 			w[4] += dt
 		list = list.filter(func(w: Array) -> bool: return w[4] < w[3])
 		queue_redraw()
 	func _draw() -> void:
+		for w: Array in waves:
+			var a: float = 1.0 - 0.6 * w[1] / Tuning.BOSS_WAVE_MAX
+			draw_arc(w[0], w[1], 0, TAU, 72, Color(1.0, 0.55, 0.25, 0.35 * a), 13.0)
+			draw_arc(w[0], w[1] + 5.0, 0, TAU, 72, Color(1.0, 0.86, 0.6, a), 2.5)
 		for w: Array in list:
 			var k: float = w[4] / w[3]
-			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0")  # axit xanh lá, tơ trắng
-			if w[0] == 1:
-				var side: Vector2 = w[2].orthogonal().normalized() * 20.0
+			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0") if w[0] == 5 else Color("ffcf4a")  # axit xanh lá, tơ trắng
+			if w[0] == 1 or w[0] == 6:  # 6 là đường xích, hẹp hơn
+				var side: Vector2 = w[2].orthogonal().normalized() * (20.0 if w[0] == 1 else 8.0)
 				var a: Vector2 = w[1]
 				var b: Vector2 = a + w[2]
 				draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(c, 0.13))

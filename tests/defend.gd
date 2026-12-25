@@ -49,7 +49,7 @@ func _defend() -> void:
 	s.ps[1].pos = p.pos
 	s.ps[1].flags = Sim.F_USE
 	run(s, 1)
-	ok(s.gen.hp - 500 > by_fort * 1.6, "Kenza sửa nhanh hơn")
+	ok(s.gen.hp - 500 > by_fort * (Tuning.FIX_KENZA - 0.1), "Kenza sửa nhanh hơn")
 	s.gen.hp = 900
 	s.booms.append([0.0, Arena.GEN + Vector2(30, 0), -1])
 	s.ps[1].flags = 0

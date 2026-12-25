@@ -14,6 +14,7 @@ class ZV:
 	var slow := false
 	var flash := 0.0
 	var phase := 0.0
+	var haste := 0.0         # đang được Kẻ bọc thép thúc
 
 var boot: Dictionary
 var arena: Arena
@@ -78,6 +79,9 @@ var _dark := CanvasModulate.new()
 var web_t := 0.0             # dính tơ: đi chậm, không lăn được
 var gear := Sprite2D.new()   # tầng 2: bánh răng trôi trên băng chuyền
 var gone_elites := {}
+var hooked := -1            # id Kẻ bọc thép đang móc mình
+var known := 0               # tầng hầm: mình đã đọc những mảnh giấy nào (bit)
+var grates := {}             # tầng 2: miệng ống đang nháy đèn, còn bao nhiêu giây
 var _was_ready := true
 var _tap_lock := 0.0
 
@@ -133,6 +137,11 @@ func _ready() -> void:
 	gear.visible = false
 	gear.z_index = -4
 	add_child(gear)
+	if arena.notes.size() > 0:
+		var no := Fixture.Notes.new()
+		no.game = self
+		no.z_index = -3
+		add_child(no)
 	if arena.bars.size() > 0:
 		var ba := Fixture.Bars.new()
 		ba.game = self
@@ -262,6 +271,11 @@ func _process(dt: float) -> void:
 	_show_gear(dt)
 	for x: Array in pools:
 		x[1] -= dt
+	for v: Vector2 in grates.keys():
+		grates[v] -= dt
+		if grates[v] <= 0.0:
+			grates.erase(v)
+	_read_notes()
 	pools = pools.filter(func(x: Array) -> bool: return x[1] > 0.0)
 	if ride >= 0.0:
 		ride = maxf(0.0, ride - dt) if missing().is_empty() else -1.0
@@ -303,7 +317,7 @@ func _use_key() -> bool:
 	if Input.is_action_just_pressed("use"):
 		_use_on = not _use_on
 	var self_heal := mine().state == Sim.DOWNED
-	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read"] or Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
+	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read"] or use_target() != "catch" and Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
 		_use_on = false
 	return _use_on
 
@@ -335,6 +349,9 @@ func _control(dt: float) -> void:
 			shake = maxf(shake, 1.6)
 		return
 	aim = i.aim
+	if hooked >= 0 and i.tap:
+		Net.act(["struggle"])
+		shake = maxf(shake, 1.6)
 	if a.state == Sim.DOWNED:
 		roll_t = 0.0
 		reload_t = 0.0
@@ -369,6 +386,8 @@ func _control(dt: float) -> void:
 		sp *= 0.3 if cast_t > 0.0 else 1.0
 		sp *= (Tuning.SPEED_SHOOTING if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
 		vel = vel.lerp(i.move * (0.0 if busy else sp), minf(1.0, dt * 16.0))
+		if hooked >= 0:
+			i.dodge = false
 		if i.dodge and (web_t > 0.0 or hauling and online() > 1):  # dính tơ, hoặc ôm đồ khi có đồng đội
 			if _empty_t <= 0.0:
 				_empty_t = 1.2
@@ -389,9 +408,30 @@ func _control(dt: float) -> void:
 				_gun(i, dt)
 	a.cast = 1.0 - cast_t / _place_time() if cast_t > 0.0 else 0.0
 	var ground := arena.push(pos) if roll_t <= 0.0 else Vector2.ZERO
+	if hooked >= 0:  # bị xích kéo về phía nó, đi ngược lại chỉ chậm được chút ít
+		if elites.has(hooked) and a.state == Sim.NORMAL:
+			vel *= 0.35
+			ground += (elites[hooked].position - pos).normalized() * Tuning.HOOK_PULL
+		else:
+			hooked = -1
 	pos = arena.slide(pos, (vel + ground) * dt, 5.0)
 	a.position = pos
 	a.aim = aim
+
+## Tới gần mảnh giấy thì đọc được. Chỉ người đọc mới thấy số, nên phải nói cho nhau nghe.
+func _read_notes() -> void:
+	if phase != Sim.PLAY or round_no != 4 or mine().state != Sim.NORMAL:
+		return
+	for k in 2:
+		if aux[5 + k] > 0 and arena.notes[aux[5 + k] - 1].distance_to(pos) < Tuning.USE_RANGE:
+			known |= 1 << k
+
+## Mã theo những gì mình đã đọc, chỗ chưa biết là dấu hỏi.
+func known_code() -> String:
+	var all := str(code)
+	if aux[6] == 0:
+		return all if known & 1 else "????"
+	return (all.left(2) if known & 1 else "??") + (all.right(2) if known & 2 else "??")
 
 func my_bank() -> Array:
 	return bank.ps.get(Net.my_slot, [0, 0, 0])
@@ -483,7 +523,7 @@ func _play(i: Dictionary, dt: float) -> void:
 			puzzle = Mini.new(self, Mini.CODE)
 		"wires":
 			puzzle = Mini.new(self, Mini.WIRES)
-		"part", "putdown", "catch":
+		"part", "putdown":
 			_tap_lock = 0.3
 			Net.act(["grab"])
 		"button":
@@ -502,7 +542,7 @@ func _play(i: Dictionary, dt: float) -> void:
 func _on_duty() -> bool:
 	if phase != Sim.PLAY or mine().state != Sim.NORMAL:
 		return false
-	if mine().marks & Skills.M_CARRY or using and use_target() in ["switch", "hold", "weld", "valve"]:
+	if mine().marks & Skills.M_CARRY or using and use_target() in ["switch", "hold", "weld", "valve", "catch"]:
 		return true
 	if round_no == 4:
 		var at := arena.spots_of(Arena.STATION)
@@ -545,7 +585,7 @@ func near_spot(kind: int) -> int:
 	return -1
 
 func boss_in_zone() -> bool:
-	return boss != null and boss.position.distance_to(arena.zone) < Tuning.ZONE_RADIUS
+	return boss != null and boss.state != Brute.AIR and boss.position.distance_to(arena.zone) < Tuning.ZONE_RADIUS
 
 ## Việc phím dùng sẽ làm lúc này: "help" cứu người, "core" nhận Phoenix Core, "fix" sửa máy, "switch" cầu dao,
 ## "power" hộp điện, "crane" thả container, "wait" cần cẩu chưa thả được, "shop" bàn chế tạo, "" không có gì.
@@ -569,13 +609,16 @@ func use_target() -> String:
 			return "switch"
 		if round_no == 2:
 			return _line_target()
-		if round_no == 3 and aux[4] > 0 and near_spot(Arena.VALVE) == aux[4] - 1:
-			return "valve"
+		if round_no == 3 and aux[1] > 0:
+			k = near_spot(Arena.VALVE)
+			if k >= 0 and (k == aux[4] - 1 or k == aux[5] - 1):
+				return "valve"
 		if round_no == 4:
 			if aux[0] == 0 and near_spot(Arena.PAD) >= 0:
 				return "pad"
-			if near_spot(Arena.SCREEN) >= 0:
-				return "read"
+			for n in 2:
+				if aux[0] == 0 and aux[5 + n] > 0 and arena.notes[aux[5 + n] - 1].distance_to(pos) < Tuning.USE_RANGE:
+					return "read"
 			k = near_spot(Arena.STATION)
 			return "wires" if k >= 0 and aux[0] == 1 and aux[1 + k] == 0 else ""
 		if boss and aux[0] & 4 and near_spot(Arena.POWER) >= 0:
@@ -668,6 +711,7 @@ func _read_sim() -> void:
 		w.hp = e.hp / e.hp_max
 		w.state = e.state
 		w.red = e.red
+		w.rage = e.rage
 	var alive := {}
 	for z in s.zs:
 		if z.hp > 0:
@@ -736,6 +780,7 @@ func _on_snapshot(b: PackedByteArray) -> void:
 			w.hp = b[o + 6] / 255.0
 			w.state = b[o + 7] & 15
 			w.red = b[o + 7] & 16 != 0
+			w.rage = b[o + 7] & 32 != 0
 			_push(w.trail, t, p)
 	elif b[0] == 1:
 		for k in b[6]:
@@ -827,7 +872,8 @@ func _drop_zv(id: int) -> void:
 func _draw_zombies(dt: float) -> void:
 	for v: ZV in zv.values():
 		if not v.stun:
-			v.phase += dt * (11.0 if v.kind == 1 or v.kind == 4 else 4.5 if v.kind == 2 else 6.5) * (0.3 if v.slow else 1.0)
+			v.haste = maxf(0.0, v.haste - dt)
+			v.phase += dt * (1.45 if v.haste > 0.0 else 1.0) * (11.0 if v.kind == 1 or v.kind == 4 else 4.5 if v.kind == 2 else 6.5) * (0.3 if v.slow else 1.0)
 		v.flash = maxf(0.0, v.flash - dt * 9.0)
 		var f := int(v.phase) % 4
 		if v.state == Sim.WINDUP:
@@ -844,6 +890,8 @@ func _draw_zombies(dt: float) -> void:
 			v.node.offset.x = randf_range(-0.6, 0.6)
 		elif v.slow:
 			tint = Color(0.6, 1.0, 1.0)
+		elif v.haste > 0.0:
+			tint = Color(1.5, 0.72, 0.62)
 		if v.kind == 2 and v.state == Sim.WINDUP:  # sắp nổ: phồng và nhấp nháy
 			var k := 0.5 + 0.5 * sin(v.phase * 9.0)
 			v.node.scale = Vector2(1.08 + k * 0.14, 1.04 + k * 0.1)
@@ -875,7 +923,7 @@ func zombie_near(p: Vector2) -> bool:
 	for w: EliteView in elites.values():
 		if absf(p.x - w.position.x) < 13.0 and absf(p.y - w.position.y) < 10.0:
 			return true
-	if boss and absf(p.x - boss.position.x) < 17.0 and absf(p.y - boss.position.y) < 13.0:
+	if boss and boss.state != Brute.AIR and absf(p.x - boss.position.x) < 17.0 and absf(p.y - boss.position.y) < 13.0:
 		return true
 	for v: ZV in zv.values():
 		if v.node.position.distance_squared_to(p) < 81.0:
@@ -934,7 +982,7 @@ func _clear_zombies(c: Color) -> void:
 		_drop_zv(id)
 
 func _on_event(e: Array) -> void:
-	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web"]:
+	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush"]:
 		Dev.say("%s %s hp=%.2f" % [e[0], str(e.slice(1)), boss.hp if boss else 0.0])
 	match e[0]:
 		"shot":
@@ -1059,7 +1107,7 @@ func _on_event(e: Array) -> void:
 				warns.add(5, e[2], Vector2(Tuning.WEB_RADIUS, 0), e[3])
 			elif e[4]:
 				warns.add(4, e[2], Vector2(Tuning.ACID_RADIUS, 0), e[3])
-				pools.append([e[2], Tuning.ACID_TIME + e[3], e[3]])
+				pools.append([e[2], Tuning.ACID_TIME + e[3], false])
 		"elite":
 			hud.banner("KẺ BỌC THÉP", "Chỉ máy dập giết được nó. Bắn vào lưng để nó khuỵu" if e[3] else "Đạn vào mặt vô dụng. Vòng ra sau mà bắn")
 			Sfx.play("roar")
@@ -1070,12 +1118,14 @@ func _on_event(e: Array) -> void:
 			fx.burst(e[2], e[3] + PI, 3, Color("8e2a35") if e[4] else Color("d8dde4"), 80.0)
 			Sfx.play("hit" if e[4] else "tink", e[2], -4.0)
 		"eslam":
-			_quake(e[1], Tuning.ELITE_SLAM_RADIUS)
+			_quake(e[1], e[2])
 		"erush":
 			if elites.has(e[1]):
 				Sfx.play("rush", elites[e[1]].position)
 		"edead":
 			gone_elites[e[1]] = true
+			if hooked == e[1]:
+				hooked = -1
 			if elites.has(e[1]):
 				elites[e[1]].queue_free()
 				elites.erase(e[1])
@@ -1125,7 +1175,7 @@ func _on_event(e: Array) -> void:
 			hud.banner("ĐỢT %d" % e[1], "Đông hơn đợt trước")
 			Sfx.play("round")
 		"offer":
-			hud.banner(["LÕI ĐIỆN", "BÁNH RĂNG", "BẢNG MẠCH"][e[1]], ["Giữ 2 cần gạt cùng lúc để mở lồng", "Chụp nó trên băng chuyền trước khi bị nghiền", "Hạ con zombie đang tha nó chạy"][e[1]])
+			hud.banner(["LÕI ĐIỆN", "BÁNH RĂNG", "BẢNG MẠCH"][e[1]], ["Giữ 2 cần gạt cùng lúc để mở lồng", "Giữ phím và đi theo nó để gỡ ra trước khi bị nghiền", "Hạ con zombie đang tha nó. Nó biết chui ống"][e[1]])
 			Sfx.play("round")
 		"cage":
 			hud.feed("Lồng đã mở, mang lõi điện về bàn máy", UI.GREEN)
@@ -1158,14 +1208,14 @@ func _on_event(e: Array) -> void:
 			hud.feed("Máy dập đã có điện", UI.GREEN)
 			Sfx.play("power")
 		"lull":
-			hud.banner("QUA ĐỢT %d" % e[1], "Nghỉ %d giây. Nạp đạn, cứu đồng đội, sửa máy" % int(Tuning.LULL))
+			hud.banner("QUA ĐỢT %d" % e[1], "Nghỉ %d giây. Máy không tự hồi: một người ra sửa ngay" % int(Tuning.LULL))
 			Sfx.play("clear")
 		"online":
 			hud.banner("TRẠM %d ĐÃ CHẠY" % (e[1] + 1), "")
 			fx.ring(arena.spots_of(Arena.STATION)[e[1]], 460.0, Color("ffcf5a"), 1.3)
 			Sfx.play("power")
 		"over":
-			hud.banner("MÁY QUÁ TẢI!", "Vặn van đang sáng để xả áp, những người khác bảo vệ")
+			hud.banner("MÁY QUÁ TẢI!" if e[2] < 0 else "HAI VAN CÙNG LÚC!", "Vặn van đang sáng để xả áp, những người khác bảo vệ" if e[2] < 0 else "Chia đội ra, vặn cả hai van")
 			Sfx.play("alarm")
 		"vented":
 			hud.banner("ĐÃ XẢ ÁP", "Máy chạy ổn định trở lại")
@@ -1209,6 +1259,82 @@ func _on_event(e: Array) -> void:
 				boss.hurt()
 			fx.burst(e[1], e[2] + PI, 3, Color("d8dde4") if e[3] else Color("ff7a3c"), 80.0)
 			Sfx.play("tink" if e[3] else "hit", e[1], -4.0)
+		"bolt":
+			if zv.has(e[1]):
+				Sfx.play("dash", zv[e[1]].node.position)
+				fx.burst(zv[e[1]].node.position, -PI / 2, 10, Color("7be0ff"), 120.0)
+			hud.feed("Kẻ tha đồ lao vào ống!", UI.HOT)
+		"dive":
+			dead[e[1]] = true
+			if zv.has(e[1]):
+				_drop_zv(e[1])
+			grates[e[3]] = e[4]
+			fx.burst(e[2], -PI / 2, 14, Color("98a2b0"), 110.0)
+			Sfx.play("clang", e[2])
+			Sfx.play("alarm", e[3], -4.0)
+			hud.feed("Nó sắp ló ra ở ống đang nháy đèn", Color("7be0ff"))
+		"note":
+			hud.feed("%s tìm thấy %s" % [nm(e[1]), "mảnh giấy ghi mã" if e[3] == 1 else "nửa mã thứ %d" % (e[2] + 1)], UI.GREEN)
+			Sfx.play("pickup")
+		"rush":
+			fx.ring(e[1], 120.0, UI.RED, 0.9)
+			hud.feed("Cả bầy đang ùa ra từ một phía!", UI.RED)
+			Sfx.play("roar", e[1], -3.0, 0.2)
+		"echain":
+			if elites.has(e[1]):
+				elites[e[1]].throw_chain(e[2], e[3])
+				Sfx.play("rush", elites[e[1]].position)
+		"ehook":
+			if elites.has(e[1]) and actors.has(e[2]):
+				elites[e[1]].prey = actors[e[2]]
+				Sfx.play("clang", actors[e[2]].position)
+			if e[2] == Net.my_slot:
+				hooked = e[1]
+				roll_t = 0.0
+				puzzle = null
+				shake = 6.0
+				hud.pain = 0.6
+			else:
+				hud.feed("%s bị móc xích! Bắn vào dây xích" % nm(e[2]), UI.RED)
+		"eloose":
+			if elites.has(e[1]):
+				elites[e[1]].prey = null
+			if e[2] == Net.my_slot:
+				hooked = -1
+		"ecut":
+			fx.burst(e[1], -PI / 2, 12, Color("d8dde4"), 140.0)
+			hud.feed("Xích đứt!", UI.GREEN)
+			Sfx.play("break", e[1])
+		"ehowl":
+			hud.feed("Kẻ bọc thép đang gầm: bắn vào lưng để ngắt!", UI.HOT)
+			fx.ring(e[2], Tuning.HOWL_RADIUS, UI.RED, Tuning.HOWL_TIME)
+			Sfx.play("roar", e[2])
+		"ehush":
+			hud.feed("Ngắt được tiếng gầm, nó choáng rồi!", UI.GREEN)
+			fx.ring(e[1], 70.0, UI.GREEN, 0.6)
+			Sfx.play("clang", e[1])
+		"erally":
+			for id: int in e[2]:
+				if zv.has(id):
+					zv[id].haste = Tuning.HASTE_TIME
+			hud.feed("Bầy zombie phát cuồng!", UI.RED)
+			Sfx.play("roar", e[1], 2.0)
+		"erage":
+			hud.banner("KẺ BỌC THÉP NỔI ĐIÊN", "Giáp vẫn còn. Một lần dập nữa thôi" if e[3] else "Giáp đã vỡ, bắn chỗ nào cũng trúng")
+			fx.burst(e[2], -PI / 2, 26, Color("98a1aa"), 190.0)
+			shake = maxf(shake, 5.0)
+			Sfx.play("break", e[2])
+			Sfx.play("roar", e[2])
+		"bleap":
+			if boss:
+				boss.leap(e[2])
+				Sfx.play("rush", boss.position, 3.0)
+		"bwave":
+			warns.wave(e[1])
+		"btired":
+			hud.feed("Boss mệt lả! Bắn đi", UI.GREEN)
+		"bfire":
+			pools.append([e[1], Tuning.FIRE_TIME, true])
 		"btel":
 			warns.add(e[1], e[2], e[3], e[4])
 		"bclear":
@@ -1220,7 +1346,7 @@ func _on_event(e: Array) -> void:
 		"bslam":
 			if boss:
 				boss.slam()
-			_quake(e[1], Tuning.BOSS_SLAM_RADIUS)
+			_quake(e[1], e[2])
 		"brock":
 			_quake(e[1], Tuning.BOSS_ROCK_RADIUS)
 		"bcrash":

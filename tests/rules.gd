@@ -201,7 +201,7 @@ func _maps() -> void:
 		var a := Arena.new(no)
 		if no == 4:
 			var shut := a.flow([a.starts[0]])
-			ok(shut[a.cell(a.lift.get_center())] > 9999 and shut[a.cell(a.spots_of(Arena.PAD)[0] + Vector2(0, 16))] < 999 and shut[a.cell(a.spots_of(Arena.SCREEN)[0] + Vector2(0, 16))] < 999, "Tầng hầm: cổng đóng thì chưa tới được thang máy, nhưng tới được màn hình mã và bàn phím")
+			ok(shut[a.cell(a.lift.get_center())] > 9999 and shut[a.cell(a.spots_of(Arena.PAD)[0] + Vector2(0, 16))] < 999 and a.notes.all(func(q: Vector2) -> bool: return shut[a.cell(q)] < 999), "Tầng hầm: cổng đóng thì chưa tới được thang máy, nhưng tới được bàn phím và mọi chỗ có giấy")
 			a.open_bars()
 		var f := a.flow([a.starts[0]])
 		var cut := 0
@@ -215,4 +215,6 @@ func _maps() -> void:
 		ok(cut == 0 and fit and use and not a.is_solid(a.supply.x, a.supply.y) and f[a.cell(a.lift.get_center())] < 999, "Bản đồ %d (%s): mọi ô, thang máy và đồ dùng đều tới được" % [no, Tuning.FLOORS[no]])
 		var gate_ok := a.gates.all(func(g: Vector2) -> bool: return not a.blocked(g.x - 9, g.y - 3, 4) and not a.blocked(g.x + 9, g.y + 3, 4))
 		ok(gate_ok and (no == 0 or a.gates.size() >= 8), "Bản đồ %d: zombie không chui lên trong tường" % no)
+		if no == 2:
+			ok(a.vents.all(func(v: Vector2) -> bool: return not a.blocked(v.x, v.y, 5.0) and f[a.cell(v)] < 999), "Tầng 2: mọi miệng ống đều tới được")
 		a.free()

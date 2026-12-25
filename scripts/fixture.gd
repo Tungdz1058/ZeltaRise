@@ -40,7 +40,7 @@ func live() -> bool:
 		Arena.HOLD:
 			return a == 0 and game.aux[5] == Mission.CAGE + 1 and not game.aux[7] & (1 << idx)
 		Arena.VALVE:
-			return game.aux[4] == idx + 1
+			return game.aux[4] == idx + 1 or game.aux[5] == idx + 1
 		Arena.BUTTON:
 			return a >= 2 and game.aux[3] == 0
 		Arena.SCREEN, Arena.PAD:
@@ -119,6 +119,14 @@ class Pads extends Node2D:
 	func _process(dt: float) -> void:
 		_t += dt
 		queue_redraw()
+	func _flames(at: Vector2, k: float) -> void:
+		draw_set_transform(at, 0.0, Vector2(1.0, 0.7))
+		draw_circle(Vector2.ZERO, Tuning.FIRE_RADIUS, Color(0.55, 0.16, 0.05, 0.6 * k))
+		draw_set_transform(Vector2.ZERO)
+		for i in 5:
+			var g := fmod(_t * 1.8 + i * 0.37 + at.x * 0.01, 1.0)
+			var b := at + Vector2((i - 2) * 6.0 + sin(_t * 7.0 + i) * 2.0, 4.0 - g * 15.0)
+			draw_circle(b, 5.0 * (1.0 - g) + 1.0, Color(1.0, 0.75 - g * 0.5, 0.2, (1.0 - g * 0.6) * k))
 	func _plate(r: Rect2, c: Color, a: float) -> void:
 		draw_rect(r, Color("2c3038"))
 		for i in 3:
@@ -143,6 +151,9 @@ class Pads extends Node2D:
 				var y := m.y + 4 - i * 9 - fmod(_t * 8.0, 9.0) * 0.5
 				draw_polyline(PackedVector2Array([Vector2(m.x - 9, y + 6), Vector2(m.x, y - 2), Vector2(m.x + 9, y + 6)]), Color(c, 0.85), 2.5)
 		for x: Array in game.pools:
+			if x[2]:
+				_flames(x[0], clampf(x[1], 0.0, 1.0))
+				continue
 			if x[1] > Tuning.ACID_TIME:  # axit còn đang bay
 				continue
 			var k := clampf(x[1], 0.0, 1.0)
@@ -153,6 +164,17 @@ class Pads extends Node2D:
 			for i in 4:
 				var g := fmod(_t * 0.9 + i * 0.25, 1.0)
 				draw_arc(Vector2.from_angle(i * 2.4 + 1) * 15.0, 1.0 + g * 3.0, 0, TAU, 10, Color(0.9, 1.0, 0.6, (1.0 - g) * k), 1.0)
+			draw_set_transform(Vector2.ZERO)
+		for v in ar.vents:
+			var hot: bool = game.grates.has(v)
+			draw_set_transform(v, 0.0, Vector2(1.0, 0.7))
+			draw_circle(Vector2.ZERO, 13.0, Color("15131c"))
+			draw_circle(Vector2.ZERO, 11.0, Color("7be0ff") if hot and fmod(_t, 0.24) < 0.12 else Color("2c3038"))
+			for i in 4:
+				draw_line(Vector2(-9 + i * 6, -8), Vector2(-9 + i * 6, 8), Color("59626f"), 2.0)
+			draw_arc(Vector2.ZERO, 12.0, 0, TAU, 28, Color("7b838d"), 2.0)
+			if hot:
+				draw_arc(Vector2.ZERO, 16.0 + 8.0 * fmod(_t * 2.0, 1.0), 0, TAU, 32, Color("7be0ff", 1.0 - fmod(_t * 2.0, 1.0)), 2.5)
 			draw_set_transform(Vector2.ZERO)
 		if ar.dark:  # vòng khởi động của trạm điện: phải có người đứng trong
 			var st := ar.spots_of(Arena.STATION)
@@ -279,3 +301,38 @@ class Bars extends Node2D:
 				var x := b.x - 5 + i * 5
 				draw_rect(Rect2(x - 1.5, b.y - 24, 3, 28), Color(1.0, 0.25, 0.2, 0.35 + 0.15 * sin(_t * 9.0 + i)))
 				draw_rect(Rect2(x - 0.5, b.y - 24, 1, 28), Color(1.0, 0.75, 0.65, 0.95))
+
+## Mảnh giấy ghi mã ở tầng hầm: gần như không thấy, chỉ lóe lên khi đèn pin quét qua.
+class Notes extends Node2D:
+	var game: Game
+	var _t := 0.0
+	func _ready() -> void:
+		var m := CanvasItemMaterial.new()
+		m.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = m
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+	func _draw() -> void:
+		if game.phase != Sim.PLAY or game.aux[0] != 0:
+			return
+		for k in 2:
+			if game.aux[5 + k] == 0:
+				continue
+			var at := game.arena.notes[game.aux[5 + k] - 1]
+			var lit := 0.12
+			for a: Actor in game.actors.values():
+				var v := at - a.position
+				if a.on and a.state == Sim.NORMAL and game.arena.sees(a.position, at) and (v.length() < 45.0 or v.length() < 190.0 and absf(angle_difference(a.aim, v.angle())) < 0.45):
+					lit = 1.0
+			if game.aux[7] & (1 << k):
+				lit = 1.0
+			draw_set_transform(at, 0.18, Vector2.ONE)
+			draw_rect(Rect2(-5, -6, 10, 12), Color(0.93, 0.89, 0.74, lit))
+			for i in 3:
+				draw_line(Vector2(-3, -3 + i * 3), Vector2(3, -3 + i * 3), Color(0.35, 0.3, 0.3, lit), 1.0)
+			draw_set_transform(Vector2.ZERO)
+			if lit > 0.5:  # tia lóe hình sao
+				var g := 5.0 + 5.0 * absf(sin(_t * 3.0))
+				for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+					draw_line(at + Vector2(5, -6) - d * g, at + Vector2(5, -6) + d * g, Color(1, 1, 0.85, 0.9), 1.5)

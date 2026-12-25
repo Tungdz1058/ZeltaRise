@@ -176,11 +176,14 @@ func _draw_hud() -> void:
 	elif defend:
 		line = "Đợt %d/3. Giữ máy phát điện thêm %d giây" % [game.aux[0] + 1, game.rest]
 		if game.aux[3] > 0:
-			line = "Nghỉ %d giây trước đợt %d. Nạp đạn, cứu nhau, sửa máy" % [game.aux[3], game.aux[0] + 1]
-		if game.aux[4] > 0:
-			line = "MÁY QUÁ TẢI! Vặn van đang sáng, còn %d giây" % game.aux[1]
-			_pointer(game.arena.spots_of(Arena.VALVE)[game.aux[4] - 1], s, Color("ff7a4a"), "Van")
-			_bar(Rect2(s.x * 0.5 - 150, 96, 300, 6), game.aux[2] / 255.0, UI.HOT)
+			line = "Nghỉ %d giây trước đợt %d. Máy không tự hồi, một người ra sửa đi" % [game.aux[3], game.aux[0] + 1]
+		if game.aux[1] > 0:
+			var twin: bool = game.aux[4] > 0 and game.aux[5] > 0
+			line = "MÁY QUÁ TẢI! Vặn %s đang sáng, còn %d giây" % ["HAI van" if twin else "van", game.aux[1]]
+			for k in 2:
+				if game.aux[4 + k] > 0:
+					_pointer(game.arena.spots_of(Arena.VALVE)[game.aux[4 + k] - 1], s, Color("ff7a4a"), "Van")
+					_bar(Rect2(s.x * 0.5 - 150, 96 + k * 9, 300, 6), game.aux[2 + k * 4] / 255.0, UI.HOT)
 		var k := game.gen.frac
 		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
 		_pointer(Arena.GEN, s, UI.RED if k < 0.35 else Color("6ff2d0"), "%d%%" % int(k * 100))
@@ -323,6 +326,9 @@ func _prompts(me: Actor, s: Vector2) -> void:
 	if me.marks & Skills.M_PIN:
 		t = "BẤM %s LIÊN TỤC ĐỂ THOÁT!" % Settings.key_name("use")
 		c = UI.RED
+	elif game.hooked >= 0 and me.state == Sim.NORMAL:
+		t = "BỊ MÓC XÍCH! BẤM %s LIÊN TỤC" % Settings.key_name("use")
+		c = UI.RED
 	elif me.state == Sim.DOWNED:
 		if alone:
 			t = "%s để tự dùng Medkit (còn %d giây)" % [_use_text(), me.bleed]
@@ -366,7 +372,8 @@ func _prompts(me: Actor, s: Vector2) -> void:
 					t = "Mang về bàn máy, hoặc bấm %s để ném cho đồng đội" % Settings.key_name("use")
 					c = Color("7be0ff")
 				"catch":
-					t = "Bấm %s để CHỤP BÁNH RĂNG" % Settings.key_name("use")
+					t = "%s và ĐI THEO bánh răng để gỡ nó ra" % _use_text()
+					prog = game.aux[3] / 255.0
 					c = UI.GREEN
 				"hold":
 					t = "%s và đứng yên để giữ cần gạt" % _use_text()
@@ -376,7 +383,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 					c = Color("7be0ff")
 				"valve":
 					t = "%s và đứng yên để vặn van" % _use_text()
-					prog = game.aux[2] / 255.0
+					prog = game.aux[2 if game.near_spot(Arena.VALVE) == game.aux[4] - 1 else 6] / 255.0
 					c = UI.HOT
 				"fit":
 					t = "Bấm %s để ghép linh kiện" % Settings.key_name("use")
@@ -388,10 +395,10 @@ func _prompts(me: Actor, s: Vector2) -> void:
 					t = "Máy dập đang nâng lên"
 					c = UI.DIM
 				"read":
-					t = "Mã mở cổng:  %s" % "  ".join(str(game.code).split("")) if game.aux[0] == 0 else "Cổng đã mở"
+					t = "Mã bạn đọc được:  %s" % "  ".join(game.known_code().split("")) + (". Báo cho đồng đội!" if game.aux[6] > 0 else "")
 					c = Color("8dff9f")
 				"pad":
-					t = "Bấm %s để nhập mã. Mã nằm ở màn hình phòng góc dưới bên trái" % Settings.key_name("use")
+					t = "Bấm %s để nhập mã. Bạn biết: %s" % [Settings.key_name("use"), " ".join(game.known_code().split(""))]
 					c = UI.HOT
 				"wires":
 					t = "Bấm %s để nối dây" % Settings.key_name("use")
@@ -462,12 +469,14 @@ func _line_line(s: Vector2) -> String:
 				return "Lõi điện: giữ 2 cần gạt cùng lúc" + (" (cần đã giữ sẽ tự gài vài giây)" if game.online() <= 2 else "")
 			if a[5] == Mission.GEAR + 1:
 				_pointer(game.gear.position, s, Color("7be0ff"), "Bánh răng")
-				return "Bánh răng: chụp trên băng chuyền trước khi bị nghiền"
+				return "Bánh răng: giữ phím và đi theo nó, đừng để máy dập nghiền mất"
 			if a[5] == Mission.BOARD + 1:
+				for v: Vector2 in game.grates:
+					_pointer(v, s, Color("7be0ff"), "Sắp ló ra")
 				for v: Game.ZV in game.zv.values():
 					if v.kind == 5:
 						_pointer(v.node.position, s, Color("7be0ff"), "Bảng mạch")
-				return "Bảng mạch: hạ con zombie đang tha nó chạy"
+				return "Bảng mạch: canh ống đang nháy đèn, nó sắp ló ra" if game.grates.size() > 0 else "Bảng mạch: hạ con zombie đang tha nó. Mỗi người canh một ống"
 			var held := false
 			for t: Actor in game.actors.values():
 				held = held or t.marks & Skills.M_CARRY != 0
@@ -495,9 +504,17 @@ func _cellar_line(s: Vector2) -> String:
 	var ar := game.arena
 	var a := game.aux
 	if a[0] == 0:
-		_pointer(ar.spots_of(Arena.SCREEN)[0], s, Color("8dff9f"), "Mã")
 		_pointer(ar.spots_of(Arena.PAD)[0], s, Color("ffcf5a"), "Cổng")
-		return "Đọc mã ở màn hình, rồi nhập ở cổng"
+		var n := 0
+		var need := 2 if a[6] > 0 else 1
+		for k in need:
+			var got: bool = a[7] & (1 << k) != 0
+			n += 1 if got else 0
+			if not game.known & (1 << k) and (got or a[7] & 4):
+				_pointer(ar.notes[a[5 + k] - 1], s, Color("8dff9f"), "Giấy" if got else "Quanh đây")
+		if n < need:
+			return "Soi đèn pin tìm %s (%d/%d)" % ["mảnh giấy ghi mã" if need == 1 else "hai nửa mã", n, need]
+		return "Đủ mã rồi. Nhập ở cổng: %s" % " ".join(game.known_code().split("")) if not "?" in game.known_code() else "Hỏi đồng đội nửa mã còn thiếu: %s" % " ".join(game.known_code().split(""))
 	var at := ar.spots_of(Arena.STATION)
 	var up := 0
 	var y := 78.0

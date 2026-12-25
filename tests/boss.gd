@@ -27,6 +27,8 @@ func fight(k := 4) -> Sim:
 	b._charge_cd = 999.0
 	b._rock_cd = 999.0
 	b._slam_cd = 999.0
+	b._leap_cd = 999.0
+	b._chain_cd = 999.0
 	b._trickle = 9999.0
 	return s
 
@@ -98,6 +100,7 @@ func _boss() -> void:
 	ok(not el._boss_calm(s), "Boss đang lao thì nó không lao")
 	el.state = Elite.DAZED
 	el.t = 999.0
+	el._hook_cd = 999.0
 	el.pos = Vector2(150, 130)
 	s.zs.clear()
 	b.state = Brute.WALK
@@ -198,6 +201,7 @@ func _roam() -> void:
 			b.step(s, 1.0 / 60.0)
 			b._slam_cd = 999.0
 			b._charge_cd = 999.0
+			b._leap_cd = 999.0
 			if b.pos.distance_to(s.ps[1].pos) < Tuning.BOSS_SLAM_AT:
 				break
 		if b.pos.distance_to(s.ps[1].pos) >= Tuning.BOSS_SLAM_AT:
@@ -264,6 +268,118 @@ func _attacks() -> void:
 	p.pos = Vector2(700, 300)
 	run(s, 1.3)
 	ok(p.hp == p.max_hp and b.rocks.is_empty(), "Chạy khỏi vòng đá thì an toàn")
+
+	_moves()
+
+## Đòn mới của bản 0.8.
+func _moves() -> void:
+	var s := fight()
+	far(s, 1)
+	var b := s.boss
+	var p := s.ps[1]
+	b.pos = Vector2(520, 150)
+	p.pos = Vector2(520, 400)
+	for q: Sim.P in [s.ps[0], s.ps[2], s.ps[3]]:
+		q.pos = Vector2(420, 170)
+	b._leap_cd = 0.0
+	ev.clear()
+	run(s, 0.1)
+	ok(b.state == Brute.CROUCH, "Có người đứng xa thì Boss lấy đà nhảy")
+	run(s, Tuning.BOSS_CROUCH + 0.2)
+	ok(b.state == Brute.AIR and not b.touch(b.pos), "Đang bay thì không bắn trúng")
+	p.pos += Vector2(90, 0)
+	run(s, Tuning.BOSS_AIR)
+	ok(p.hp == p.max_hp and b.pos.distance_to(Vector2(520, 400)) < 40.0 and heard("bslam") == 1, "Chạy khỏi bóng thì không trúng")
+	ok(b.waves.is_empty(), "Giai đoạn 1 nhảy không có sóng")
+	var bad_at := 0
+	for i in 200:
+		var q := s.arena.roomy(Vector2(randf_range(100, 920), randf_range(80, 620)))
+		if s.arena._big_hit(q):
+			bad_at += 1
+	ok(bad_at == 0, "Boss luôn đáp xuống chỗ trống")
+	s = fight()
+	far(s, 1)
+	b = s.boss
+	p = s.ps[1]
+	b.pos = Vector2(520, 250)
+	p.pos = Vector2(520, 370)
+	b.state = Brute.DAZED
+	b.t = 99.0
+	b._wave()
+	run(s, 1.0)
+	ok(p.hp == p.max_hp - Tuning.BOSS_WAVE_DMG, "Sóng xung kích quét qua thì mất máu, đúng một lần")
+	p.hp = p.max_hp
+	p.grace = 0.0
+	p.flags = Sim.F_ROLL
+	b._wave()
+	run(s, 1.0)
+	p.flags = 0
+	ok(p.hp == p.max_hp, "Lăn xuyên qua sóng thì an toàn")
+	Skills._shield(s, s.ps[0], p.pos + Vector2(0, -30), -PI / 2)
+	b._wave()
+	run(s, 1.0)
+	ok(p.hp == p.max_hp, "Nấp sau khiên của Fort thì sóng không trúng")
+	s = fight()
+	far(s, 1)
+	b = s.boss
+	p = s.ps[1]
+	b.pos = Vector2(400, 200)
+	b._going[1] = Vector2(0, 92)
+	p.pos = Vector2(620, 200)
+	var lead := 0
+	b.t = 1.0
+	for i in 200:
+		lead += 1 if b._ahead(s, p.pos).y > p.pos.y + 30.0 else 0
+	ok(lead == 0, "Giai đoạn 1 luôn lao thẳng, để dụ được vào cột")
+	b.stage = 2
+	for i in 200:
+		lead += 1 if b._ahead(s, p.pos).y > p.pos.y + 30.0 else 0
+	ok(lead > 80 and lead < 160, "Từ giai đoạn 2: hơn nửa số cú lao nhắm đón đầu")
+	s = fight()
+	far(s, 1)
+	b = s.boss
+	p = s.ps[1]
+	b.stage = 3
+	b.open = 1.0
+	b.armor = 0.0
+	b.pos = Vector2(520, 250)
+	p.pos = Vector2(550, 250)
+	b._slam_cd = 0.0
+	b._chain_cd = 0.0
+	ev.clear()
+	for i in 60 * 5:
+		p.hp = 100
+		s.step(1.0 / 60.0)
+		if heard("btired") > 0:
+			break
+	ok(heard("bslam") == 3 and b.state == Brute.DAZED and b.t > Tuning.BOSS_TIRED - 0.2, "Giai đoạn 3: đập 3 cú liền rồi mệt 2 giây")
+	s = fight()
+	far(s, 1)
+	b = s.boss
+	p = s.ps[1]
+	b.stage = 3
+	b.open = 1.0
+	b.pos = Vector2(400, 250)
+	b.dir = Vector2.RIGHT
+	b._burnt = b.pos
+	b.state = Brute.CHARGE
+	b.t = 0.6
+	run(s, 0.5)
+	ok(s.acid.size() >= 4 and s.acid[0][2], "Giai đoạn 3: cú lao để lại vệt lửa")
+	b.state = Brute.DAZED
+	b.t = 99.0
+	p.pos = s.acid[1][1]
+	p.grace = 0.0
+	run(s, 1.1)
+	ok(p.hp < p.max_hp, "Đứng trong lửa thì mất máu")
+	run(s, Tuning.FIRE_TIME)
+	ok(s.acid.is_empty(), "Lửa tắt sau 5 giây")
+	s = fight()
+	b = s.boss
+	b.stage = 2
+	s.ps[2].pos = s.arena.spots_of(Arena.LEVER)[0] + Vector2(-14, 0)
+	b.pos = Vector2(520, 500)
+	ok(not b._crouch(s), "Có người chờ ở cần kéo thì Boss không nhảy phá")
 
 func _money() -> void:
 	var s := make(4)

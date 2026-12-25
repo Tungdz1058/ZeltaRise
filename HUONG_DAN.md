@@ -1,4 +1,4 @@
-# ZeltaRise 0.7
+# ZeltaRise 0.8
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -24,8 +24,8 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | Space hoặc Shift | Né, không trúng đòn khi đang lăn |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
-| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, hàn, vặn van, nhận Phoenix Core, sửa máy khi chơi một mình |
-| Bấm E | Chơi mini game, chụp bánh răng, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo. Bấm liên tục để thoát khi bị Kẻ vồ đè |
+| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, nhận Phoenix Core, sửa máy khi chơi một mình |
+| Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo. Bấm liên tục để thoát khi bị Kẻ vồ đè hoặc bị móc xích |
 | 1 đến 9 | Nhập mã và nối dây trong mini game |
 | Enter | Qua câu thoại của MC |
 | G | Ném lựu đạn tới chỗ con trỏ |
@@ -50,10 +50,10 @@ Phòng nghỉ (không tính giờ) → thang máy → tầng chiến đấu → 
 
 | Tầng | Nhiệm vụ | Mẹo |
 |---|---|---|
-| 1. Kho hàng | Bật 3 cầu dao, rồi cầm cự 30 giây chờ thang máy | Một cầu dao ngẫu nhiên sẽ hú còi. Giữ lựu đạn cho lúc đó |
+| 1. Kho hàng | Bật 3 cầu dao, rồi cầm cự 30 giây chờ thang máy | Một cầu dao ngẫu nhiên sẽ hú còi. Giữ lựu đạn cho lúc đó. Khi chờ thang máy, zombie tới từ hai phía |
 | 2. Dây chuyền | Lấy 3 linh kiện, ghép và hàn, nghiền Kẻ bọc thép đỏ, nhặt thẻ | Xem phần Tầng 2 bên dưới |
-| 3. Phòng máy | Giữ máy phát điện qua 3 đợt | Máy quá tải thì một van ở góc sáng lên: một người chạy tới giữ E, một người đi theo che. Để dành đạn cho 20 giây cuối |
-| 4. Tầng hầm | Đọc mã, mở cổng, nối dây và khởi động 2 trạm điện, diệt hết đàn | Trạm chỉ chạy khi có người trong vòng sáng. Trạm thứ hai gọi Kẻ bọc thép, nên dọn sạch rồi hãy bật |
+| 3. Phòng máy | Giữ máy phát điện qua 3 đợt | Máy quá tải thì van ở góc sáng lên: một người chạy tới giữ E, một người đi theo che. Từ 3 người, lần cuối có hai van cùng lúc. Máy không tự hồi: mỗi đợt nghỉ phải có một người ra sửa ngay |
+| 4. Tầng hầm | Tìm giấy ghi mã, mở cổng, nối dây và khởi động 2 trạm điện, diệt hết đàn | Quét đèn pin quanh phòng, giấy sẽ lóe sáng. Từ 2 người thì mã xé hai nửa, phải đọc cho nhau. Trạm chỉ chạy khi có người trong vòng sáng, zombie ùa ra 3 đợt từ 3 hướng. Trạm thứ hai gọi Kẻ bọc thép, nên dọn sạch rồi hãy bật |
 | 5. Trạm biến áp | Hạ Boss | Xem phần Boss |
 
 - **Thang máy** chỉ chạy khi mọi người đều đứng vào, kể cả người đang mất kết nối. Nếu bạn đó không vào lại được nữa, host đóng phòng rồi **Chơi tiếp** từ file lưu với những người còn lại.
@@ -72,12 +72,24 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 | Món | Cách lấy |
 |---|---|
 | Lõi điện | Hai người giữ E ở hai cần gạt cùng lúc 3 giây. Đội 1 hoặc 2 người: cần đã gạt tự gài 9 hoặc 7 giây, nên một người chạy qua lại được |
-| Bánh răng | Đứng chờ trên băng chuyền, bấm E khi nó trôi tới. Lỡ thì chờ cái sau |
-| Bảng mạch | Đuổi và hạ Kẻ tha đồ |
+| Bánh răng | Giữ E khoảng 1 giây và đi theo nó để gỡ ra. Nhả tay thì phải gỡ lại, chạm máy dập thì mất |
+| Bảng mạch | Hạ Kẻ tha đồ. Nó chui ống 2 lần, mỗi lần gọi thêm zombie. Chia nhau canh, ống nháy đèn là chỗ nó sắp ló ra |
 
 - Người mang đi chậm, không bắn và không lăn được. Bấm E để ném cho đồng đội theo hướng chuột.
 - Ở bàn máy: bấm E để khớp, rồi giữ E để hàn. Làm 3 lần, mỗi lần kéo một đàn tới.
 - **Kẻ bọc thép đỏ** chỉ chết vì máy dập: 3 lần, đội 1 hoặc 2 người thì 2 lần. Đứng ở nút phía xa để nó đi qua ô máy dập. Những người còn lại bắn vào lưng cho nó khuỵu xuống ngay trong ô.
+
+## Kẻ bọc thép
+
+| Nó làm gì | Cách đối phó |
+|---|---|
+| Đường vàng hẹp: sắp phóng xích | Lăn khỏi đường đó. Đồng đội bị móc thì bắn vào dây xích |
+| Đứng gầm | Bắn vào lưng để ngắt, nó sẽ choáng 2,6 giây |
+| Vòng đỏ khi bạn đang bắn lưng nó | Lùi ra, nó sắp quét ngược |
+| Dải đỏ dài | Lăn sang bên, rồi vòng ra sau lúc nó choáng |
+| Nổi điên khi còn 40% máu | Giáp đã vỡ, bắn chỗ nào cũng trúng. Nó lao hai lần liền |
+
+Máu theo số người: 1500, 3200, 5000, 7000. Đạn tiếp tế rơi ra khi nó tới.
 
 ## Boss Mutated Brute
 
@@ -89,7 +101,17 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 
 Đầu giai đoạn 2 có một **Kẻ bọc thép** ra cùng. Bắn vào lưng nó, hoặc dụ nó vào ô container: trúng thì mất nửa máu.
 
-Đòn đánh: vòng đỏ quanh Boss là đập đất, dải dài là cú lao, vòng nhỏ là đá rơi. Khiên của Fort chặn được cú lao. Đồng đội gục ngay dưới chân Boss thì kéo Boss đi chỗ khác rồi hãy cứu.
+Đòn đánh: vòng đỏ quanh Boss là đập đất, dải dài là cú lao, vòng nhỏ là đá rơi. Khiên của Fort chặn được cú lao.
+
+| Đòn | Giai đoạn | Cách né |
+|---|---|---|
+| Nhảy bổ vào người đứng xa nhất | 1, 2, 3 | Thấy vòng đỏ dưới chân thì chạy ra. Chơi một mình thì giai đoạn 2 không có |
+| Sóng xung kích | 2, 3 | Lăn xuyên qua vòng sóng, hoặc nấp sau khiên của Fort |
+| Lao đón đầu | 2, 3 | Đổi hướng ngay khi dải đỏ hiện ra |
+| Ba cú đập liền, cú cuối rộng | 3 | Lùi ra, rồi bắn lúc nó mệt 2 giây |
+| Vệt lửa sau cú lao | 3 | Đứng sát mép sân để lửa không cắt ngang giữa sân |
+
+ Đồng đội gục ngay dưới chân Boss thì kéo Boss đi chỗ khác rồi hãy cứu.
 
 ## Mini game
 

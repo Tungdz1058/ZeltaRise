@@ -1,9 +1,9 @@
 class_name Brute
 extends RefCounted
-## Boss Mutated Brute. Chỉ chạy trên host. Bảng chuyển trạng thái: design/0.5-tang-va-boss.md
+## Boss Mutated Brute. Chỉ chạy trên host. Giai đoạn: design/0.5-tang-va-boss.md. Đòn mới: design/0.8-ky-nang-va-ap-luc.md
 ## Súng không phá được giáp. Giai đoạn 1: dụ lao vào cột điện. Giai đoạn 2: thả container.
 ## Giai đoạn 3: hóa điên, mất giáp hoàn toàn.
-enum { WALK, SLAM, AIM, CHARGE, DAZED, ROAR }
+enum { WALK, SLAM, AIM, CHARGE, DAZED, ROAR, CROUCH, AIR }
 
 var pos := Vector2.ZERO
 var hp := 1.0
@@ -38,6 +38,17 @@ var _combo := 0
 var _struck := {}
 var _flow := PackedInt32Array()
 var _tick := 0
+var waves: Array = []  # sóng xung kích: [tâm, bán kính, ai đã trúng]
+var _leap_cd := 6.0
+var _from := Vector2.ZERO
+var _to := Vector2.ZERO
+var _chain_cd := 6.0
+var _chain := 0        # chuỗi 3 đòn: đang ở đòn thứ mấy, 0 là không
+var _slams := 0
+var _radius := Tuning.BOSS_SLAM_RADIUS
+var _was := {}         # vị trí người chơi lúc trước, để đoán hướng chạy
+var _going := {}
+var _burnt := Vector2.INF
 
 func _init(players: int, at: Vector2, diff := 0) -> void:
 	_diff = diff
@@ -53,6 +64,10 @@ func step(s: Sim, dt: float) -> void:
 	_charge_cd -= dt
 	_rock_cd -= dt
 	_jolt_cd -= dt
+	_leap_cd -= dt
+	_chain_cd -= dt
+	_track(s)
+	_ripple(s, dt)
 	crane_cd = maxf(0.0, crane_cd - dt)
 	slow = maxf(0.0, slow - dt)
 	_fall(s, dt)
@@ -61,7 +76,7 @@ func step(s: Sim, dt: float) -> void:
 		falling -= dt
 		if falling <= 0.0:
 			_crush(s)
-	if open > 0.0 and stage < 3:
+	if open > 0.0 and stage < 3 and state != AIR:
 		open -= dt
 		if open <= 0.0:
 			_close(s)
@@ -80,12 +95,29 @@ func step(s: Sim, dt: float) -> void:
 				Net.send_event(["bcharge"])
 		CHARGE:
 			_charge(s, dt)
+		CROUCH:
+			if t <= 0.0:
+				_take_off(s)
+		AIR:
+			pos = _from.lerp(_to, clampf(1.0 - t / _air(), 0.0, 1.0))
+			if t <= 0.0:
+				_touch_down(s)
 		_:
 			if t <= 0.0:
 				state = WALK
 
 func quick() -> float:
 	return [1.0, 0.92, 0.84 - 0.16 * fury][stage - 1] * lerpf(1.0, Tuning.DIFF_QUICK[_diff], 0.6)
+
+## Đang ra đòn lớn thì Kẻ bọc thép đợi.
+func busy() -> bool:
+	return state in [AIM, CHARGE, CROUCH, AIR] or _chain > 0
+
+func _pace() -> float:
+	return Tuning.BOSS_PACE[_team] * quick()
+
+func _air() -> float:
+	return Tuning.BOSS_AIR * Tuning.BOSS_SLOW[_team]
 
 func _speed() -> float:
 	return (Tuning.BOSS_SPEED[stage - 1] + Tuning.BOSS_FURY_SPEED * fury) * (0.55 if slow > 0.0 else 1.0)
@@ -112,18 +144,23 @@ func _walk(s: Sim, dt: float) -> void:
 	var d := goal.distance_to(pos)
 	left = goal.x < pos.x
 	if d < Tuning.BOSS_SLAM_AT and _slam_cd <= 0.0:
-		state = SLAM
-		t = Tuning.BOSS_SLAM_WARN * quick()
-		Net.send_event(["btel", 0, pos, Vector2(Tuning.BOSS_SLAM_RADIUS, 0), t])
-		return
+		if stage == 3 and _chain_cd <= 0.0 and _elite_calm(s):
+			_chain_cd = Tuning.BOSS_CHAIN_CD * _pace()
+			_chain = 1
+			return _link()
+		_radius = Tuning.BOSS_SLAM_RADIUS
+		return _raise(Tuning.BOSS_SLAM_WARN * quick())
 	var bait := _baited(s) if _charge_cd <= 0.0 else Vector2.INF
 	if bait != Vector2.INF:
 		goal = bait
 		d = goal.distance_to(pos)
+	elif _leap_cd <= 0.0 and _elite_calm(s) and _crouch(s):
+		return
 	if d > Tuning.BOSS_CHARGE_MIN and d < 420.0 and _charge_cd <= 0.0 and _elite_calm(s) and s.arena.sees_big(pos, goal):
 		state = AIM
 		t = Tuning.BOSS_CHARGE_WARN * quick()
-		dir = (goal - pos).normalized()
+		dir = (_ahead(s, goal) - pos).normalized()
+		_burnt = pos
 		Net.send_event(["btel", 1, pos, dir * Tuning.BOSS_CHARGE_SPEED * Tuning.BOSS_CHARGE_TIME, t])
 		return
 	if stage >= 2 and _rock_cd <= 0.0 and d > 70.0:
@@ -151,18 +188,133 @@ func _baited(s: Sim) -> Vector2:
 
 ## Kẻ bọc thép đang lao thì Boss đợi, để không ai phải né hai cú lao một lúc.
 func _elite_calm(s: Sim) -> bool:
-	return not s.elites.any(func(e: Elite) -> bool: return e.state in [Elite.AIM, Elite.RUSH])
+	return not s.elites.any(func(e: Elite) -> bool: return e.busy())
+
+func _raise(warn: float) -> void:
+	state = SLAM
+	t = warn
+	Net.send_event(["btel", 0, pos, Vector2(_radius, 0), t])
 
 func _land(s: Sim) -> void:
 	state = WALK
 	_slam_cd = Tuning.BOSS_SLAM_CD * quick()
-	Net.send_event(["bslam", pos])
+	_smash(s, _radius, Tuning.BOSS_SLAM_DMG)
+	if _chain > 0:
+		_chain += 1
+		if _chain > 3:
+			_chain = 0
+			_daze(Tuning.BOSS_TIRED)
+			Net.send_event(["btired"])
+			return
+		var near := _pick(s)
+		if near != Vector2.INF and near.distance_to(pos) > 24.0:  # bước dấn theo người gần nhất
+			for i in 6:
+				pos = s.arena.slide_big(pos, (near - pos).limit_length(5.0))
+		return _link()
+	_slams += 1
+	if stage >= 2 and _slams % Tuning.BOSS_WAVE_EVERY == 0:
+		_wave()
+
+func _smash(s: Sim, r: float, dmg: int) -> void:
+	Net.send_event(["bslam", pos, r])
 	for p in s.ps:
-		if p.pos.distance_to(pos) < Tuning.BOSS_SLAM_RADIUS and Skills.wall(s, pos, p.pos) == null:
-			s._hurt(p, Tuning.BOSS_SLAM_DMG)
+		if p.pos.distance_to(pos) < r and Skills.wall(s, pos, p.pos) == null:
+			s._hurt(p, dmg)
 	for g: Sim.G in s.gs.duplicate():
-		if g.pos.distance_to(pos) < Tuning.BOSS_SLAM_RADIUS:
-			Skills.damage(s, g, Tuning.BOSS_SLAM_DMG * 3.0)
+		if g.pos.distance_to(pos) < r:
+			Skills.damage(s, g, dmg * 3.0)
+
+# ---------- Chuỗi 3 đòn ----------
+func _link() -> void:
+	_radius = Tuning.BOSS_CHAIN_RADIUS[_chain - 1]
+	_raise(Tuning.BOSS_CHAIN_WARN[_chain - 1] * Tuning.BOSS_SLOW[_team] * lerpf(1.0, Tuning.DIFF_QUICK[_diff], 0.6))
+
+# ---------- Nhảy bổ ----------
+## Nhắm vào người đứng xa nhất, để đứng xa bắn cũng không yên.
+func _crouch(s: Sim) -> bool:
+	if stage == 2 and _team == 0:  # một mình phải vừa dụ vừa kéo cần, nên Boss chỉ đi bộ
+		return false
+	if stage == 2 and crane_ready():  # đang có người chờ thả container thì đừng phá
+		for p in s.ps:
+			if s._by(p, Arena.LEVER) >= 0:
+				return false
+	var who: Sim.P = null
+	for p in s.ps:
+		if p.on and p.state == Sim.NORMAL and p.pos.distance_to(pos) > Tuning.BOSS_LEAP_MIN and (who == null or p.pos.distance_to(pos) > who.pos.distance_to(pos)):
+			who = p
+	if who == null:
+		return false
+	_leap_cd = Tuning.BOSS_LEAP_CD[stage - 1] * _pace()
+	state = CROUCH
+	t = Tuning.BOSS_CROUCH
+	left = who.pos.x < pos.x
+	_to = who.pos
+	return true
+
+func _take_off(s: Sim) -> void:
+	var who := Vector2.INF
+	for p in s.ps:  # bám theo người đó tới lúc rời đất, từ đó điểm rơi cố định
+		if p.on and p.state == Sim.NORMAL and (who == Vector2.INF or p.pos.distance_to(_to) < who.distance_to(_to)):
+			who = p.pos
+	_from = pos
+	_to = s.arena.roomy(who if who != Vector2.INF else _to)
+	state = AIR
+	t = _air()
+	Net.send_event(["btel", 0, _to, Vector2(Tuning.BOSS_LEAP_RADIUS, 0), t])
+	Net.send_event(["bleap", _to, t])
+
+func _touch_down(s: Sim) -> void:
+	pos = _to
+	state = WALK
+	_flow = PackedInt32Array()
+	_slam_cd = maxf(_slam_cd, 0.8)
+	_smash(s, Tuning.BOSS_LEAP_RADIUS, Tuning.BOSS_LEAP_DMG)
+	if stage >= 2:
+		_wave()
+	else:
+		_daze(0.9)
+
+# ---------- Sóng xung kích ----------
+func _wave() -> void:
+	waves.append([pos, 24.0, {}])
+	Net.send_event(["bwave", pos])
+
+func _ripple(s: Sim, dt: float) -> void:
+	for w: Array in waves:
+		var was: float = w[1]
+		w[1] += Tuning.BOSS_WAVE_SPEED * dt
+		for p in s.ps:
+			var d := p.pos.distance_to(w[0])
+			if w[2].has(p.slot) or d > w[1] + 5.0 or d < was - 5.0:
+				continue
+			w[2][p.slot] = true  # sóng chỉ lướt qua mỗi người một lần
+			if Skills.wall(s, w[0], p.pos) == null:
+				s._hurt(p, Tuning.BOSS_WAVE_DMG)
+	waves = waves.filter(func(w: Array) -> bool: return w[1] < Tuning.BOSS_WAVE_MAX)
+
+# ---------- Lao đón đầu và vệt lửa ----------
+func _track(s: Sim) -> void:
+	if _tick % 12 != 0:
+		return
+	for p in s.ps:
+		_going[p.slot] = (p.pos - _was.get(p.slot, p.pos)) / 0.2
+		_was[p.slot] = p.pos
+
+## Giai đoạn 1 luôn lao thẳng, để người chơi dụ vào cột điện.
+func _ahead(s: Sim, to: Vector2) -> Vector2:
+	if stage == 1 or randf() > Tuning.BOSS_LEAD:
+		return to
+	for p in s.ps:
+		if p.pos == to:
+			var v: Vector2 = _going.get(p.slot, Vector2.ZERO)
+			return to + v.limit_length(110.0) * (t * 0.5 + to.distance_to(pos) / Tuning.BOSS_CHARGE_SPEED)
+	return to
+
+func _burn(s: Sim) -> void:
+	if stage < 3 or pos.distance_to(_burnt) < Tuning.FIRE_STEP:
+		return
+	_burnt = pos
+	s.burn(pos)
 
 func _charge(s: Sim, dt: float) -> void:
 	var move := dir * Tuning.BOSS_CHARGE_SPEED * dt
@@ -178,6 +330,7 @@ func _charge(s: Sim, dt: float) -> void:
 	if next.distance_to(pos + move) > move.length() * 0.6:
 		return _crash(Tuning.BOSS_CRASH_DAZE)
 	pos = next
+	_burn(s)
 	for p in s.ps:
 		if not _struck.has(p.slot) and p.pos.distance_to(pos) < 25.0:
 			_struck[p.slot] = true
@@ -192,6 +345,7 @@ func _rest_charge() -> void:
 	_charge_cd = 0.5 if _combo > 0 else Tuning.BOSS_CHARGE_CD[stage - 1] * quick()
 
 func _daze(time: float) -> void:
+	_chain = 0
 	state = DAZED
 	t = time
 	Net.send_event(["bclear"])
@@ -238,14 +392,15 @@ func _close(s: Sim) -> void:
 		open = 1.0  # không đếm ngược ở giai đoạn 3
 		var low: float = Tuning.BOSS_FLOOR[2]
 		fury = clampf((hp / hp_max - low) / (1.0 - low), 0.0, 1.0)
-	if _team >= 2:  # đội 3, 4 người bị bào mòn lâu hơn: tiếp tế 1 Medkit mỗi lần Boss sang giai đoạn
+	if _team != 1:  # đội 3, 4 người bị bào mòn lâu hơn, còn một mình thì không ai cứu: tiếp tế 1 Medkit mỗi giai đoạn
 		s.drop(1, s.arena.supply + Vector2(0, -20))
 	if stage == 2 or s.diff == 2:
 		var e := s.spawn_elite()
-		if _team == 0:
-			e.hp_max *= 0.6
-			e.hp = e.hp_max
+		e.hp_max *= s.by_team(Tuning.ELITE_BOSS_K)
+		e.hp = e.hp_max
 	_combo = 0
+	_chain = 0
+	_leap_cd = maxf(_leap_cd, 5.0)
 	_charge_cd = 7.0 if stage == 2 else 2.0
 	Net.send_event(["bstage", stage, fury])
 	_roar(s, Tuning.BOSS_ROAR)
@@ -274,7 +429,7 @@ func power_on() -> bool:
 	return stage == 1 and refills > 0 and not poles[0] and not poles[1]
 
 func in_zone(s: Sim) -> bool:
-	return pos.distance_to(s.arena.zone) < Tuning.ZONE_RADIUS + 12.0  # nới cho người chơi có độ trễ mạng
+	return state != AIR and pos.distance_to(s.arena.zone) < Tuning.ZONE_RADIUS + 12.0  # nới cho người chơi có độ trễ mạng
 
 func crane_ready() -> bool:
 	return stage == 2 and crane_cd <= 0.0 and falling <= 0.0 and open <= 0.0
@@ -348,7 +503,7 @@ func _call(s: Sim, n: int) -> void:
 
 # ---------- Nhận sát thương ----------
 func touch(p: Vector2) -> bool:
-	return absf(p.x - pos.x) < 17.0 and absf(p.y - pos.y) < 13.0
+	return state != AIR and absf(p.x - pos.x) < 17.0 and absf(p.y - pos.y) < 13.0
 
 func hit(s: Sim, dmg: float) -> void:
 	if hp <= 0.0 or open <= 0.0:
@@ -362,6 +517,6 @@ func hit(s: Sim, dmg: float) -> void:
 
 ## Bẫy xung điện: khựng ngắn, không choáng liên tục được.
 func jolt() -> void:
-	if _jolt_cd <= 0.0 and state != CHARGE:
+	if _jolt_cd <= 0.0 and not state in [CHARGE, AIR]:
 		_jolt_cd = Tuning.BOSS_JOLT_CD
 		_daze(maxf(t if state == DAZED else 0.0, 1.0))

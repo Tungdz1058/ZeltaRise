@@ -9,6 +9,7 @@ var loud := 0             # cầu dao hú còi
 var call_t := -1.0        # chờ thang máy, âm là chưa gọi
 var siren_t := 0.0        # đợt đàn do còi hú còn kéo dài bao lâu
 var ambush: Array[Vector2] = []
+var _side := 0
 # Tầng 2
 var job := 0              # 0 mang linh kiện, 1 ghép, 2 Kẻ bọc thép, 3 lấy thẻ
 var parts_in := 0
@@ -21,6 +22,14 @@ var latch := [0.0, 0.0]   # đội 1, 2 người: cần gạt còn tự gài bao
 var held := [0.0, 0.0]
 var gear := Vector2.ZERO
 var gear_from := 0.0
+var grab := 0.0           # đã gỡ bánh răng được bao nhiêu giây
+var _grabber := -1
+var thief_hp := 1.0       # máu lúc đầu của Kẻ tha đồ
+var lives := 0            # còn bao nhiêu mạng, kể cả mạng này
+var dash := Vector2.INF   # đang lao vào miệng ống này
+var under := -1.0         # đang ở dưới ống
+var _exit := Vector2.ZERO
+var _left_hp := 0
 var thief: Sim.Z
 var weld := 0.0           # còn phải hàn bao nhiêu giây
 var _wait := 2.5
@@ -39,8 +48,11 @@ var _flip_t := 0.0
 var wave := 0
 var lull := 0.0
 var over := -1.0          # máy quá tải: còn bao nhiêu giây
+var valve := -1           # van đang sáng, -1 là không
 var vent := 0.0
-var valve := -1           # van đang sáng
+var valve2 := -1          # van thứ hai, chỉ có ở lần quá tải cuối của đội đông
+var vent2 := 0.0
+var _last_valve := -1
 var _overs := 0           # đã quá tải mấy lần trong đợt này
 var _final_done := false
 # Tầng 4
@@ -50,6 +62,11 @@ var wiring := [false, false]  # đã nối dây, đang khởi động
 var wired := [false, false]   # trạm đã chạy hẳn
 var warm := [0.0, 0.0]
 var _pour_t := 0.0
+var _burst := [0, 0]      # trạm đã gọi mấy đợt dồn
+var papers: Array[int] = []  # chỗ của từng mảnh giấy, theo arena.notes
+var found := 0            # bit: mảnh nào đã có người đọc
+var hint := false
+var _look_t := 0.0
 
 func _init(s: Sim) -> void:
 	loud = randi() % 3
@@ -60,7 +77,11 @@ func _init(s: Sim) -> void:
 	code = randi_range(1000, 9999)
 	while str(code).contains("0"):  # chỉ dùng phím 1 tới 9
 		code = randi_range(1000, 9999)
+	if s.round_no == 4:
+		_scatter(s)
 	if s.round_no == 1:
+		s.to_spawn = roundi(s.to_spawn * s.by_team(Tuning.DEPOT_K))
+		s.alive_cap = roundi(s.alive_cap * s.by_team(Tuning.DEPOT_K))
 		var all: Array = s.arena.boxes.duplicate()
 		all.shuffle()
 		for b: Array in all:
@@ -98,6 +119,8 @@ func aux(s: Sim) -> PackedByteArray:
 			o[3] = int(maxf(0.0, press_cd) / Tuning.PRESS_CD * 255.0)
 			o[4] = 1 if s.arena.belt_dir > 0 else 0
 			o[5] = 0 if offer < 0 else (offer + 1) | (16 if out else 0)
+			if job == 0:
+				o[3] = int(clampf(grab / s.by_team(Tuning.GRAB_TIME), 0.0, 1.0) * 255.0)
 			if job == 0 and offer == GEAR:
 				o[6] = int(gear.x / 4.0)
 				o[7] = int(gear.y / 4.0)
@@ -112,11 +135,16 @@ func aux(s: Sim) -> PackedByteArray:
 			o[2] = int(clampf(vent / s.by_team(Tuning.VENT_NEED), 0.0, 1.0) * 255.0)
 			o[3] = ceili(lull)
 			o[4] = valve + 1 if over > 0.0 else 0
+			o[5] = valve2 + 1 if over > 0.0 else 0
+			o[6] = int(clampf(vent2 / s.by_team(Tuning.VENT_NEED), 0.0, 1.0) * 255.0)
 		4:
 			o[0] = 1 if opened else 0
 			for i in 2:
 				o[1 + i] = 2 if wired[i] else 1 if wiring[i] else 0
 				o[3 + i] = int(warm[i] * 255.0)
+			for i in papers.size():
+				o[5 + i] = papers[i] + 1
+			o[7] = found | (4 if hint else 0)
 	return o
 
 # ---------- Tầng 1 ----------
@@ -138,18 +166,23 @@ func _depot(s: Sim, dt: float) -> void:
 			Net.send_event(["call"])
 			s.mc("call")
 		return
+	for at: float in Tuning.DEPOT_LEAP:  # Kẻ vồ nhảy ra đúng lúc đội đang bị ép
+		if call_t > at and call_t - dt <= at:
+			s.spawn(s.gate_side(0), 4)
 	call_t -= dt
 	s._spawn_t -= dt
-	if s._spawn_t <= 0.0 and s.zs.size() < int(Tuning.ROUND_ALIVE[0] * s.crowd() * 1.4) + 3:
-		s._spawn_t = lerpf(Tuning.CALL_GAP[1], Tuning.CALL_GAP[0], call_t / Tuning.CALL_TIME) / s.crowd()
-		s._spawn_at_gate(-1, true)
+	var k := s.crowd() * s.by_team(Tuning.DEPOT_K)
+	if s._spawn_t <= 0.0 and s.zs.size() < int(Tuning.ROUND_ALIVE[0] * k * 1.4) + 3:
+		s._spawn_t = lerpf(Tuning.CALL_GAP[1], Tuning.CALL_GAP[0], call_t / Tuning.CALL_TIME) / k
+		_side += 1
+		s.spawn(s.gate_side(_side % 2))  # xen kẽ hai phía của đội
 	if call_t <= 0.0:
 		s.sweep(s.arena.lift.get_center())
 		s._round_cleared()
 
 func switched(s: Sim, i: int) -> void:
 	if i == loud and not plain:
-		s.surge += roundi(Tuning.SIREN * s.crowd())
+		s.surge += roundi(Tuning.SIREN * s.crowd() * s.by_team(Tuning.DEPOT_K))
 		siren_t = Tuning.SIREN_LEAD  # thang máy chờ cho đợt này diễn ra trọn vẹn
 		Net.send_event(["siren", s.arena.spots_of(Arena.SWITCH)[i]])
 		s.mc("siren")
@@ -222,6 +255,8 @@ func _fetch(s: Sim, dt: float) -> void:
 			_cage(s, dt)
 		GEAR:
 			_gear(s, dt)
+		BOARD:
+			_burrow(s, dt)
 
 func _cage(s: Sim, dt: float) -> void:
 	var at := s.arena.spots_of(Arena.HOLD)
@@ -255,6 +290,8 @@ func _roll_gear(s: Sim) -> void:
 	var right := s.arena.belt[row * Arena.W + 30] * s.arena.belt_dir > 0
 	gear = Vector2((6.0 if right else 58.0) * Arena.T, row * Arena.T)
 	gear_from = gear.x
+	grab = 0.0
+	_grabber = -1
 
 func _gear(s: Sim, dt: float) -> void:
 	var before := gear.x
@@ -270,13 +307,29 @@ func _gear(s: Sim, dt: float) -> void:
 		s.surge += maxi(1, roundi(Tuning.MISTAKE_N * s.crowd()))
 		_roll_gear(s)
 
-## Người chơi chụp bánh răng đang trôi.
-func catch_gear(s: Sim, p: Sim.P) -> bool:
-	if job != 0 or offer != GEAR or out or p.pos.distance_to(gear) > Tuning.USE_RANGE + 12.0:
-		return false
-	out = true
-	carried(s, p)
-	return true
+	else:
+		_unhook(s, dt)
+
+## Giữ phím và đi theo bánh răng để gỡ nó ra. Nhả phím, lăn, trúng đòn hoặc để nó trôi xa thì làm lại từ đầu.
+func _unhook(s: Sim, dt: float) -> void:
+	var by: Sim.P = null
+	for p in s.ps:
+		if p.on and p.state == Sim.NORMAL and not p.pin and not p.hook and p.jolt <= 0.0 and p.flags & Sim.F_USE and not p.flags & Sim.F_ROLL \
+				and p.pos.distance_to(gear) < Tuning.USE_RANGE + 12.0 and (by == null or p.slot == _grabber):
+			by = p
+	if by == null or by.slot != _grabber:
+		grab = 0.0
+	_grabber = by.slot if by else -1
+	if by == null:
+		return
+	by.duty = 0.4
+	grab += dt
+	if grab >= s.by_team(Tuning.GRAB_TIME):
+		grab = 0.0
+		out = true
+		by.work += Tuning.WORK_SWITCH * 0.5
+		carried(s, by)
+		Net.send_event(["take", 0, by.slot, 5])
 
 func carried(s: Sim, p: Sim.P) -> void:
 	p.carry = true
@@ -290,17 +343,71 @@ func carried(s: Sim, p: Sim.P) -> void:
 func _run_thief(s: Sim) -> void:
 	var all := s._open_gates().duplicate()
 	all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return s._to_player(a) > s._to_player(b))
-	s.spawn(all[0], 5)
+	thief_hp = s.by_team(Tuning.THIEF_HP) * Tuning.DIFF_BOSS[s.diff]
+	lives = Tuning.THIEF_LIVES
+	_loose(s, all[0], int(thief_hp))
+
+func _loose(s: Sim, at: Vector2, hp: int) -> void:
+	s.spawn(at, 5)
 	thief = s.zs[-1]
-	thief.hp = int(s.by_team(Tuning.THIEF_HP) * Tuning.DIFF_BOSS[s.diff])
+	thief.pos = at
+	thief.hp = hp
 	thief.speed = s.by_team(Tuning.THIEF_SPEED) * Tuning.DIFF_SPEED[s.diff]
 	thief.state = Sim.WALK
 	thief.t = 0.0
+	dash = Vector2.INF
+	under = -1.0
+	_thief_to = Vector2.INF
+	_thief_cd = 0.0
 
-## Zombie tha đồ chạy tới cửa xa người chơi nhất, đổi hướng khi bị chặn đầu.
+## Sát thương thật sự lên Kẻ tha đồ. Hết mỗi phần máu thì nó lao vào ống gần nhất, lúc đó không bắn được.
+func thief_hit(s: Sim, z: Sim.Z, dmg: int) -> int:
+	if dash != Vector2.INF:
+		return 0
+	var low := int(thief_hp * (lives - 1) / Tuning.THIEF_LIVES)
+	if lives <= 1 or z.hp - dmg > low:
+		return dmg
+	for v in s.arena.vents:
+		if dash == Vector2.INF or v.distance_to(z.pos) < dash.distance_to(z.pos):
+			dash = v
+	_thief_flow = s.arena.flow([dash])
+	lives -= 1
+	Net.send_event(["bolt", z.id])
+	return maxi(0, z.hp - maxi(1, low))
+
+## Đang ở dưới ống: miệng ống sắp ra nháy đèn, rồi nó ló lên.
+func _burrow(s: Sim, dt: float) -> void:
+	if under < 0.0:
+		return
+	under -= dt
+	if under <= 0.0:
+		_loose(s, _exit, _left_hp)
+
+func _dive(s: Sim, z: Sim.Z) -> void:
+	var from := dash
+	var all := s.arena.vents.filter(func(v: Vector2) -> bool: return v != from)
+	all.sort_custom(func(a: Vector2, b: Vector2) -> bool: return s._to_player(a) > s._to_player(b))
+	_exit = all.slice(0, 3).pick_random()
+	_left_hp = z.hp
+	thief = null
+	z.hp = 0  # biến mất khỏi sân, không tính là bị hạ
+	under = Tuning.THIEF_UNDER
+	dash = Vector2.INF
+	s.surge += maxi(2, roundi(Tuning.THIEF_CALL * s.crowd()))
+	Net.send_event(["dive", z.id, from, _exit, under])
+
+## Kẻ tha đồ chạy ngoằn ngoèo tới cửa xa người chơi nhất, đổi hướng khi bị chặn đầu.
 func flee(s: Sim, z: Sim.Z, dt: float) -> void:
 	_thief_t += dt
 	_thief_cd -= dt
+	var k := (0.8 if _thief_t > Tuning.THIEF_TIRED else 1.0) * (Tuning.SNARE_SLOW if z.slow > 0.0 else 1.0)
+	if dash != Vector2.INF:
+		if z.pos.distance_to(dash) < 12.0:
+			return _dive(s, z)
+		var to := dash if z.pos.distance_to(dash) < 24.0 else s.arena.next_step(_thief_flow, z.pos)
+		z.left = to.x < z.pos.x
+		z.pos = s.arena.slide(z.pos, (to - z.pos).limit_length(Tuning.THIEF_DASH * dt), 4.0)
+		return
 	if _thief_to == Vector2.INF or z.pos.distance_to(_thief_to) < 30.0 or _thief_cd <= 0.0 and s._to_player(_thief_to) < 130.0:
 		var best := -1e9
 		for g in s.arena.gates:
@@ -312,8 +419,8 @@ func flee(s: Sim, z: Sim.Z, dt: float) -> void:
 		_thief_flow = s.arena.flow([_thief_to])
 	var way := (s.arena.next_step(_thief_flow, z.pos) - z.pos).normalized()
 	z.left = way.x < 0.0
-	var k := (0.75 if _thief_t > Tuning.THIEF_TIRED else 1.0) * (Tuning.SNARE_SLOW if z.slow > 0.0 else 1.0)
-	z.pos = s.arena.slide(z.pos, way * z.speed * k * dt, 4.0)
+	var weave := way.orthogonal() * sin(_thief_t * 7.0) * 0.95
+	z.pos = s.arena.slide(z.pos, (way + weave) * z.speed * k * dt, 4.0)
 
 func thief_dead(s: Sim, at: Vector2) -> void:
 	thief = null
@@ -370,6 +477,8 @@ func button(s: Sim, p: Sim.P) -> void:
 	Net.send_event(["pressing", Tuning.PRESS_TIME])
 	for e: Elite in s.elites:  # nó giật mình ngước lên, nên bấm đúng lúc là trúng
 		if e.pos.distance_to(s.arena.press) < Tuning.PRESS_ZONE + 8.0:
+			if e.prey:
+				e.let_go(s, 1.0)
 			e.state = Elite.DAZED
 			e.t = Tuning.PRESS_TIME + 0.25
 			Net.send_event(["bclear"])
@@ -426,7 +535,6 @@ func _engine(s: Sim, dt: float) -> void:
 	s._repair(dt)
 	if lull > 0.0:
 		lull -= dt
-		s.gen.hp = minf(s.gen.hp_max, s.gen.hp + s.gen.hp_max * Tuning.LULL_HEAL / Tuning.LULL * dt)
 		if lull <= 0.0:
 			lull = 0.0
 			Net.send_event(["wave", wave + 1])
@@ -440,10 +548,10 @@ func _engine(s: Sim, dt: float) -> void:
 	if s._spawn_t <= 0.0 and s.zs.size() < int(s.alive_cap * k[0]):
 		s._spawn_t = Tuning.HOLD_GAP[2] / s.by_team(Tuning.HOLD_K) / Tuning.DIFF_COUNT[s.diff] * k[1]
 		s._spawn_at_gate()
-	var plan: Array = Tuning.OVERLOAD_AT[wave]
+	var plan: Array = Tuning.OVERLOAD_AT[clampi(s.online() - 1, 0, 3)][wave]
 	if over <= 0.0 and _overs < plan.size() and done >= plan[_overs]:
 		_overs += 1
-		overload(s)
+		overload(s, wave == 2 and _overs == plan.size() and s.online() >= Tuning.TWIN_FROM)
 	if over > 0.0:
 		_vent(s, dt)
 	if s.phase != Sim.PLAY:
@@ -471,23 +579,36 @@ func _engine(s: Sim, dt: float) -> void:
 	s.sweep(Arena.GEN)  # máy nạp đủ điện, phóng sạch zombie
 	s._round_cleared()
 
-func overload(s: Sim) -> void:
+## twin: hai van cùng sáng, đội phải tách ra.
+func overload(s: Sim, twin := false) -> void:
 	over = Tuning.OVERLOAD_TIME
 	vent = 0.0
-	valve = (valve + randi_range(1, 3)) % 4 if valve >= 0 else randi() % 4  # không sáng lại van vừa rồi
-	s.surge += roundi(Tuning.VALVE_N * s.crowd())
-	Net.send_event(["over", valve])
-	s.mc("over")
+	vent2 = 0.0
+	valve = (_last_valve + randi_range(1, 3)) % 4 if _last_valve >= 0 else randi() % 4  # không sáng lại van vừa rồi
+	valve2 = (valve + randi_range(1, 3)) % 4 if twin else -1
+	_last_valve = valve
+	s.surge += roundi(Tuning.VALVE_N * s.crowd() * (1.5 if twin else 1.0))
+	Net.send_event(["over", valve, valve2])
+	s.mc("over2" if twin else "over")
+
+func _turning(s: Sim, i: int, dt: float) -> float:
+	for p in s.ps:
+		if p.flags & Sim.F_USE and not p.flags & (Sim.F_MOVE | Sim.F_ROLL) and i >= 0 and s._by(p, Arena.VALVE) == i:
+			p.duty = 0.4
+			p.work += dt * 1.2
+			return dt
+	return 0.0
 
 func _vent(s: Sim, dt: float) -> void:
 	over -= dt
-	for p in s.ps:
-		if p.flags & Sim.F_USE and not p.flags & (Sim.F_MOVE | Sim.F_ROLL) and s._by(p, Arena.VALVE) == valve:
-			vent += dt
-			p.duty = 0.4
-			p.work += dt * 1.2
-			break
-	if vent >= s.by_team(Tuning.VENT_NEED):
+	var need := s.by_team(Tuning.VENT_NEED)
+	vent += _turning(s, valve, dt)
+	vent2 += _turning(s, valve2, dt)
+	if valve >= 0 and vent >= need:
+		valve = -1
+	if valve2 >= 0 and vent2 >= need:
+		valve2 = -1
+	if valve < 0 and valve2 < 0:
 		over = -1.0
 		Net.send_event(["vented"])
 	elif over <= 0.0:
@@ -499,12 +620,39 @@ func _vent(s: Sim, dt: float) -> void:
 				s._hurt(p, 25)
 
 # ---------- Tầng 4 ----------
+## Một mình: một tờ giấy đủ 4 số. Từ 2 người: hai nửa ở hai phòng khác nhau.
+func _scatter(s: Sim) -> void:
+	var all := range(s.arena.notes.size())
+	all.shuffle()
+	for i: int in all:
+		if papers.is_empty() or papers.size() < 2 and s.online() > 1 and s.arena.note_room[i] != s.arena.note_room[papers[0]]:
+			papers.append(i)
+
+func _search(s: Sim, dt: float) -> void:
+	_look_t += dt
+	for i in papers.size():
+		if found & (1 << i):
+			continue
+		for p in s.ps:
+			if p.on and p.state == Sim.NORMAL and p.pos.distance_to(s.arena.notes[papers[i]]) < Tuning.USE_RANGE:
+				found |= 1 << i
+				p.work += Tuning.WORK_SWITCH * 0.5
+				_look_t = minf(_look_t, Tuning.NOTE_HINT * 0.5)
+				hint = false
+				Net.send_event(["note", p.slot, i, papers.size()])
+				break
+	if not hint and _look_t > Tuning.NOTE_HINT and found != (1 << papers.size()) - 1:
+		hint = true
+		s.mc("hint4")
+
 func _cellar(s: Sim, dt: float) -> void:
+	if not opened:
+		_search(s, dt)
 	var at := s.arena.spots_of(Arena.STATION)
 	for i in 2:
 		if wiring[i] and not wired[i]:
 			_warm(s, i, at[i], dt)
-	if wired[0] and wired[1] and s.surge == 0 and s.zs.is_empty() and s.elites.is_empty() and s.booms.is_empty():
+	if wired[0] and wired[1] and s.surge == 0 and s.rush.is_empty() and s.zs.is_empty() and s.elites.is_empty() and s.booms.is_empty():
 		s._round_cleared()
 
 func try_code(s: Sim, p: Sim.P, n: int) -> void:
@@ -549,10 +697,13 @@ func _warm(s: Sim, i: int, at: Vector2, dt: float) -> void:
 			p.duty = 0.4
 	if on:
 		warm[i] += dt / need
+	var n: float = Tuning.NOISE[1 if wiring[0] and wiring[1] else 0] * s.crowd() * s.by_team(Tuning.NOISE_K)
+	if _burst[i] < Tuning.WARM_BURSTS and warm[i] >= float(_burst[i]) / Tuning.WARM_BURSTS:  # đàn dồn tới, mỗi đợt một hướng
+		_burst[i] += 1
+		s.rush_from(_burst[i], roundi(n * Tuning.BURST_PART / Tuning.WARM_BURSTS), at)
 	_pour_t -= dt
 	if _pour_t <= 0.0 and s.zs.size() < Tuning.MAX_Z:
-		var n: float = Tuning.NOISE[1 if wiring[0] and wiring[1] else 0] * s.crowd() * s.by_team(Tuning.NOISE_K)
-		_pour_t = need / n * (1.0 if on else 2.5)
+		_pour_t = need / (n * (1.0 - Tuning.BURST_PART)) * (1.0 if on else 1.6)
 		s._spawn_at_gate(-1, true)
 	if warm[i] >= 1.0:
 		warm[i] = 1.0

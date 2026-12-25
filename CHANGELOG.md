@@ -1,5 +1,41 @@
 # Nhật ký thay đổi
 
+## 0.8.0 (2026-12-25): Tinh anh có kỹ năng, Boss có đòn mới, bốn tầng áp lực hơn
+
+### Thêm
+- **Kẻ bọc thép có 4 kỹ năng mới:**
+  - Móc xích: kéo người đứng xa về chân nó rồi đập. Đồng đội bắn đứt dây xích để cứu, hoặc tự bấm E liên tục.
+  - Gầm thúc quân: zombie quanh đó chạy nhanh hơn 6 giây. Bắn đủ vào lưng lúc nó gầm thì ngắt được và nó choáng.
+  - Quét ngược: ăn nhiều đạn vào lưng thì quay lại quét một vòng.
+  - Nổi điên khi còn 40% máu: vỡ giáp, nhanh hơn, lao hai lần liên tiếp. Con giáp đỏ thì vẫn còn giáp.
+- **Boss có 5 đòn mới:** nhảy bổ vào người đứng xa nhất, sóng xung kích (từ giai đoạn 2), lao đón đầu (từ giai đoạn 2), chuỗi 3 cú đập rồi mệt 2 giây (giai đoạn 3), vệt lửa 5 giây sau cú lao (giai đoạn 3).
+- **Tầng 2:** Kẻ tha đồ chạy ngoằn ngoèo và chui ống thông gió 2 lần trước khi chết. Ống nó sắp ló ra thì nháy đèn.
+- **Tầng 3:** đội từ 3 người, lần quá tải cuối sáng hai van cùng lúc.
+- **Tầng 4:** mã cổng ghi trên mảnh giấy ở chỗ ngẫu nhiên, lóe sáng khi đèn pin quét qua. Từ 2 người thì xé làm hai nửa ở hai phòng, ai đọc thì chỉ người đó thấy số.
+- Đạn tiếp tế rơi ra khi Kẻ bọc thép xuất hiện.
+- Bản thiết kế `design/0.8-ky-nang-va-ap-luc.md`, thêm 56 bài kiểm tra.
+
+### Sửa
+- **Máu Kẻ bọc thép** tăng khoảng 3 tới 4 lần: 1500, 3200, 5000 và 7000 theo số người. Con ra cùng Boss ít máu hơn. Con giáp đỏ cần nhiều đạn hơn mới khuỵu.
+- **Tầng 1** đông zombie hơn, nhất là khi chơi một mình. Lúc chờ thang máy, zombie tới từ hai phía và có Kẻ vồ.
+- **Bánh răng ở tầng 2** phải giữ E và đi theo để gỡ, không chụp bằng một lần bấm nữa. Nó trôi nhanh hơn và máy dập giáng dày hơn.
+- **Sửa máy phát điện:** mỗi lúc chỉ một người sửa được, và sửa chậm hơn.
+- **Quá tải ở tầng 3** nhiều lần hơn khi có từ 2 người.
+- **Khởi động trạm ở tầng 4:** zombie ùa ra thành 3 đợt, mỗi đợt một hướng. Chơi một mình thì chờ 15 giây thay vì 10 giây.
+- Chơi một mình được thêm 1 Medkit mỗi khi Boss sang giai đoạn mới, và Boss ít máu hơn một chút.
+
+### Xóa
+- Máy phát điện tự hồi 35% máu giữa hai đợt.
+- Màn hình hiện mã ở phòng góc dưới bên trái của tầng 4.
+
+### Cách sử dụng
+- **Giữ E** khi đứng cạnh bánh răng và đi theo nó. **Bấm E liên tục** khi bị móc xích.
+- Tầng 4: chiếu đèn pin quanh các phòng để tìm giấy, rồi đọc số cho nhau nghe.
+- Chi tiết từng tầng và từng đòn: xem `HUONG_DAN.md`.
+
+### Lưu ý
+- Không chơi chung được với bản 0.7. Cả nhóm cần cập nhật. File lưu cũ vẫn dùng được.
+
 ## 0.7.0 (2026-12-25): Phối hợp, một người làm thì cả đội phải bắn
 
 ### Thêm

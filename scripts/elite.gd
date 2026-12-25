@@ -1,8 +1,8 @@
 class_name Elite
 extends RefCounted
-## Kẻ bọc thép, zombie tinh anh. Chỉ chạy trên host.
+## Kẻ bọc thép, zombie tinh anh. Chỉ chạy trên host. Bảng trạng thái: design/0.8-ky-nang-va-ap-luc.md
 ## Mặt trước chặn đạn, phải bắn từ phía sau. Lao xong thì choáng, đó là lúc để vòng ra sau.
-enum { WALK, SLAM, AIM, RUSH, DAZED }
+enum { WALK, SLAM, AIM, RUSH, DAZED, HOOK, REEL, HOWL, SPIN }
 
 static var _ids := 0
 var id := 0
@@ -14,13 +14,25 @@ var state := DAZED
 var t := 1.2
 var siege := false     # nhắm vào máy phát điện
 var red := false       # giáp đỏ ở tầng 2: chỉ máy dập làm mất máu, bắn lưng thì khuỵu
+var rage := false      # nổi điên: hết giáp (trừ con đỏ), nhanh hơn, lao 2 lần
 var stagger := 0.0
 var crushes := 2
-var _kneel_cd := 0.0
+var prey: Sim.P        # người đang bị móc
+var taps := 0
+var chain := 0.0       # xích còn chịu được bao nhiêu
 var slow := 0.0
 var dir := Vector2.DOWN
+var _tip := Vector2.ZERO
+var _out := false      # xích đang bay ra
+var _kneel_cd := 0.0
 var _slam_cd := 1.0
 var _rush_cd := 4.0
+var _hook_cd := 5.0
+var _howl_cd := 8.0
+var _spin_cd := 0.0
+var _howled := 0.0     # đạn vào lưng lúc đang gầm
+var _sore := 0.0       # đạn vào lưng gần đây
+var _again := false    # còn cú lao thứ hai
 var _flow := PackedInt32Array()
 var _tick := 0
 var _struck := {}
@@ -38,7 +50,11 @@ func step(s: Sim, dt: float) -> void:
 	_slam_cd -= dt
 	_rush_cd -= dt
 	_kneel_cd -= dt
+	_hook_cd -= dt
+	_howl_cd -= dt
+	_spin_cd -= dt
 	stagger = maxf(0.0, stagger - dt * 12.0)
+	_sore = maxf(0.0, _sore - dt * s.by_team(Tuning.SPIN_NEED) * 0.12)
 	slow = maxf(0.0, slow - dt)
 	t -= dt
 	match state:
@@ -55,6 +71,16 @@ func step(s: Sim, dt: float) -> void:
 				Net.send_fx(["erush", id])
 		RUSH:
 			_rush(s, dt)
+		HOOK:
+			_throw(s, dt)
+		REEL:
+			_reel(s)
+		HOWL:
+			if t <= 0.0:
+				_rally(s)
+		SPIN:
+			if t <= 0.0:
+				_sweep(s)
 		_:
 			if t <= 0.0:
 				state = WALK
@@ -63,9 +89,15 @@ func make_red(s: Sim) -> void:
 	red = true
 	crushes = s.by_team(Tuning.RED_HITS)
 
-## Boss đang lao thì nó không lao cùng lúc.
+## Đang ra đòn lớn thì Boss đợi, và ngược lại.
+func busy() -> bool:
+	return state in [AIM, RUSH, HOOK, REEL]
+
 func _boss_calm(s: Sim) -> bool:
-	return s.boss == null or not s.boss.state in [Brute.AIM, Brute.CHARGE]
+	return s.boss == null or not s.boss.busy()
+
+func _pace(s: Sim) -> float:
+	return s.by_team(Tuning.ELITE_PACE) * Tuning.DIFF_QUICK[s.diff] * (1.5 if s.boss else 1.0)  # có Boss thì nhường bớt
 
 func _goal(s: Sim) -> Vector2:
 	var lure := Skills.lure(s, pos)
@@ -90,40 +122,56 @@ func _walk(s: Sim, dt: float) -> void:
 		return
 	var d := goal.distance_to(pos)
 	var at_gen := siege and goal == Arena.GEN
-	face = rotate_toward(face, (goal - pos).angle(), s.by_team(Tuning.ELITE_TURN) * dt)
+	face = rotate_toward(face, (goal - pos).angle(), s.by_team(Tuning.ELITE_TURN) * (1.4 if rage else 1.0) * dt)
 	var ahead := absf(angle_difference(face, (goal - pos).angle())) < 0.5
 	if (d < Tuning.ELITE_SLAM_AT or at_gen and s.arena.gen_dist(pos) < 1.9) and _slam_cd <= 0.0:
-		state = SLAM
-		t = Tuning.ELITE_SLAM_WARN * Tuning.DIFF_QUICK[s.diff]
-		Net.send_event(["btel", 0, pos, Vector2(Tuning.ELITE_SLAM_RADIUS, 0), t])
+		return _slam(1.0, s)
+	if _howl_cd <= 0.0 and not rage and _crowd(s).size() >= Tuning.HOWL_NEAR:
+		state = HOWL
+		t = Tuning.HOWL_TIME
+		_howl_cd = Tuning.HOWL_CD * _pace(s)
+		_howled = 0.0
+		Net.send_event(["ehowl", id, pos])
+		return
+	if _hook_cd <= 0.0 and _boss_calm(s) and _aim_hook(s):
 		return
 	if not at_gen and ahead and d > 85.0 and d < 230.0 and _rush_cd <= 0.0 and _boss_calm(s) and s.arena.sees(pos, goal):
-		state = AIM
-		t = Tuning.ELITE_RUSH_WARN * Tuning.DIFF_QUICK[s.diff]
-		dir = Vector2.from_angle((goal - pos).angle())
-		face = dir.angle()
-		Net.send_event(["btel", 1, pos, dir * Tuning.ELITE_RUSH_SPEED * Tuning.ELITE_RUSH_TIME, t])
-		return
+		return _aim_rush(s, goal, 1.0)
 	var step := s.arena.push(pos) * dt
 	if d > 24.0 and not (at_gen and s.arena.gen_dist(pos) < 1.7):
 		if _tick % 15 == 0 or _flow.is_empty():
 			_flow = s.arena.flow([goal])
 		var to := goal if d < 120.0 and s.arena.sees(pos, goal) else s.arena.next_step(_flow, pos)
-		step += (to - pos).normalized() * Tuning.ELITE_SPEED * Tuning.DIFF_SPEED[s.diff] * (0.5 if slow > 0.0 else 1.0) * dt
+		step += (to - pos).normalized() * Tuning.ELITE_SPEED * (Tuning.ELITE_RAGE_SPEED if rage else 1.0) * Tuning.DIFF_SPEED[s.diff] * (0.5 if slow > 0.0 else 1.0) * dt
 	pos = s.arena.slide(pos, step, 5.0)
+
+func _slam(k: float, s: Sim) -> void:
+	state = SLAM
+	t = Tuning.ELITE_SLAM_WARN * k * Tuning.DIFF_QUICK[s.diff]
+	Net.send_event(["btel", 0, pos, Vector2(Tuning.ELITE_SLAM_RADIUS, 0), t])
+
+func _aim_rush(s: Sim, goal: Vector2, k: float) -> void:
+	state = AIM
+	t = Tuning.ELITE_RUSH_WARN * k * Tuning.DIFF_QUICK[s.diff]
+	dir = Vector2.from_angle((goal - pos).angle())
+	face = dir.angle()
+	Net.send_event(["btel", 1, pos, dir * Tuning.ELITE_RUSH_SPEED * Tuning.ELITE_RUSH_TIME, t])
 
 func _land(s: Sim) -> void:
 	state = WALK
 	_slam_cd = Tuning.ELITE_SLAM_CD * Tuning.DIFF_QUICK[s.diff]
-	Net.send_event(["eslam", pos])
-	for p in s.ps:
-		if p.pos.distance_to(pos) < Tuning.ELITE_SLAM_RADIUS and Skills.wall(s, pos, p.pos) == null:
-			s._hurt(p, Tuning.ELITE_SLAM_DMG)
-	for g: Sim.G in s.gs.duplicate():
-		if g.pos.distance_to(pos) < Tuning.ELITE_SLAM_RADIUS:
-			Skills.damage(s, g, Tuning.ELITE_SLAM_DMG * 3.0)
+	Net.send_event(["eslam", pos, Tuning.ELITE_SLAM_RADIUS])
+	_smash(s, Tuning.ELITE_SLAM_RADIUS, Tuning.ELITE_SLAM_DMG)
 	if s.gen_on and s.arena.gen_dist(pos) < 2.6:
 		s._hit_gen(Tuning.ELITE_GEN)
+
+func _smash(s: Sim, r: float, dmg: int) -> void:
+	for p in s.ps:
+		if p.pos.distance_to(pos) < r and Skills.wall(s, pos, p.pos) == null:
+			s._hurt(p, dmg)
+	for g: Sim.G in s.gs.duplicate():
+		if g.pos.distance_to(pos) < r:
+			Skills.damage(s, g, dmg * 3.0)
 
 func _rush(s: Sim, dt: float) -> void:
 	var move := dir * Tuning.ELITE_RUSH_SPEED * dt
@@ -140,31 +188,166 @@ func _rush(s: Sim, dt: float) -> void:
 			_struck[p.slot] = true
 			s._hurt(p, Tuning.ELITE_RUSH_DMG)
 	if t <= 0.0:
+		var near := _goal(s)
+		if rage and not _again and near != Vector2.INF and near != Arena.GEN and _boss_calm(s):  # nổi điên thì lao thêm một lần
+			_again = true
+			return _aim_rush(s, near, 0.75)
 		_daze(s, Tuning.ELITE_DAZE)
 
 func _daze(s: Sim, time: float) -> void:
 	state = DAZED
 	t = time
-	_rush_cd = Tuning.ELITE_RUSH_CD * Tuning.DIFF_QUICK[s.diff]
+	_again = false
+	_rush_cd = Tuning.ELITE_RUSH_CD * _pace(s)
+
+# ---------- Móc xích ----------
+func _aim_hook(s: Sim) -> bool:
+	var who: Sim.P = null
+	for p in s.ps:
+		var d := p.pos.distance_to(pos)
+		if p.on and p.state == Sim.NORMAL and p.pin == null and p.hook == null and not p.carry and d > Tuning.HOOK_MIN and d < Tuning.HOOK_MAX \
+				and (who == null or d > who.pos.distance_to(pos)) and s.arena.sees(pos, p.pos):
+			who = p
+	if who == null:
+		return false
+	state = HOOK
+	_out = false
+	t = Tuning.HOOK_WARN * Tuning.DIFF_QUICK[s.diff] * (1.2 if s.online() == 1 else 1.0)
+	dir = (who.pos - pos).normalized()
+	face = dir.angle()
+	_hook_cd = Tuning.HOOK_CD * _pace(s)
+	Net.send_event(["btel", 6, pos, dir * (Tuning.HOOK_MAX + 20.0), t])
+	return true
+
+func _throw(s: Sim, dt: float) -> void:
+	if not _out:
+		if t > 0.0:
+			return
+		_out = true
+		_tip = pos
+		t = (Tuning.HOOK_MAX + 20.0) / Tuning.HOOK_SPEED
+		Net.send_event(["echain", id, dir, t])
+		return
+	for k in 2:
+		var next := _tip + dir * Tuning.HOOK_SPEED * dt * 0.5
+		var w := Skills.wall(s, _tip, next)
+		if w:
+			Skills.damage(s, w, 80.0)
+			return _miss()
+		_tip = next
+		if s.arena.is_solid(_tip.x, _tip.y):
+			return _miss()
+		for p in s.ps:
+			if not p.on or p.state != Sim.NORMAL or p.pin or p.hook or p.pos.distance_to(_tip) > 13.0:
+				continue
+			if p.flags & Sim.F_ROLL:
+				Skills.dodged(p)
+				continue
+			if p.grace > 0.0 or Dev.has("god"):
+				continue
+			prey = p
+			p.hook = self
+			taps = 0
+			chain = s.by_team(Tuning.HOOK_HP)
+			state = REEL
+			t = Tuning.HOOK_HOLD
+			if s.job:
+				s.job.drop_part(s, p)
+			Net.send_event(["ehook", id, p.slot])
+			return
+	if t <= 0.0:
+		_miss()
+
+func _miss() -> void:
+	state = DAZED
+	t = 0.9
+
+func _reel(s: Sim) -> void:
+	if prey == null or not prey.on or prey.state != Sim.NORMAL:
+		return let_go(s, 0.6)
+	face = (prey.pos - pos).angle()
+	if prey.pos.distance_to(pos) < 36.0:
+		let_go(s, 0.0)
+		_slam(Tuning.HOOK_SLAM / Tuning.ELITE_SLAM_WARN, s)
+	elif t <= 0.0:
+		let_go(s, 0.8)
+
+## Thả người bị móc. Xích bị phá thì nó choáng.
+func let_go(s: Sim, daze: float) -> void:
+	if prey:
+		prey.hook = null
+		Net.send_event(["eloose", id, prey.slot])
+	prey = null
+	state = DAZED if daze > 0.0 else WALK
+	t = daze
+
+func struggle(s: Sim) -> void:
+	taps += 1
+	if taps >= s.by_team(Tuning.HOOK_TAPS):
+		let_go(s, 1.6)
+
+## Đạn của đồng đội bay cắt qua dây xích.
+func cut(s: Sim, at: Vector2, dmg: float) -> bool:
+	if state != REEL or prey == null or Geometry2D.get_closest_point_to_segment(at, pos, prey.pos).distance_to(at) > 7.0:
+		return false
+	chain -= dmg
+	if chain <= 0.0:
+		Net.send_event(["ecut", at])
+		let_go(s, 1.8)
+	return true
+
+# ---------- Gầm thúc quân và quét ngược ----------
+func _crowd(s: Sim) -> Array:
+	return s.zs.filter(func(z: Sim.Z) -> bool: return z.kind != 5 and z.pos.distance_squared_to(pos) < Tuning.HOWL_RADIUS * Tuning.HOWL_RADIUS)
+
+func _rally(s: Sim) -> void:
+	state = WALK
+	var ids: Array = []
+	for z: Sim.Z in _crowd(s):
+		z.haste = Tuning.HASTE_TIME
+		ids.append(z.id)
+	Net.send_event(["erally", pos, ids])
+
+func _sweep(s: Sim) -> void:
+	Net.send_event(["eslam", pos, Tuning.SPIN_RADIUS])
+	_smash(s, Tuning.SPIN_RADIUS, Tuning.SPIN_DMG)
+	var goal := _goal(s)
+	if goal != Vector2.INF:
+		face = (goal - pos).angle()
+	state = DAZED
+	t = 0.5
 
 func jolt() -> void:
-	if state == WALK:
+	if state == WALK or state == HOWL:
 		state = DAZED
 		t = 0.8
 
 func touch(p: Vector2) -> bool:
 	return absf(p.x - pos.x) < 13.0 and absf(p.y - pos.y) < 10.0
 
-## ang: hướng bay của đạn. Bay cùng hướng với mặt nó nghĩa là bắn vào lưng.
+## ang: hướng bay của đạn. Bay cùng hướng với mặt nó nghĩa là bắn vào lưng. Đã vỡ giáp thì bắn đâu cũng được.
 func from_back(ang: float) -> bool:
-	return absf(angle_difference(ang, face)) < Tuning.ELITE_ARC
+	return rage and not red or absf(angle_difference(ang, face)) < Tuning.ELITE_ARC
 
 func hit(s: Sim, dmg: float) -> void:
 	if hp <= 0.0:
 		return
+	_sore += dmg
+	if state == HOWL:
+		_howled += dmg
+		if _howled >= s.by_team(Tuning.HOWL_BREAK):
+			state = DAZED
+			t = Tuning.HOWL_DAZE
+			Net.send_event(["ehush", pos])
+	elif state == WALK and _sore >= s.by_team(Tuning.SPIN_NEED) and _spin_cd <= 0.0 and not rage and (not red or _kneel_cd > 0.0):
+		_sore = 0.0
+		_spin_cd = Tuning.SPIN_CD * _pace(s)
+		state = SPIN
+		t = Tuning.SPIN_WARN * Tuning.DIFF_QUICK[s.diff]
+		Net.send_event(["btel", 0, pos, Vector2(Tuning.SPIN_RADIUS, 0), t])
 	if red:
 		stagger += dmg
-		if stagger >= s.by_team(Tuning.KNEEL_NEED) and _kneel_cd <= 0.0 and state != RUSH:
+		if stagger >= s.by_team(Tuning.KNEEL_NEED) and _kneel_cd <= 0.0 and not state in [RUSH, REEL]:
 			stagger = 0.0
 			_kneel_cd = Tuning.KNEEL_CD
 			state = DAZED
@@ -177,9 +360,17 @@ func hit(s: Sim, dmg: float) -> void:
 func _lose(s: Sim, dmg: float) -> void:
 	hp -= dmg
 	if hp <= 0.0:
+		if prey:
+			let_go(s, 1.0)
 		s.elite_down(self)
+	elif not rage and (hp < hp_max / crushes + 2.0 if red else hp <= hp_max * Tuning.RAGE_AT):
+		rage = true
+		_rush_cd = minf(_rush_cd, 2.0)
+		Net.send_event(["erage", id, pos, red])
 
 func crush(s: Sim) -> void:
+	if prey:
+		let_go(s, 1.0)
 	state = DAZED
 	t = 2.2
 	Net.send_event(["bclear"])

@@ -26,6 +26,9 @@ var stamps: Array[Vector2] = [] # tầng 2: máy dập nhỏ trên băng chuyề
 const BELT_ROWS := [11, 18, 25, 32]  # tầng 2: mép giữa của 4 băng chuyền
 var bars: Array[Vector2] = []   # tầng 4: các ô bị cổng chắn
 var dark := false
+var notes: Array[Vector2] = []   # tầng 4: chỗ có thể có mảnh giấy ghi mã
+var note_room: Array[int] = []
+var vents: Array[Vector2] = []  # tầng 2: miệng ống của Kẻ tha đồ
 var supply := Vector2.ZERO      # chỗ đồ tiếp tế
 var lift := Rect2()             # thang máy đi tiếp
 var entry := Rect2()            # thang máy vừa tới
@@ -198,6 +201,8 @@ func _line() -> void:  # Dây chuyền: băng chuyền đổi chiều xen kẽ
 	_spot(CAGE, 52, 20)
 	_spot(HOLD, 46, 20)
 	_spot(HOLD, 58, 20)
+	for v: Array in [[8, 9], [55, 9], [31, 13], [8, 23], [56, 24], [27, 30], [16, 38], [54, 33]]:
+		vents.append(Vector2(v[0] + 0.5, v[1] + 0.5) * T)
 	supply = Vector2(32, 24.6) * T
 	for l: Array in [[12, 8], [32, 8.5], [52, 8.5], [12, 22], [32, 22], [52, 22], [12, 36], [32, 34], [52, 34]]:
 		_lamp(l[0], l[1], 0.42, Color("ffd08a"))
@@ -243,7 +248,10 @@ func _cellar() -> void:  # Tầng hầm: phòng nhỏ, hành lang, tối
 		var k: int = [MACHINE, CRATE, RED, BLUE][(p[0] * 3 + p[1]) % 4]
 		_put([[p[0], p[1], k], [p[0] + 1, p[1], k]])
 	_gate([[30, 4], [56, 10], [4, 19], [24, 24], [57, 24], [4, 37], [36, 37], [36, 17], [45, 4], [24, 31]])
-	_spot(SCREEN, 6, 30)
+	# chỗ có thể có mảnh giấy ghi mã, mỗi phòng hai chỗ; phòng số 0 là phòng xuất phát nên không có
+	for n: Array in [[26, 10, 1], [37, 5, 1], [6, 24, 2], [16, 24, 2], [26, 23, 3], [36, 19, 3], [5, 31, 4], [17, 37, 4], [26, 31, 5], [33, 37, 5]]:
+		notes.append(Vector2(n[0] + 0.5, n[1] + 0.5) * T)
+		note_room.append(n[2])
 	_spot(PAD, 38, 18)
 	_spot(STATION, 56, 4)
 	_spot(STATION, 56, 17)
@@ -286,6 +294,16 @@ func spots_of(kind: int) -> Array[Vector2]:
 # ---------- Truy vấn ----------
 func cell(p: Vector2) -> int:
 	return clampi(int(p.y / T), 0, H - 1) * W + clampi(int(p.x / T), 0, W - 1)
+
+## Chỗ đủ rộng cho Boss đứng, gần `p` nhất.
+func roomy(p: Vector2) -> Vector2:
+	var best := boss_at
+	for c in W * H:
+		var q := cell_pos(c)
+		if not _big_hit(q) and spots.all(func(x: Array) -> bool: return q.distance_to(x[1]) > 15.0):
+			if q.distance_squared_to(p) < best.distance_squared_to(p):
+				best = q
+	return best
 
 func cell_pos(c: int) -> Vector2:
 	return Vector2((c % W) * T + 8, (c / W) * T + 10)

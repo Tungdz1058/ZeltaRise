@@ -53,6 +53,17 @@ func _depot() -> void:
 		seen[Mission.new(s).loud] = true
 	ok(seen.size() == 3, "Cầu dao hú còi là ngẫu nhiên")
 
+## Người thứ i giữ phím và bám theo bánh răng.
+func hold_gear(s: Sim, i: int, time: float) -> void:
+	for k in int(time * 60.0):
+		if s.job.out:
+			break
+		s.ps[i].pos = s.job.gear
+		s.ps[i].flags = Sim.F_USE | Sim.F_MOVE
+		s.ps[i].jolt = 0.0
+		s.step(1.0 / 60.0)
+	s.ps[i].flags = 0
+
 ## Đặt món k ra và đưa vào tay người 0.
 func fetch(s: Sim, kind: int) -> void:
 	var p := s.ps[0]
@@ -69,10 +80,10 @@ func fetch(s: Sim, kind: int) -> void:
 			s.ps[0].flags = 0
 			s.ps[1].flags = 0
 		Mission.GEAR:
-			p.pos = s.job.gear
-			s.act(0, ["grab"])
+			hold_gear(s, 0, 2.0)
 			return
 		Mission.BOARD:
+			s.job.lives = 1
 			s.harm(s.job.thief, 99999, 0, 0.0, s.job.thief.pos)
 			run(s, 0.05)
 	for d: Array in s.drops.values():
@@ -133,8 +144,16 @@ func _line() -> void:
 			break
 	ok(heard("lostgear") == 1 and not s.job.out, "Không chụp kịp thì bị nghiền, món khác trôi ra")
 	s.zs.clear()
+	hold_gear(s, 0, 0.6)
+	ok(not p.carry and s.job.grab > 0.4 and p.duty > 0.0, "Giữ phím chưa đủ lâu thì chưa gỡ được bánh răng")
+	run(s, 0.1)
+	ok(s.job.grab == 0.0, "Nhả phím thì mất tiến độ")
+	hold_gear(s, 0, 0.6)
+	hold_gear(s, 1, 0.8)
+	ok(not s.job.out, "Đổi người giữa chừng thì phải gỡ lại từ đầu")
+	run(s, 0.1)
 	fetch(s, Mission.GEAR)
-	ok(p.carry, "Chụp được bánh răng thì cầm luôn")
+	ok(p.carry, "Giữ đủ lâu thì cầm luôn")
 	p.pos = bench
 	run(s, 0.1)
 	s.job.order[2] = Mission.BOARD
@@ -146,8 +165,21 @@ func _line() -> void:
 		q.pos = Vector2(570, 330)
 	run(s, 3)
 	ok(z.kind == 5 and s._to_player(z.pos) > 130.0, "Zombie tha đồ chạy trốn người chơi")
+	s.zs = [z] as Array[Sim.Z]
+	s.surge = 0
+	for i in Tuning.THIEF_LIVES - 1:
+		z = s.job.thief
+		s.harm(z, 99999, 0, 0.0, z.pos)
+		ok(z.hp > 0 and s.job.dash != Vector2.INF, "Mất một phần máu thì nó lao vào ống, không chết")
+		var left := z.hp
+		s.harm(z, 99999, 0, 0.0, z.pos)
+		ok(z.hp == left, "Đang lao vào ống thì không bắn được")
+		run(s, 6)
+		ok(s.job.thief != null and s.job.thief != z and heard("dive") == i + 1, "Nó ló ra ở ống khác")
+	ok(s.zs.size() > 3, "Mỗi lần chui ống gọi thêm zombie")
+	z = s.job.thief
 	s.harm(z, 99999, 0, 0.0, z.pos)
-	ok(s.drops.values().any(func(d: Array) -> bool: return d[0] == 5), "Hạ nó thì rơi bảng mạch")
+	ok(s.drops.values().any(func(d: Array) -> bool: return d[0] == 5), "Lần cuối thì chết, rơi bảng mạch")
 	for d: Array in s.drops.values():
 		if d[0] == 5:
 			p.pos = d[1]
@@ -178,6 +210,7 @@ func _line() -> void:
 	e.hit(s, 9999)
 	ok(e.hp == e.hp_max and e.state == Elite.DAZED and heard("kneel") == 1, "Súng không làm nó mất máu, chỉ làm nó khuỵu")
 	e._kneel_cd = 9.0
+	e._spin_cd = 9.0
 	e.state = Elite.WALK
 	e.hit(s, 9999)
 	ok(e.state == Elite.WALK, "Không làm nó khuỵu liên tục được")
@@ -256,8 +289,20 @@ func _engine() -> void:
 	ok(s.job.wave == 1 and s.job.lull > 9.0 and s.hold == Tuning.WAVE_TIME[1] and heard("lull") == 1, "Hết đợt 1: nghỉ 10 giây, đợt 2 tính giờ lại từ đầu")
 	s.zs.clear()
 	s.gen.hp = 500
-	run(s, Tuning.LULL + 0.1)
-	ok(heard("wave") == 1 and s.gen.hp > 650, "Lúc nghỉ máy tự hồi một phần, hết nghỉ thì tới đợt 2")
+	run(s, 2)
+	ok(s.gen.hp == 500.0, "Lúc nghỉ máy không tự hồi")
+	for i in 2:
+		s.ps[i].pos = Arena.GEN + Vector2(-40 + i * 80, 0)
+		s.ps[i].flags = Sim.F_USE
+		s.ps[i].jolt = 0.0
+		s.ps[i].chr = Skills.FORT
+	run(s, 2)
+	ok(absf(s.gen.hp - 500.0 - Tuning.FIX_RATE * Tuning.PRESS_FIX * 2.0) < 2.0, "Hai người cùng sửa cũng chỉ tính một người")
+	run(s, Tuning.LULL - 3.9)
+	s.ps[0].flags = 0
+	s.ps[1].flags = 0
+	ok(heard("wave") == 1 and s.gen.hp > 650 and s.gen.hp < 800, "Sửa cả đợt nghỉ được khoảng một phần tư, rồi tới đợt 2")
+	far(s, 0)
 	s.job._overs = 0
 	s.hold = Tuning.WAVE_TIME[1] * 0.6
 	run(s, 0.1)
@@ -269,6 +314,7 @@ func _engine() -> void:
 	s.job.over = 0.05
 	run(s, 0.1)
 	ok(s.gen.hp < hp * 0.75 and s.phase == Sim.PLAY and s.job.over < 0.0, "Không vặn kịp: máy mất máu")
+	s.job._overs = 9
 	s.job.overload(s)
 	ok(s.job.valve != was, "Lần sau là van khác")
 	var p := s.ps[0]
@@ -286,6 +332,18 @@ func _engine() -> void:
 	run(s, Tuning.VENT_NEED[3])
 	ok(s.job.over < 0.0 and heard("vented") == 1, "Vặn đủ lâu thì xả được áp")
 	p.flags = 0
+	s.job.overload(s, true)
+	ok(s.job.valve2 >= 0 and s.job.valve2 != s.job.valve, "Lần cuối của đội đông: hai van khác nhau cùng sáng")
+	for i in 2:
+		s.ps[i].pos = s.arena.spots_of(Arena.VALVE)[[s.job.valve, s.job.valve2][i]] + Vector2(0, 16)
+	s.ps[0].flags = Sim.F_USE
+	run(s, Tuning.VENT_NEED[3] + 0.1)
+	ok(s.job.valve < 0 and s.job.over > 0.0, "Mới vặn một van thì chưa xong")
+	s.ps[0].flags = 0
+	s.ps[1].flags = Sim.F_USE
+	run(s, Tuning.VENT_NEED[3] + 0.1)
+	s.ps[1].flags = 0
+	ok(s.job.over < 0.0 and heard("vented") == 2, "Vặn đủ hai van thì xả được áp")
 	s.job.wave = 2
 	s.job._overs = 9
 	s.hold = Tuning.FINALE - 0.1
@@ -294,6 +352,9 @@ func _engine() -> void:
 	s.surge = 0
 	s.elites[0].pos = Arena.GEN + Vector2(44, 0)
 	s.elites[0].t = 0.0
+	s.elites[0]._howl_cd = 99.0
+	s.elites[0]._hook_cd = 99.0
+	s.elites[0]._rush_cd = 99.0
 	for q in s.ps:
 		q.pos = Vector2(100, 650)
 	s.gen.hp = s.gen.hp_max
@@ -310,6 +371,19 @@ func _cellar() -> void:
 	var s := floor_at(4, 4)
 	var p := s.ps[0]
 	Dev.a["god"] = "1"
+	ok(s.job.papers.size() == 2 and s.arena.note_room[s.job.papers[0]] != s.arena.note_room[s.job.papers[1]], "Đội đông: mã xé hai nửa ở hai phòng khác nhau")
+	var walk := s.arena.flow([s.arena.starts[0]])
+	ok(s.arena.notes.all(func(v: Vector2) -> bool: return walk[s.arena.cell(v)] < 9999), "Chỗ nào có giấy cũng đi tới được trước khi mở cổng")
+	var lone := floor_at(1, 4)
+	ok(lone.job.papers.size() == 1, "Một mình: một tờ nguyên")
+	s = floor_at(4, 4)
+	p = s.ps[0]
+	run(s, Tuning.NOTE_HINT + 0.2)
+	ok(s.job.hint and heard("mc") >= 1, "Tìm lâu quá thì có gợi ý")
+	p.pos = s.arena.notes[s.job.papers[1]]
+	run(s, 0.1)
+	ok(s.job.found == 2 and heard("note") == 1 and not s.job.hint, "Tới gần thì đọc được nửa đó")
+	s.surge = 0
 	s.act(0, ["code", s.job.code])
 	ok(not s.job.opened, "Đứng xa bàn phím thì không nhập được")
 	p.pos = s.arena.spots_of(Arena.PAD)[0] + Vector2(0, 16)
@@ -327,13 +401,13 @@ func _cellar() -> void:
 	ok(s.job.wiring[0] and not s.job.wired[0], "Nối dây xong thì trạm mới bắt đầu khởi động")
 	run(s, 5)
 	var w: float = s.job.warm[0]
-	ok(w > 0.2 and s.zs.size() > 5 and p.duty > 0.0, "Có người trong vòng sáng: trạm khởi động, zombie kéo tới")
+	ok(w > 0.2 and s.zs.size() > 5 and p.duty > 0.0 and heard("rush") == 1, "Có người trong vòng sáng: trạm khởi động, đợt dồn đầu tiên ùa tới")
 	p.pos = s.arena.supply
 	run(s, 2)
 	ok(absf(s.job.warm[0] - w) < 0.02, "Rời vòng sáng thì thanh khởi động dừng lại, không tụt")
 	p.pos = s.arena.spots_of(Arena.STATION)[0] + Vector2(0, 16)
 	run(s, Tuning.WARM_TIME[3])
-	ok(s.job.wired[0] and heard("online") == 1, "Đủ 20 giây thì trạm chạy hẳn")
+	ok(s.job.wired[0] and heard("online") == 1 and heard("rush") == 3, "Đủ 20 giây thì trạm chạy hẳn, có đủ 3 đợt dồn")
 	s.zs.clear()
 	p.pos = s.arena.spots_of(Arena.STATION)[1] + Vector2(0, 16)
 	run(s, 0.6)
@@ -342,6 +416,7 @@ func _cellar() -> void:
 	run(s, Tuning.WARM_TIME[3] + 0.5)
 	ok(s.job.wired[1] and s.phase == Sim.PLAY, "Cả hai trạm chạy, còn zombie thì chưa xong")
 	s.surge = 0
+	s.rush.clear()
 	s.zs.clear()
 	s.elites.clear()
 	run(s, 0.1)
@@ -422,9 +497,114 @@ func _elite() -> void:
 	run(s, 0.3)
 	back -= e.hp
 	ok(front > 0.0 and back > front * 10.0, "Bắn vào lưng mạnh hơn hẳn bắn vào mặt")
+	_elite_skills()
 	var pc := s.ps[1].pc
 	e.hit(s, 99999)
 	ok(s.elites.is_empty() and heard("edead") == 1 and s.ps[1].pc > pc, "Hạ Kẻ bọc thép thì cả đội có tiền")
+
+## Kẻ bọc thép đứng ở `at`, không ra đòn nào khác.
+func tough(k: int) -> Sim:
+	var s := make(k)
+	far(s, 0)
+	var e := Elite.new(s, Vector2(500, 300))
+	s.elites.append(e)
+	e.state = Elite.WALK
+	e._slam_cd = 99.0
+	e._rush_cd = 99.0
+	e._hook_cd = 99.0
+	e._howl_cd = 99.0
+	ev.clear()
+	return s
+
+func _elite_skills() -> void:
+	var s := tough(4)
+	var e := s.elites[0]
+	var p := s.ps[0]
+	ok(e.hp_max == 7000.0 and tough(1).elites[0].hp_max == 1500.0, "Máu theo số người: 1500 khi một mình, 7000 khi 4 người")
+	p.pos = Vector2(660, 300)
+	e._hook_cd = 0.0
+	run(s, 0.1)
+	ok(e.state == Elite.HOOK and p.hook == null, "Móc xích có báo trước")
+	run(s, 1.3)
+	ok(p.hook == e and e.state == Elite.REEL and heard("ehook") == 1, "Đứng yên trên đường xích thì bị móc")
+	s.ps[1].pos = Vector2(580, 340)
+	for i in 5:
+		s.ps[1].heat = 0.0
+		s.shoot(1, s.ps[1].pos, -PI / 2)
+		run(s, 0.12)
+	ok(p.hook == null and e.state == Elite.DAZED and heard("ecut") == 1, "Đồng đội bắn đứt xích thì được thả, nó choáng")
+	s = tough(1)
+	e = s.elites[0]
+	p = s.ps[0]
+	p.pos = Vector2(660, 300)
+	e._hook_cd = 0.0
+	run(s, 1.6)
+	ok(p.hook == e, "Một mình cũng bị móc")
+	for i in Tuning.HOOK_TAPS[0]:
+		s.act(0, ["struggle"])
+	ok(p.hook == null and e.state == Elite.DAZED, "Bấm liên tục thì tự thoát")
+	s = tough(4)
+	e = s.elites[0]
+	p = s.ps[0]
+	p.pos = Vector2(660, 300)
+	p.flags = Sim.F_ROLL
+	e._hook_cd = 0.0
+	run(s, 1.8)
+	ok(p.hook == null and heard("ehook") == 0, "Lăn qua thì xích không móc được")
+	p.flags = 0
+	e.state = Elite.WALK
+	e._hook_cd = 0.0
+	run(s, 1.6)
+	p.pos = e.pos + Vector2(30, 0)
+	run(s, 0.1)
+	ok(p.hook == null and e.state == Elite.SLAM, "Kéo tới nơi thì thả ra và đập ngay")
+	s = tough(4)
+	e = s.elites[0]
+	e._howl_cd = 0.0
+	for i in 5:
+		zed(s, Vector2(500 + i * 6, 380))
+	run(s, 0.1)
+	ok(e.state == Elite.HOWL, "Có bầy ở gần thì nó gầm")
+	run(s, Tuning.HOWL_TIME + 0.1)
+	ok(s.zs.any(func(z: Sim.Z) -> bool: return z.haste > 0.0) and heard("erally") == 1, "Gầm xong thì zombie quanh đó chạy nhanh hơn")
+	e.state = Elite.HOWL
+	e.t = 9.0
+	e._howled = 0.0
+	e.hit(s, Tuning.HOWL_BREAK[3] + 1.0)
+	ok(e.state == Elite.DAZED and heard("ehush") == 1, "Bắn đủ vào lưng lúc gầm thì ngắt được")
+	s = tough(4)
+	e = s.elites[0]
+	p = s.ps[0]
+	e.hit(s, Tuning.SPIN_NEED[3] + 1.0)
+	p.pos = e.pos - Vector2.from_angle(e.face) * 50.0
+	p.grace = 0.0
+	ok(e.state == Elite.SPIN, "Ăn nhiều đạn vào lưng thì gồng để quét ngược")
+	run(s, Tuning.SPIN_WARN + 0.1)
+	ok(p.hp < p.max_hp, "Đứng lì sau lưng thì bị quét trúng")
+	s = tough(4)
+	e = s.elites[0]
+	ok(not e.from_back(e.face + PI), "Trước khi nổi điên thì mặt trước chặn đạn")
+	e.hit(s, e.hp_max * 0.61)
+	ok(e.rage and heard("erage") == 1 and e.from_back(e.face + PI), "Còn 40% máu: nổi điên, vỡ giáp")
+	s.ps[0].pos = Vector2(620, 300)
+	e.state = Elite.WALK
+	e.face = 0.0
+	e._rush_cd = 0.0
+	var rushes := 0
+	var was := e.state
+	for i in 60 * 4:
+		s.ps[0].grace = 9.0
+		s.step(1.0 / 60.0)
+		rushes += 1 if e.state == Elite.RUSH and was != Elite.RUSH else 0
+		was = e.state
+	ok(rushes == 2, "Nổi điên thì lao hai lần liên tiếp")
+	s = tough(4)
+	e = s.elites[0]
+	e.make_red(s)
+	e.crush(s)
+	ok(not e.rage, "Con đỏ: mới dập một lần thì chưa nổi điên")
+	e.crush(s)
+	ok(e.rage and not e.from_back(e.face + PI), "Con đỏ: còn một lần dập thì nổi điên, giáp vẫn chặn đạn")
 
 func _diff() -> void:
 	Net.mode = Net.HOST
@@ -452,7 +632,7 @@ func _diff() -> void:
 
 func _mc() -> void:
 	var need := ["rest0", "rest1", "rest2", "rest3", "rest4", "go1", "go2", "go3", "go4", "go5", "siren", "call", "cage", "gear", "board", "carry1", "carry2", "carry3", "fit", "elite2", "card",
-		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win"]
+		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "over2", "hint4", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win"]
 	ok(need.all(func(k: String) -> bool: return MC.LINES.has(k)) and MC.LINES.size() == need.size(), "Mọi lời MC được gọi đều có thoại")
 	var fine := true
 	for k: String in MC.LINES:
