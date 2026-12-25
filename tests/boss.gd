@@ -381,6 +381,51 @@ func _moves() -> void:
 	b.pos = Vector2(520, 500)
 	ok(not b._crouch(s), "Có người chờ ở cần kéo thì Boss không nhảy phá")
 
+	_unstuck()
+
+## Hóa điên mà người chơi nấp sau vật cản: Boss không được húc mãi một chỗ.
+func _unstuck() -> void:
+	Dev.a["god"] = "1"
+	var most := 0
+	var rushes := 0
+	var far_from := 0
+	for at: Vector2 in fight(1).arena.spots_of(Arena.POLE_AT) + [Vector2(416, 112), Vector2(608, 112), Vector2(160, 336), Vector2(864, 336)]:
+		for side: Vector2 in [Vector2(0, 90), Vector2(110, 0), Vector2(-110, 0), Vector2(70, 80)]:
+			var s := fight(1)
+			var b := s.boss
+			b.stage = 3
+			b.open = 1.0
+			b.armor = 0.0
+			b._charge_cd = 0.0
+			b.pos = s.arena.roomy(at + side)
+			s.ps[0].pos = s.arena.roomy(at - side)
+			ev.clear()
+			var last := Vector2.INF
+			var same := 0
+			var was := b.state
+			for i in 60 * 40:
+				var n0 := heard("bcrash")
+				s.step(1.0 / 60.0)
+				rushes += 1 if b.state == Brute.CHARGE and was != Brute.CHARGE else 0
+				was = b.state
+				if heard("bcrash") > n0:
+					same = same + 1 if last.distance_to(b.pos) < 30.0 else 1
+					last = b.pos
+					most = maxi(most, same)
+			far_from += 1 if b.pos.distance_to(s.ps[0].pos) > 160.0 else 0
+	ok(most <= 1, "Hóa điên: không đâm hai lần liền vào cùng một chỗ")
+	ok(far_from == 0, "Hóa điên: vật cản nào nó cũng vòng qua được để tới người chơi")
+	var o := fight()
+	far(o, 1)
+	o.boss.stage = 3
+	o.boss.open = 1.0
+	o.boss.pos = Vector2(350, 420)
+	o.ps[1].pos = Vector2(620, 420)
+	o.boss._charge_cd = 0.0
+	run(o, 0.2)
+	ok(o.boss.state == Brute.AIM, "Đường trống thì hóa điên vẫn lao như thường")
+	Dev.a.erase("god")
+
 func _money() -> void:
 	var s := make(4)
 	var z := zed(s, Vector2(700, 305))

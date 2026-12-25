@@ -152,6 +152,7 @@ func _draw_hud() -> void:
 	_txt(Vector2(s.x - 208, y - 65), "%d PC" % mine[0], 17, Color("f0c04a"))
 	_good(7, Vector2(s.x - 128, y - 84), 24)
 	_txt(Vector2(s.x - 100, y - 65), "%d TF" % game.bank.tf, 17, Color("6fb7e8"))
+	_txt(Vector2(28, 20), "v" + Door.version(), 13, UI.DIM)
 	# Góc phải dưới: đạn
 	if game.reload_t > 0.0:
 		_txt(Vector2(s.x - 260, y - 24), "Đang nạp đạn", 20, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 230)

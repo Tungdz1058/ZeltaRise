@@ -156,7 +156,7 @@ func _walk(s: Sim, dt: float) -> void:
 		d = goal.distance_to(pos)
 	elif _leap_cd <= 0.0 and _elite_calm(s) and _crouch(s):
 		return
-	if d > Tuning.BOSS_CHARGE_MIN and d < 420.0 and _charge_cd <= 0.0 and _elite_calm(s) and s.arena.sees_big(pos, goal):
+	if d > Tuning.BOSS_CHARGE_MIN and d < 420.0 and _charge_cd <= 0.0 and _elite_calm(s) and s.arena.sees_big(pos, goal) and not _fenced(s, goal):
 		state = AIM
 		t = Tuning.BOSS_CHARGE_WARN * quick()
 		dir = (_ahead(s, goal) - pos).normalized()
@@ -185,6 +185,15 @@ func _baited(s: Sim) -> Vector2:
 			if poles[i] and Geometry2D.get_closest_point_to_segment(at[i], pos, p.pos).distance_to(at[i]) < Tuning.POLE_RADIUS * 0.6 and at[i].distance_to(p.pos) < d:
 				return p.pos
 	return Vector2.INF
+
+## Giai đoạn 3: có cột điện chắn giữa đường thì nó đi vòng, không lao đầu vào. Hai giai đoạn đầu vẫn dụ được.
+func _fenced(s: Sim, to: Vector2) -> bool:
+	if stage < 3:
+		return false
+	for at in s.arena.spots_of(Arena.POLE_AT):
+		if Geometry2D.get_closest_point_to_segment(at, pos, to).distance_to(at) < Tuning.POLE_RADIUS + 4.0:
+			return true
+	return false
 
 ## Kẻ bọc thép đang lao thì Boss đợi, để không ai phải né hai cú lao một lúc.
 func _elite_calm(s: Sim) -> bool:
@@ -350,8 +359,10 @@ func _daze(time: float) -> void:
 	t = time
 	Net.send_event(["bclear"])
 
+## Đâm phải vật cản thì hết chuỗi lao, để nó không húc mãi một chỗ.
 func _crash(time: float) -> void:
-	_rest_charge()
+	_combo = 0
+	_charge_cd = Tuning.BOSS_CHARGE_CD[stage - 1] * quick()
 	_daze(time)
 	Net.send_event(["bcrash", pos])
 

@@ -1,4 +1,6 @@
-# ZeltaRise 0.8
+# ZeltaRise 0.8.1
+
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.8.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -97,7 +99,7 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 
 1. **Cột điện.** Đứng sao cho cột điện nằm giữa bạn và Boss, cách Boss một đoạn: nó sẽ ưu tiên lao vào bạn. Khi vùng đỏ dài hiện ra thì lăn sang bên. Trúng cột thứ nhất giáp nứt, trúng cột thứ hai giáp vỡ và lộ lõi 12 giây. Hết 2 cột thì tới hộp điện chơi canh kim để hồi lại, chỉ được một lần.
 2. **Container.** Cột điện hỏng hẳn. Đứng ở cần kéo phía xa để Boss đi ngang qua ô đánh dấu ở giữa sân. Ô chuyển xanh thì bấm E. Trúng 2 lần thì giáp bể hẳn, Boss choáng và lộ lõi 12 giây.
-3. **Hóa điên.** Boss mất giáp đến hết trận, nhanh hơn và lao 2 lần liên tiếp. Bắn được càng nhiều ở hai giai đoạn đầu thì giai đoạn này càng dễ.
+3. **Hóa điên.** Boss mất giáp đến hết trận, nhanh hơn và lao tối đa 3 lần liên tiếp, đâm phải vật cản thì dừng chuỗi. Bắn được càng nhiều ở hai giai đoạn đầu thì giai đoạn này càng dễ.
 
 Đầu giai đoạn 2 có một **Kẻ bọc thép** ra cùng. Bắn vào lưng nó, hoặc dụ nó vào ô container: trúng thì mất nửa máu.
 

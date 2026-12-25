@@ -21,6 +21,11 @@ func _ready() -> void:
 	_root.custom_minimum_size.x = 760
 	_root.add_theme_constant_override("separation", 12)
 	cc.add_child(_root)
+	var ver := UI.label("Phiên bản %s" % Door.version(), 16, UI.DIM)
+	ver.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
+	ver.grow_horizontal = GROW_DIRECTION_BEGIN
+	ver.grow_vertical = GROW_DIRECTION_BEGIN
+	add_child(ver)
 	Net.joined_lobby.connect(_lobby)
 	Net.roster_changed.connect(func() -> void:
 		if Net.mode != Net.OFF:

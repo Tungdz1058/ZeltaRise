@@ -1,5 +1,24 @@
 # Nhật ký thay đổi
 
+## 0.8.1 (2026-12-25): Vá lỗi Boss kẹt khi hóa điên, hiện số phiên bản
+
+### Thêm
+- Số phiên bản ở góc phải dưới màn hình chính và góc trái trên trong trận, để biết ngay đang chạy bản nào.
+- 3 bài kiểm tra cho lỗi Boss kẹt.
+
+### Sửa
+- **Boss hóa điên không còn húc liên tục vào một chỗ.** Đâm phải vật cản thì hết chuỗi lao, choáng xong nó đi bộ vòng qua.
+- **Boss hóa điên không lao vào cột điện chắn giữa đường** mà đi vòng. Giai đoạn 1 và 2 giữ nguyên, vẫn dụ được nó vào cột.
+
+### Xóa
+- Không có.
+
+### Cách sử dụng
+- Giải nén vào một thư mục mới và xóa thư mục bản cũ. Mở game, góc phải dưới phải ghi "Phiên bản 0.8.1".
+
+### Lưu ý
+- Cả nhóm cần cùng bản 0.8.1. File lưu cũ vẫn dùng được.
+
 ## 0.8.0 (2026-12-25): Tinh anh có kỹ năng, Boss có đòn mới, bốn tầng áp lực hơn
 
 ### Thêm
