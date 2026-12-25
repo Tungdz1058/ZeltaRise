@@ -23,7 +23,7 @@ func think() -> Dictionary:
 	var mash := _tap > 0.14  # người thật bấm khoảng 7 lần mỗi giây
 	if mash:
 		_tap = 0.0
-	var o := {"move": Vector2.ZERO, "aim": g.aim, "shoot": false, "dodge": false, "reload": false, "use": false, "tap": false, "skill": false, "nade": false}
+	var o := {"move": Vector2.ZERO, "aim": g.aim, "shoot": false, "dodge": false, "reload": false, "use": false, "tap": false, "skill": false, "nade": false, "gun": -1, "trap": -1}
 	if me_pinned():
 		o.tap = mash
 		return o
@@ -56,7 +56,7 @@ func think() -> Dictionary:
 			_seen = near
 		_lock -= g.get_process_delta_time()
 		_err = lerpf(_err, randf_range(-0.5, 0.5) * _clumsy, 0.06)
-		if near and (_lock > 0.0 or bd > 205.0):
+		if near and (_lock > 0.0 or bd > minf(205.0, _range() * 0.9)):
 			near = null
 	for w: EliteView in g.elites.values():
 		var d := w.position.distance_to(g.pos)
@@ -64,12 +64,18 @@ func think() -> Dictionary:
 			push += (g.pos - w.position) / maxf(d, 1) * (75.0 - d) / 25.0
 	if g.boss and g.phase == Sim.PLAY and not Dev.has("idle"):
 		return _fight(o, bd, push)
-	if near and bd < 240.0 and not Dev.has("idle"):
+	if g.phase == Sim.PLAY:
+		o.gun = _best_gun(bd, false)
+		if bd < 110.0 and bd > 50.0 and _t % 90 == 0 and not Dev.has("gun"):
+			for i: int in [Items.SPIKE, Items.MINE]:
+				if g.my_bag().bag[i] > 0:
+					o.trap = i
+	if near and bd < minf(240.0, _range()) and not Dev.has("idle"):
 		o.aim = (near.node.position - g.pos).angle() + (_err if _human else randf_range(-0.06, 0.06))
 		o.shoot = true
 	elif not Dev.has("idle"):  # không có zombie gần thì bắn Kẻ bọc thép, cố nhắm lúc nó quay lưng
 		for w: EliteView in g.elites.values():
-			if w.position.distance_to(g.pos) < 230.0 and g.arena.sees(g.pos, w.position):
+			if w.position.distance_to(g.pos) < minf(230.0, _range()) and g.arena.sees(g.pos, w.position):
 				o.aim = (w.position - g.pos).angle()
 				o.shoot = true
 	if bd < 95.0 and me.ready_skill() and not Dev.has("idle") and _t % 30 == 0:
@@ -84,14 +90,20 @@ func think() -> Dictionary:
 	if goal != Vector2.INF and goal.distance_to(g.pos) < 20.0:
 		o.use = true
 		return o
-	if goal == Vector2.INF and g.mag + g.reserve < 20:  # sắp hết đạn thì đi nhặt, dù ở xa
+	if goal == Vector2.INF and g.low_ammo():  # sắp hết đạn thì đi nhặt, dù ở xa
 		for s: Sprite2D in g.drops.values():
 			if s.frame == 0 and (goal == Vector2.INF or s.position.distance_to(g.pos) < goal.distance_to(g.pos)):
 				goal = s.position
 	if goal == Vector2.INF:
 		for s: Sprite2D in g.drops.values():
-			if s.position.distance_to(g.pos) < 160.0 and s.frame < 5 and not (s.frame == 2 and me.marks & Skills.M_CORE):
+			if s.position.distance_to(g.pos) < 160.0 and (s.frame < 5 or s.frame >= Sim.D_MAT and s.frame < Sim.D_CRATE) and not (s.frame == 2 and me.marks & Skills.M_CORE):
 				goal = s.position
+		for s: Sprite2D in g.drops.values():
+			if goal == Vector2.INF and s.frame == Sim.D_CRATE and s.position.distance_to(g.pos) < 200.0 and bd > 70.0:
+				goal = s.position
+		if g.use_target() == "crate":
+			o.tap = _t % 20 == 0
+			return o
 		if g.use_target() == "core":
 			o.use = true
 			return o
@@ -161,7 +173,7 @@ func think() -> Dictionary:
 
 ## Mình đang có việc phải làm, không được bỏ đi đánh tinh anh.
 func _busy(goal: Vector2) -> bool:
-	return g.mine().marks & Skills.M_CARRY or g.phase != Sim.PLAY or g.round_no == 2 and g.aux[0] >= 1 and _mine_to_do(goal) or g.round_no == 4 or g.defending() and g.aux[1] > 0 or g.mag + g.reserve < 20
+	return g.mine().marks & Skills.M_CARRY or g.phase != Sim.PLAY or g.round_no == 2 and g.aux[0] >= 1 and _mine_to_do(goal) or g.round_no == 4 or g.defending() and g.aux[1] > 0 or g.low_ammo()
 
 ## Thứ tự gần một chỗ so với đồng đội: 0 là gần nhất.
 func _rank(at: Vector2) -> int:
@@ -300,14 +312,47 @@ func _cellar_goal(o: Dictionary, bd: float) -> Vector2:
 			return _beside(at[k])
 	return Vector2.INF
 
+## Tầm bắn của khẩu đang cầm.
+func _range() -> float:
+	var k: int = g.guns[g.gi]
+	return Tuning.G_SPEED[k] * Tuning.G_LIFE[k] * 0.92
+
+## Khẩu hợp nhất trong hai khẩu đang mang: gần thì shotgun, vừa thì tiểu liên, giáp và lõi thì súng ngắm.
+func _best_gun(d: float, tough: bool) -> int:
+	if g.reload_t > 0.0 and d > 55.0:  # đang nạp dở thì nạp cho xong
+		return -1
+	var best := -1
+	var top := -1.0
+	for k in 2:
+		var x: int = g.guns[k]
+		if x < 0 or g.mags[k] + g.spare(x) == 0:
+			continue
+		var v: float = [2.0, 1.2, 1.0, 3.0][x] if tough else [2.0, 3.0 if d < 95.0 else 0.5, 2.5 if d < 190.0 else 1.0, 1.0][x]
+		v += 0.9 if k == g.gi else 0.0
+		if v > top:
+			top = v
+			best = k
+	return best
+
 func _shop() -> void:
 	var me := g.mine()
 	var b := g.my_bank()
+	if not Dev.has("gun") and not Dev.has("plain"):  # có tiền thì chế súng thứ hai trước, rồi balo, bẫy
+		var d := g.my_bag()
+		var list: Array = [] if g.guns[1] >= 0 else [1 + (Net.my_slot + g.round_no) % 3]
+		if g.guns[1] >= 0 and me.medkits > 1:
+			list = [8, 9, 4 + g.guns[1]]
+		for r: int in list:
+			var c := Items.cost(r, me.chr, d.pack)
+			var top: int = Tuning.TRAP_MAX if r > 7 else int(Tuning.G_RESERVE[r - 4] * 0.7) if r > 3 else 1
+			var i := r + (Items.GUN if r < 4 else Items.AMMO - 4 if r < 8 else Items.SPIKE - 8)
+			if d.bag[i] < top and b[0] >= c[0] and d.bag[0] >= c[1] and d.bag[1] >= c[2] and d.bag[2] >= c[3]:
+				return Net.act(["craft", r])
 	var order := [Bank.MEDKIT, Bank.ARMOR, Bank.NADE] if me.medkits < 2 else [Bank.ARMOR, Bank.NADE, Bank.MEDKIT]
 	for i: int in order:
-		if b[0] >= Bank.cost(me.chr, i) and not Bank.full(i, me.medkits, b[1], b[2]):
+		if b[0] >= Bank.cost(me.chr, i) and not Bank.full(i, me.medkits, b[1], b[2], b[3]):
 			return Net.act(["buy", i])
-	for u in 3:
+	for u in 3:  # không cần nâng kho
 		var lv: int = g.bank.upg[u]
 		if lv < Tuning.UPG_COST[u].size() and g.bank.tf >= Tuning.UPG_COST[u][lv]:
 			if not Net.my_slot in g.bank.votes[u]:
@@ -328,8 +373,9 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 			if v.node.position.distance_to(g.pos) <= near_d + 1.0:
 				tgt = v.node.position - g.pos
 	_err = lerpf(_err, randf_range(-0.4, 0.4) * _clumsy, 0.06)
+	o.gun = _best_gun(near_d, near_d >= 70.0)
 	o.aim = tgt.angle() + (_err * 0.6 if _human else 0.0)
-	o.shoot = d < 330.0 and (near_d < 70.0 or g.arena.sees(g.pos, g.boss.position))
+	o.shoot = (d < minf(330.0, _range()) or near_d < 70.0) and (near_d < 70.0 or g.arena.sees(g.pos, g.boss.position))
 	o.nade = g.my_bank()[2] > 0 and d < 150.0 and d > 80.0 and _t % 50 == 0
 	o.skill = me.ready_skill() and d < 170.0 and _t % 30 == 0
 	for a: Actor in g.actors.values():
@@ -349,11 +395,11 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 			return o
 		if spot.distance_to(g.pos) > 5.0:
 			mv += _toward(spot) * 1.4
-	elif g.mag + g.reserve <= Tuning.LOW_AMMO:
+	elif g.low_ammo():
 		mv += _toward(g.arena.supply) * 1.5
 	elif d < 120.0:
 		mv -= to.normalized()
-	elif d > 210.0 or not o.shoot:
+	elif d > minf(210.0, _range() * 0.85) or not o.shoot:
 		mv += _toward(g.boss.position)
 	if spot == Vector2.INF:
 		mv += to.normalized().orthogonal() * (0.5 if int(_t / 200.0) % 2 else -0.5)

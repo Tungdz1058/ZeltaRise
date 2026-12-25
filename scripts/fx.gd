@@ -12,8 +12,9 @@ var globs: Array = []   # axit đang bay: [từ, tới, tổng thời gian, đã
 var bolts: Array = []   # [từ, tới, tiến độ]
 const UP := Vector2(0, -9)
 
-func shot(p: Vector2, ang: float) -> void:
-	shots.append([p + Vector2.from_angle(ang) * 14.0, Vector2.from_angle(ang) * Tuning.BULLET_SPEED, Tuning.BULLET_LIFE])
+func shot(p: Vector2, ang: float, g := 0) -> void:
+	for a in Items.fan(g, ang):
+		shots.append([p + Vector2.from_angle(a) * 14.0, Vector2.from_angle(a) * Tuning.G_SPEED[g], Tuning.G_LIFE[g], g])
 
 func ring(p: Vector2, r: float, c: Color, time := 0.6) -> void:
 	rings.append([p, 0.0, r, c, time])
@@ -44,7 +45,7 @@ func _process(dt: float) -> void:
 			if arena.is_solid(s[0].x, s[0].y):
 				burst(s[0], s[1].angle() + PI, 4, Color("ffd27a"), 70.0)
 				gone = true
-			elif game.zombie_near(s[0]):
+			elif s[3] != Items.SNIPER and game.zombie_near(s[0]):
 				gone = true
 		if not gone:
 			a.append(s)
@@ -77,8 +78,9 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	for s: Array in shots:
 		var d: Vector2 = s[1].normalized()
-		draw_line(s[0] + UP - d * 13.0, s[0] + UP, Color(1, 0.72, 0.3, 0.55), 2.0)
-		draw_line(s[0] + UP - d * 5.0, s[0] + UP, Color(1, 0.96, 0.75), 1.5)
+		var l: float = [13.0, 6.0, 9.0, 60.0][s[3]]
+		draw_line(s[0] + UP - d * l, s[0] + UP, Color(0.6, 0.9, 1.0, 0.5) if s[3] == Items.SNIPER else Color(1, 0.72, 0.3, 0.55), 2.0)
+		draw_line(s[0] + UP - d * l * 0.4, s[0] + UP, Color(1, 0.96, 0.75), 1.5)
 	for n: Array in nades:
 		var k: float = n[3] / n[2]
 		var at: Vector2 = n[0].lerp(n[1], k)

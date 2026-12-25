@@ -32,7 +32,8 @@ var diff := 0
 var warns := BruteView.Warns.new()
 var crane := Fixture.Crane.new()
 var stamps: Fixture.Stamps
-var bank := {"tf": 0, "upg": [0, 0, 0], "votes": [[], [], []], "ps": {}, "need": 1}
+var bank := {"tf": 0, "upg": [0, 0, 0, 0], "votes": [[], [], [], []], "ps": {}, "need": 1, "store": Items.empty()}
+var bags := {}             # slot: Gear.describe()
 var actors := {}           # slot: Actor
 var zv := {}               # id: ZV
 var dead := {}             # id zombie vừa chết: bỏ qua gói tin đến muộn
@@ -54,8 +55,18 @@ var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 var aim := 0.0
 var stamina := 100.0
-var mag := Tuning.MAG
-var reserve := Tuning.RESERVE_MAX
+var guns := [Items.RIFLE, -1]
+var mags := [0, 0]
+var gi := 0                # đang cầm khẩu nào
+var gv := 0
+var loads := 0             # đã báo bao nhiêu lần nạp đạn
+var pend: Array = []       # lần nạp host chưa tính: [số thứ tự, loại súng, số viên]
+var swap_t := 0.0
+var mag: int:
+	get: return mags[gi]
+	set(v): mags[gi] = v
+var reserve: int:
+	get: return spare(guns[gi])
 var epoch := 0
 var roll_t := 0.0
 var roll_dir := Vector2.ZERO
@@ -97,8 +108,13 @@ func _ready() -> void:
 	round_no = boot.round
 	stats = boot.stats
 	pos = boot.pos
-	mag = boot.mag
-	reserve = boot.reserve
+	bags = boot.bags
+	var own: Dictionary = bags[Net.my_slot]
+	guns = own.guns.duplicate()
+	mags = own.mags.duplicate()
+	gv = own.gv
+	loads = own.loads
+	gi = boot.gi
 	epoch = boot.epoch
 	add_child(arena)
 	decals.z_index = -5
@@ -131,7 +147,7 @@ func _ready() -> void:
 		add_child(st)
 		stamps = st
 	gear.texture = load("res://assets/img/items.png")
-	gear.hframes = 7
+	gear.hframes = 11
 	gear.frame = 5
 	gear.scale = Vector2(1.35, 1.35)
 	gear.visible = false
@@ -294,7 +310,7 @@ func _process(dt: float) -> void:
 		if reload_t > 0.0:
 			f |= Sim.F_RELOAD
 		mine().flags = f | (Sim.F_DUTY if _on_duty() else 0)
-		Net.send_state(Sim.pack_state(pos, aim, f, epoch, mag, reserve))
+		Net.send_state(Sim.pack_state(pos, aim, f, epoch, mags, gi, gv))
 	_perf(dt)
 	_groan -= dt
 	if _groan <= 0.0 and zv.size() > 0:
@@ -308,7 +324,21 @@ func read_input() -> Dictionary:
 	var gun := pos + Vector2(0, -9)
 	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
-		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade")}
+		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
+
+## Muốn cầm khẩu nào: 0, 1, hoặc -1 là không đổi. Đang chơi mini game thì phím số dành cho nó.
+var _wheel := false
+func _gun_key() -> int:
+	var w := _wheel
+	_wheel = false
+	if puzzle:
+		return -1
+	return 0 if Input.is_action_just_pressed("gun1") else 1 if Input.is_action_just_pressed("gun2") else 1 - gi if w else -1
+
+func _trap_key() -> int:
+	if puzzle:
+		return -1
+	return Items.SPIKE if Input.is_action_just_pressed("spike") else Items.MINE if Input.is_action_just_pressed("mine") else -1
 
 ## Giữ phím, hoặc bấm một lần nếu người chơi bật trong cài đặt.
 func _use_key() -> bool:
@@ -317,7 +347,7 @@ func _use_key() -> bool:
 	if Input.is_action_just_pressed("use"):
 		_use_on = not _use_on
 	var self_heal := mine().state == Sim.DOWNED
-	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read"] or use_target() != "catch" and Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
+	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read", "crate"] or use_target() != "catch" and Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
 		_use_on = false
 	return _use_on
 
@@ -326,7 +356,7 @@ func _control(dt: float) -> void:
 	var i := read_input()
 	var live := phase <= Sim.REST and not hud.menu_open and hud.shop == null
 	if not live:
-		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "tap": false, "skill": false, "nade": false}
+		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "tap": false, "skill": false, "nade": false, "gun": -1, "trap": -1}
 	using = i.use
 	_tap_lock -= dt
 	_play(i, dt)
@@ -364,7 +394,8 @@ func _control(dt: float) -> void:
 		var tired: bool = a.chr == Skills.BUCKER and a.marks & Skills.M_AFTER
 		var rush: bool = a.chr == Skills.RENNA and a.marks & Skills.M_BOOST
 		stamina = minf(Tuning.CHAR_STAMINA[a.chr], stamina + Tuning.STAMINA_REGEN * dt * (Tuning.TIRED_REGEN if tired else 1.0))
-		var cost := Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0)
+		var load := burden()
+		var cost: float = Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0) * Tuning.LOAD_DODGE[load]
 		var busy: bool = puzzle != null or using and use_target() in ["help", "core", "fix", "switch", "hold", "weld", "valve"]
 		_fix_t -= dt
 		if using and use_target() in ["hold", "weld", "valve"] and _fix_t <= 0.0:
@@ -384,14 +415,15 @@ func _control(dt: float) -> void:
 		sp *= Tuning.CARRY_SPEED[clampi(online() - 1, 0, 3)] if hauling else 1.0
 		sp *= Tuning.WEB_SLOW if web_t > 0.0 else 1.0
 		sp *= 0.3 if cast_t > 0.0 else 1.0
-		sp *= (Tuning.SPEED_SHOOTING if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
+		sp *= Tuning.LOAD_SPEED[load]
+		sp *= (Tuning.G_MOVE[guns[gi]] if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
 		vel = vel.lerp(i.move * (0.0 if busy else sp), minf(1.0, dt * 16.0))
 		if hooked >= 0:
 			i.dodge = false
-		if i.dodge and (web_t > 0.0 or hauling and online() > 1):  # dính tơ, hoặc ôm đồ khi có đồng đội
+		if i.dodge and (web_t > 0.0 or hauling and online() > 1 or load == 3):  # dính tơ, hoặc ôm đồ khi có đồng đội
 			if _empty_t <= 0.0:
 				_empty_t = 1.2
-				hud.toast("Dính tơ, không lăn được" if web_t > 0.0 else "Ôm đồ nặng không lăn được. Nhờ đồng đội bảo vệ, hoặc ném cho họ")
+				hud.toast("Dính tơ, không lăn được" if web_t > 0.0 else "Quá tải, không lăn được. Mở túi (%s) để vứt bớt" % Settings.key_name("bag") if load == 3 else "Ôm đồ nặng không lăn được. Nhờ đồng đội bảo vệ, hoặc ném cho họ")
 				Sfx.play("empty")
 		elif i.dodge and stamina >= cost:
 			stamina -= cost
@@ -404,6 +436,9 @@ func _control(dt: float) -> void:
 			_skill(i, dt)
 			if i.nade and skill_lock <= 0.0:
 				_nade()
+			if i.trap >= 0 and skill_lock <= 0.0:
+				_trap(i.trap)
+			swap(i.gun)
 			if cast_t <= 0.0:
 				_gun(i, dt)
 	a.cast = 1.0 - cast_t / _place_time() if cast_t > 0.0 else 0.0
@@ -434,7 +469,63 @@ func known_code() -> String:
 	return (all.left(2) if known & 1 else "??") + (all.right(2) if known & 2 else "??")
 
 func my_bank() -> Array:
-	return bank.ps.get(Net.my_slot, [0, 0, 0])
+	return bank.ps.get(Net.my_slot, [0, 0, 0, false])
+
+func my_bag() -> Dictionary:
+	return bags[Net.my_slot]
+
+## Đạn dự trữ loại súng g, đã trừ những lần nạp host chưa kịp tính.
+func spare(g: int) -> int:
+	if g < 0:
+		return 0
+	var n: int = my_bag().bag[Items.AMMO + g]
+	for x: Array in pend:
+		if x[1] == g:
+			n -= x[2]
+	return maxi(0, n)
+
+func load_kg() -> float:
+	return Items.weight(my_bag().bag, guns, my_bag().heavy, my_bank()[1])
+
+func burden() -> int:
+	return Items.burden(load_kg(), mine().chr)
+
+## Mọi khẩu đang mang đều sắp hết đạn.
+func low_ammo() -> bool:
+	for k in 2:
+		if guns[k] >= 0 and mags[k] + spare(guns[k]) > Tuning.G_MAG[guns[k]] * 0.8:
+			return false
+	return true
+
+func swap(k: int) -> void:
+	if k < 0 or k == gi or guns[k] < 0:
+		return
+	gi = k
+	reload_t = 0.0
+	swap_t = Tuning.G_SWAP
+	Sfx.play("swap", pos)
+
+func _trap(i: int) -> void:
+	skill_lock = 0.45
+	if phase != Sim.PLAY or my_bag().bag[i] < 1:
+		Sfx.play("empty")
+		hud.toast("Bẫy chỉ đặt được trong trận" if phase != Sim.PLAY else "Chưa có %s. Chế tạo ở phòng nghỉ" % Tuning.ITEMS[i].to_lower())
+		return
+	Net.act(["trap", i, pos])
+
+## Host báo túi thay đổi. Chỉ nhận lại súng và số đạn trong băng khi host vừa đổi súng.
+func _on_bag(slot: int, d: Dictionary) -> void:
+	bags[slot] = d
+	if slot != Net.my_slot:
+		return
+	pend = pend.filter(func(x: Array) -> bool: return x[0] > d.loads)
+	if d.gv != gv:
+		gv = d.gv
+		guns = d.guns.duplicate()
+		mags = d.mags.duplicate()
+		reload_t = 0.0
+		if guns[gi] < 0:
+			gi = 1 - gi
 
 func _nade() -> void:
 	skill_lock = 0.45
@@ -475,15 +566,21 @@ func _gun(i: Dictionary, dt: float) -> void:
 			_empty_t = 1.6
 			hud.toast("Đang mang linh kiện. Bấm %s để ném" % Settings.key_name("use"))
 		return
+	var g: int = guns[gi]
+	if swap_t > 0.0 and not i.reload:
+		swap_t -= dt
+		return
 	if reload_t > 0.0:
 		reload_t -= dt
 		if reload_t <= 0.0:
-			var n := mini(Tuning.MAG - mag, reserve)
+			var n := mini(Tuning.G_MAG[g] - mag, reserve)
 			mag += n
-			reserve -= n
+			loads += 1
+			pend.append([loads, g, n])
+			Net.act(["load", g, n])
 		return
-	if (i.reload and mag < Tuning.MAG or mag == 0) and reserve > 0:
-		reload_t = Tuning.RELOAD_TIME
+	if (i.reload and mag < Tuning.G_MAG[g] or mag == 0) and reserve > 0:
+		reload_t = Tuning.G_RELOAD[g]
 		Sfx.play("reload", pos)
 	elif i.shoot and cool <= 0.0:
 		if mag == 0:
@@ -492,13 +589,13 @@ func _gun(i: Dictionary, dt: float) -> void:
 				Sfx.play("empty")
 			return
 		var a := mine()
-		cool = maxf(cool, -0.02) + Tuning.FIRE_DELAY * (Tuning.RAGE_FIRE if a.chr == Skills.BUCKER and a.marks & Skills.M_BOOST else 1.0)
+		cool = maxf(cool, -0.02) + Tuning.G_DELAY[g] * (Tuning.RAGE_FIRE if a.chr == Skills.BUCKER and a.marks & Skills.M_BOOST else 1.0)
 		mag -= 1
-		var ang := aim + randf_range(-1, 1) * (Tuning.SPREAD + kick)
-		kick = minf(0.07, kick + 0.012)
-		shake = minf(3.0, shake + 0.9)
-		_show_shot(Net.my_slot, pos, ang)
-		Net.send_shot(pos, ang)
+		var ang: float = aim + randf_range(-1, 1) * ((0.03 if g == Items.SHOTGUN else Tuning.G_SPREAD[g]) + kick)
+		kick = minf(0.07, kick + Tuning.G_KICK[g])
+		shake = minf(3.0, shake + Tuning.G_SHAKE[g])
+		_show_shot(Net.my_slot, pos, ang, g)
+		Net.send_shot(pos, ang, g)
 
 ## Bấm phím dùng: mở mini game, kéo cần cẩu, mở xưởng. Đang chơi mini game thì cập nhật nó.
 func _play(i: Dictionary, dt: float) -> void:
@@ -535,8 +632,11 @@ func _play(i: Dictionary, dt: float) -> void:
 		"crane":
 			_tap_lock = 0.4
 			Net.act(["crane"])
-		"shop":
-			hud.open_shop()
+		"crate":
+			_tap_lock = 0.3
+			Net.act(["open"])
+		"shop":  # bàn chế tạo mở thẳng trang chế tạo, bàn bên cạnh mở trang mua bán
+			hud.open_shop(ShopPanel.CRAFT if near_spot(Arena.CRAFT) >= 0 else ShopPanel.TRADE)
 
 ## Mình có đang làm nhiệm vụ không, chỉ để vẽ biểu tượng. Host tự tính lại cho luật chơi.
 func _on_duty() -> bool:
@@ -599,6 +699,9 @@ func use_target() -> String:
 		for s: Sprite2D in drops.values():
 			if s.frame == 2 and s.position.distance_to(pos) < 16.0:
 				return "core"
+	for s: Sprite2D in drops.values():
+		if s.frame == Sim.D_CRATE and s.position.distance_to(pos) < Tuning.USE_RANGE and not a.marks & Skills.M_CARRY:
+			return "crate"
 	if defending() and gen.frac < 0.995 and arena.gen_dist(pos) < 2.4:
 		return "fix"
 	if phase == Sim.REST and (near_spot(Arena.CRAFT) >= 0 or near_spot(Arena.UPGRADE) >= 0):
@@ -685,6 +788,7 @@ func _read_sim() -> void:
 		a.hp = p.hp
 		a.state = p.state
 		a.medkits = p.medkits
+		a.gun = guns[gi] if a.me else p.guns[p.gi]
 		a.bleed = ceili(p.bleed)
 		a.prog = p.prog
 		a.kills = p.kills
@@ -745,7 +849,8 @@ func _on_snapshot(b: PackedByteArray) -> void:
 				continue
 			a.hp = b[o + 7]
 			a.state = b[o + 8] & 3
-			a.medkits = b[o + 9]
+			a.medkits = b[o + 9] & 15
+			a.gun = guns[gi] if a.me else mini(3, b[o + 9] >> 4)
 			a.bleed = b[o + 10]
 			a.prog = b[o + 11] / 255.0
 			a.kills = b.decode_u16(o + 12)
@@ -930,9 +1035,9 @@ func zombie_near(p: Vector2) -> bool:
 			return true
 	return false
 
-func _show_shot(slot: int, p: Vector2, ang: float) -> void:
-	fx.shot(p, ang)
-	Sfx.play("shot", p, -3.0 if slot == Net.my_slot else -8.0)
+func _show_shot(slot: int, p: Vector2, ang: float, g: int) -> void:
+	fx.shot(p, ang, g)
+	Sfx.play(["shot", "shotgun", "smg", "sniper"][g], p, -3.0 if slot == Net.my_slot else -8.0)
 	if actors.has(slot):
 		actors[slot].fire()
 
@@ -941,12 +1046,24 @@ func _add_drop(id: int, kind: int, p: Vector2) -> void:
 		return
 	var s := Sprite2D.new()
 	s.texture = load("res://assets/img/items.png")
-	s.hframes = 7
+	s.hframes = 11
 	s.frame = kind
 	s.offset = Vector2(0, -5)
 	s.position = p
 	world.add_child(s)
 	drops[id] = s
+	if kind == Sim.D_CRATE:
+		var c := Sprite2D.new()
+		c.texture = load("res://assets/img/chest.png")
+		c.offset = Vector2(0, -8)
+		s.add_child(c)
+		var g := PointLight2D.new()
+		g.texture = load("res://assets/img/light.png")
+		g.texture_scale = 0.35
+		g.color = Color("ffe08a")
+		g.energy = 0.7
+		s.add_child(g)
+		return
 	if kind in [2, 5, 6]:
 		var l := PointLight2D.new()
 		l.texture = load("res://assets/img/light.png")
@@ -987,7 +1104,7 @@ func _on_event(e: Array) -> void:
 	match e[0]:
 		"shot":
 			if e[1] != Net.my_slot:
-				_show_shot(e[1], e[2], e[3])
+				_show_shot(e[1], e[2], e[3], e[4])
 		"hit":
 			if zv.has(e[1]):
 				zv[e[1]].flash = 1.0
@@ -1012,20 +1129,40 @@ func _on_event(e: Array) -> void:
 				drops[e[1]].queue_free()
 				drops.erase(e[1])
 			if e[2] == Net.my_slot:
-				if e[3] == 0:
-					reserve = mini(Tuning.RESERVE_MAX, reserve + Tuning.AMMO_PICKUP)
-				hud.toast(["+%d đạn" % Tuning.AMMO_PICKUP, "+1 Medkit", "Bạn đang giữ Phoenix Core", "+1 lựu đạn", "Áo giáp mới", "Mang linh kiện về bàn máy", "Đã có thẻ thang máy"][e[3]])
+				hud.toast("+%d %s" % [e[4], Tuning.ITEMS[e[3] - Sim.D_MAT].to_lower()] if e[3] >= Sim.D_MAT else ["+%d đạn" % (e[4] if e.size() > 4 else 0), "+1 Medkit", "Bạn đang giữ Phoenix Core", "+1 lựu đạn", "Áo giáp mới", "Mang linh kiện về bàn máy", "Đã có thẻ thang máy"][e[3]])
 				Sfx.play("pickup")
 			if e[3] == 2:
 				Dev.say("core %d" % e[2])
 				hud.feed("%s đang giữ Phoenix Core" % nm(e[2]), UI.HOT)
+		"bag":
+			_on_bag(e[1], e[2])
+		"nope":
+			if e[1] == Net.my_slot:
+				hud.toast(e[2])
+				Sfx.play("empty")
+		"opened":
+			if drops.has(e[1]):
+				fx.burst(drops[e[1]].position, -PI / 2, 16, Color("8a9e66"), 120.0)
+				Sfx.play("break", drops[e[1]].position)
+				drops[e[1]].queue_free()
+				drops.erase(e[1])
+		"made":
+			if e[1] == Net.my_slot:
+				hud.toast("Đã chế tạo: " + Items.recipe_name(e[2]))
+				Sfx.play("upgrade" if e[2] < 4 or e[2] > 9 else "buy")
+		"gift":
+			if e[2] == Net.my_slot:
+				hud.toast("%s đưa bạn: %s x%d" % [nm(e[1]), Tuning.ITEMS[e[3]], e[4]])
+				Sfx.play("pickup")
+			elif e[1] == Net.my_slot:
+				hud.toast("Đã đưa cho %s" % nm(e[2]))
 		"gad":
 			_add_gadget(e.slice(1))
 			Sfx.play("barrier", e[3])
 		"gadfire":
 			if gadgets.has(e[1]):
 				gadgets[e[1]].fire()
-				Sfx.play("zap" if gadgets[e[1]].kind == Skills.PULSE else "clang", gadgets[e[1]].position)
+				Sfx.play({Skills.PULSE: "zap", Skills.SPIKES: "spike"}.get(gadgets[e[1]].kind, "clang"), gadgets[e[1]].position)
 		"gadhp":
 			if gadgets.has(e[1]):
 				gadgets[e[1]].hit(e[2])
@@ -1426,7 +1563,7 @@ func _on_event(e: Array) -> void:
 			if e[1] == Net.my_slot:
 				pos = e[2]
 				epoch = e[3]
-				mag = Tuning.MAG
+				mag = Tuning.G_MAG[guns[gi]]
 				cam.position = pos
 			hud.feed("%s đã trở lại" % nm(e[1]), UI.GREEN)
 		"phase":
@@ -1445,8 +1582,7 @@ func _on_event(e: Array) -> void:
 					Sfx.play("genlost")
 					hud.mc.say("lost")
 				Sim.CLEAR:
-					reserve = Tuning.RESERVE_MAX
-					hud.banner("TẦNG %d ĐÃ XONG" % round_no, "Nạp đầy đạn, hồi %d HP. Mọi người cùng lên thang máy" % Tuning.REST_HEAL)
+					hud.banner("TẦNG %d ĐÃ XONG" % round_no, "Bù thêm đạn, hồi %d HP. Mọi người cùng lên thang máy" % Tuning.REST_HEAL)
 					if Net.is_host():
 						hud.feed("Đã lưu tiến trình", UI.DIM)
 					Sfx.play("clear")
@@ -1458,8 +1594,15 @@ func _on_event(e: Array) -> void:
 					hud.mc.say("win")
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("shop") and phase == Sim.REST and not hud.menu_open and hud.shop == null:
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_wheel = true
+	if hud.menu_open or hud.shop or phase > Sim.REST:
+		return
+	if e.is_action_pressed("shop") and phase == Sim.REST:
 		hud.open_shop()
+	elif e.is_action_pressed("bag") and puzzle == null:
+		get_viewport().set_input_as_handled()
+		hud.open_shop(ShopPanel.BAG)
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.is_pressed() or e.is_echo():
@@ -1496,6 +1639,7 @@ func _perf(dt: float) -> void:
 	_pmax = maxf(_pmax, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	if _pt >= 5.0:
 		Dev.say("perf zombies=%d gen=%d process_max=%.1fms fps=%d ping=%d sim=%.2fms out=%.0fKB/s" % [zv.size(), Net.sim.gen.hp if Net.sim and Net.sim.gen else 0.0, _pmax, Engine.get_frames_per_second(), Net.ping_ms(), Net.sim.step_ms if Net.sim else 0.0, hud._kbs])
+		Dev.say("gear %d %s pend=%d %s" % [Net.my_slot, Items.brief(guns, mags, my_bag().bag), pend.size(), " ".join(Net.sim.ps.map(func(p: Sim.P) -> String: return "| %d %s" % [p.slot, Items.brief(p.guns, p.mags, p.bag)])) if Net.sim else ""])
 		_pt = 0.0
 		_pmax = 0.0
 

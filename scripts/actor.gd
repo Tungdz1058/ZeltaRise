@@ -12,6 +12,7 @@ var state := 0
 var on := true
 var hp := 100
 var medkits := 0
+var gun := 0                # loại súng đang cầm
 var bleed := 0
 var prog := 0.0
 var kills := 0
@@ -46,12 +47,13 @@ func _ready() -> void:
 	_body.vframes = 4
 	_body.offset = Vector2(0, -12)
 	add_child(_body)
-	_gun.texture = load("res://assets/img/rifle.png")
+	_gun.texture = load("res://assets/img/guns.png")
+	_gun.hframes = 4
 	_gun.centered = false
 	_gun.offset = Vector2(-4, -4)
 	add_child(_gun)
 	_part.texture = load("res://assets/img/items.png")
-	_part.hframes = 7
+	_part.hframes = 11
 	_part.frame = 5
 	_part.position = Vector2(0, -31)
 	add_child(_part)
@@ -91,7 +93,7 @@ func _ready() -> void:
 
 func fire() -> void:
 	_kick = 1.0
-	_muzzle.energy = 1.3
+	_muzzle.energy = [1.3, 2.2, 1.0, 2.0][gun]
 
 func charges() -> int:
 	return (marks >> 4) & 3
@@ -136,10 +138,11 @@ func _process(dt: float) -> void:
 	_part.visible = carry and state == 0
 	_gun.rotation = aim + (sin(_t * 9.0) * 0.25 + (0.7 if not left else -0.7) if flags & Sim.F_RELOAD else 0.0)
 	_gun.flip_v = left
+	_gun.frame = gun
 	_gun.offset.y = -4.0
 	_gun.position = Vector2(0, -8) - Vector2.from_angle(aim) * _kick * 2.5
 	_gun.show_behind_parent = false
-	_muzzle.position = Vector2(0, -9) + Vector2.from_angle(aim) * 17.0
+	_muzzle.position = Vector2(0, -9) + Vector2.from_angle(aim) * [17.0, 18.0, 14.0, 24.0][gun]
 	_lamp.energy = lerpf(_lamp.energy, (0.55 if me else 0.4) / (1.0 + 0.9 * crowd), minf(1.0, dt * 5.0))
 	_cone.rotation = aim
 	_cone.energy = (1.05 if me else 0.7) if state == 0 and on else 0.0

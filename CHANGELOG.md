@@ -1,5 +1,44 @@
 # Nhật ký thay đổi
 
+## 0.9.0 (2026-12-25): Ba súng mới, nguyên liệu, túi đồ, chế tạo và kho chung
+
+### Thêm
+- **Ba súng mới, mỗi người mang 2 khẩu.** Mỗi loại có đạn riêng.
+  - Shotgun: 8 viên một phát, đẩy lùi cả đám, hất Kẻ vồ khỏi người đang bị đè. Tầm ngắn.
+  - Tiểu liên: bắn rất nhanh, gần như không bị chậm khi vừa chạy vừa bắn. Yếu trước Kẻ bọc thép và Boss.
+  - Súng ngắm: xuyên 3 zombie, mạnh gấp đôi vào lưng Kẻ bọc thép và lõi Boss. Bắn chậm.
+- **Nguyên liệu:** sắt vụn, linh kiện điện, hóa chất. Rơi từ zombie (có giới hạn mỗi tầng), Kẻ bọc thép và **thùng đồ** mới đặt rải rác ở tầng 1 tới 4.
+- **Túi đồ 25 ô**, balo 3 cấp lên 30, 35, 40 ô.
+- **Trọng lượng:** mang quá nửa sức thì chậm dần, quá tải thì rất chậm và không lăn được. Fort mang được nhiều nhất, Renna ít nhất.
+- **Bàn chế tạo ở phòng nghỉ:** 4 súng, 4 loại đạn, bẫy gai, mìn, giáp nặng, balo. Mở sẵn mọi công thức để thử.
+- **Bẫy gai và mìn**, nhân vật nào cũng đặt được, tối đa 3 cái cùng lúc.
+- **Kho chung 20 ô** cho cả đội, nâng bằng phiếu TF lên 30, 45, 60 ô.
+- Đưa đồ cho đồng đội, rã lấy nguyên liệu, bán, vứt.
+- Phím mới, đổi được trong Cài đặt: 1 và 2 đổi súng (hoặc lăn chuột), 3 bẫy gai, 4 mìn, Tab túi đồ.
+- Bản thiết kế `design/0.9-sung-tui-do-che-tao.md` và 125 bài kiểm tra mới.
+
+### Sửa
+- **Xưởng thành một bảng 4 trang:** Mua bán và bỏ phiếu, Chế tạo, Túi đồ, Kho chung.
+- **Qua tầng không còn nạp đầy đạn** mà bù tới 60% dự trữ cho hai khẩu đang mang.
+- Hộp đạn cho súng trường 60 viên (trước là 45), khẩu còn lại được một nửa mức của nó.
+- Medkit và lựu đạn giờ chiếm ô và có trọng lượng.
+- Áo giáp nhặt hoặc mua khi đang mặc giáp nặng thì vá thêm 50, không thay giáp.
+- Kenza mua và chế tạo rẻ hơn 20% (trước là 15%), rã đồ được 60% nguyên liệu thay vì 40%.
+- Số đạn dự trữ do máy host giữ, nên rớt mạng rồi vào lại không bị lệch.
+
+### Xóa
+- Ô đạn dự trữ cũ của riêng súng trường, thay bằng đạn trong túi đồ.
+
+### Cách sử dụng
+- Giải nén vào một thư mục mới. Mở game, góc phải dưới phải ghi "Phiên bản 0.9.0".
+- Ở phòng nghỉ đầu tiên, tới bàn chế tạo bấm E: tiền và nguyên liệu có sẵn đủ chế một khẩu Shotgun hoặc Tiểu liên.
+- Trong trận bấm 1, 2 hoặc lăn chuột để đổi súng, tới thùng đồ màu xanh bấm E để mở.
+- Tab mở túi đồ bất cứ lúc nào. Trận không dừng lại.
+
+### Lưu ý
+- Cả nhóm cần cùng bản 0.9.0. File lưu của bản cũ vẫn mở được, giữ nguyên súng trường, đạn, Medkit, lựu đạn, và được tặng số nguyên liệu ban đầu.
+- Chưa thử trên máy Windows thật và qua Radmin VPN thật.
+
 ## 0.8.1 (2026-12-25): Vá lỗi Boss kẹt khi hóa điên, hiện số phiên bản
 
 ### Thêm

@@ -1,9 +1,15 @@
 class_name ShopPanel
 extends Control
-## Xưởng ở phòng nghỉ: chế tạo bằng PC, nâng cấp đội bằng TF qua bỏ phiếu.
+## Bảng ở phòng nghỉ: mua bán và bỏ phiếu, chế tạo, túi đồ, kho chung. Trong trận chỉ mở được túi đồ.
+enum { TRADE, CRAFT, BAG, STORE }
+const TABS := ["Mua bán, bỏ phiếu", "Chế tạo", "Túi đồ", "Kho chung"]
+const TILE := 50
 var game: Game
+var tab := TRADE
+var pick := -1             # vật phẩm đang chọn trong túi
 var _box: VBoxContainer
 var _next: Label
+var _note: Label
 var _seen := ""
 
 func _ready() -> void:
@@ -12,70 +18,123 @@ func _ready() -> void:
 	cc.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(cc)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.97), UI.LINE, 2, 22))
+	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.97), UI.LINE, 2, 20))
 	cc.add_child(frame)
 	_box = VBoxContainer.new()
-	_box.custom_minimum_size.x = 860
+	_box.custom_minimum_size = Vector2(980, 540)
 	_box.add_theme_constant_override("separation", 12)
 	frame.add_child(_box)
 
 func _input(e: InputEvent) -> void:
-	if e.is_action_pressed("shop") or e.is_action_pressed("use") or (e is InputEventKey and e.pressed and not e.is_echo() and e.keycode == KEY_ESCAPE):
-		get_viewport().set_input_as_handled()
-		game._tap_lock = 0.2  # để cùng một cú bấm không mở lại xưởng
-		game.hud.close_shop()
+	var go := -1
+	if e.is_action_pressed("shop"):
+		go = TRADE if game.phase == Sim.REST and tab == BAG else -2
+	elif e.is_action_pressed("bag"):
+		go = BAG if tab != BAG else -2
+	elif e.is_action_pressed("use") or (e is InputEventKey and e.pressed and not e.is_echo() and e.keycode == KEY_ESCAPE):
+		go = -2
+	if go == -1:
+		return
+	get_viewport().set_input_as_handled()
+	if go >= 0:
+		show_tab(go)
+		return
+	game._tap_lock = 0.2  # để cùng một cú bấm không mở lại xưởng
+	game.hud.close_shop()
+
+func show_tab(t: int) -> void:
+	tab = t
+	Sfx.play("blip")
 
 func _process(_dt: float) -> void:
-	if game.phase != Sim.REST:
+	if game.phase > Sim.REST:
 		game.hud.close_shop()
 		return
+	if game.phase != Sim.REST:
+		tab = BAG
 	var me := game.mine()
-	var now := str(game.bank) + str(me.medkits) + str(me.state)
+	var now := "%s %s %s %s %s %d %d %d" % [game.bank, game.bags, game.mags, game.guns, me.state, tab, pick, game.phase]
 	if now != _seen:
 		_seen = now
 		_build()
-	_next.text = "Tiếp theo: tầng %d, %s" % [game.round_no + 1, Tuning.FLOORS[game.round_no + 1]]
+	_next.text = "Tiếp theo: tầng %d, %s" % [game.round_no + 1, Tuning.FLOORS[game.round_no + 1]] if game.phase == Sim.REST else "Trận vẫn tiếp tục khi mở túi"
+	_note.text = game.hud._toast if game.hud._toast_t > 0.0 else ""
 
-func _icon(i: int) -> TextureRect:
+## i từ 0: shop.png, từ -1 trở xuống: bag.png ô thứ -1 - i.
+func _icon(i: int, size := 40) -> TextureRect:
 	var a := AtlasTexture.new()
-	a.atlas = load("res://assets/img/shop.png")
-	a.region = Rect2(i * 16, 0, 16, 16)
+	a.atlas = load("res://assets/img/shop.png" if i >= 0 else "res://assets/img/bag.png")
+	a.region = Rect2((i if i >= 0 else -1 - i) * 16, 0, 16, 16)
+	return _pic(a, Vector2(size, size))
+
+func _pic(a: Texture2D, size: Vector2) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = a
-	t.custom_minimum_size = Vector2(40, 40)
+	t.custom_minimum_size = size
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = MOUSE_FILTER_IGNORE
 	return t
+
+func _gun_pic(g: int, w := 90.0) -> TextureRect:
+	var a := AtlasTexture.new()
+	a.atlas = load("res://assets/img/guns.png")
+	a.region = Rect2(g * 30, 0, 30, 9)
+	return _pic(a, Vector2(w, w * 0.4))
+
+## Hình của vật phẩm i.
+func _item_pic(i: int, size := 40) -> TextureRect:
+	return _gun_pic(i - Items.GUN, size * 1.8) if i >= Items.GUN else _icon(-1 - i, size)
 
 func _build() -> void:
 	for c in _box.get_children():
 		_box.remove_child(c)
 		c.queue_free()
-	var b := game.bank
-	var slot := Net.my_slot
-	var mine: Array = b.ps.get(slot, [0, 0, 0])
 	var head := HBoxContainer.new()
-	var ttl := UI.label("Xưởng", 32, UI.HOT)
-	ttl.size_flags_horizontal = SIZE_EXPAND_FILL
-	head.add_child(ttl)
-	_next = UI.label("", 18, UI.DIM)
+	head.add_theme_constant_override("separation", 8)
+	for t in 4:
+		if game.phase != Sim.REST and t != BAG:
+			continue
+		var bt := UI.button(TABS[t], t == tab)
+		bt.pressed.connect(show_tab.bind(t))
+		head.add_child(bt)
+	_next = UI.label("", 17, UI.DIM)
+	_next.size_flags_horizontal = SIZE_EXPAND_FILL
+	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_next)
 	_box.add_child(head)
 	var cols := HBoxContainer.new()
+	cols.size_flags_vertical = SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 20)
 	_box.add_child(cols)
+	[_trade, _craft, _bag_tab, _store][tab].call(cols)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	_box.add_child(foot)
+	_note = UI.label("", 17, UI.HOT)
+	_note.size_flags_horizontal = SIZE_EXPAND_FILL
+	foot.add_child(_note)
+	var x := UI.button("Đóng (%s)" % Settings.key_name("bag" if tab == BAG else "shop"))
+	x.custom_minimum_size.x = 150
+	x.pressed.connect(game.hud.close_shop)
+	foot.add_child(x)
+
+func _trade(cols: Control) -> void:
+	var b := game.bank
+	var slot := Net.my_slot
+	var mine := game.my_bank()
 	var me := game.mine()
 	var l := _col(cols, "Của bạn: %d PC" % mine[0], 6)
 	for i in Tuning.SHOP.size():
 		var c := Bank.cost(me.chr, i)
-		var full := Bank.full(i, me.medkits, mine[1], mine[2])
-		var have: String = ["Có %d/%d" % [me.medkits, Tuning.MEDKIT_MAX], "Còn %d/%d" % [mine[1], Tuning.VEST_MAX], "Có %d/%d" % [mine[2], Tuning.NADE_MAX]][i]
+		var full := Bank.full(i, me.medkits, mine[1], mine[2], mine[3])
+		var have: String = ["Có %d/%d" % [me.medkits, Tuning.MEDKIT_MAX], "Còn %d/%d" % [mine[1], Tuning.VEST_HEAVY if mine[3] else Tuning.VEST_MAX], "Có %d/%d" % [mine[2], Tuning.NADE_MAX]][i]
 		var bt := UI.button("Đã đầy" if full else "%d PC" % c, not full and mine[0] >= c)
 		bt.disabled = full or mine[0] < c
 		bt.pressed.connect(func() -> void: Net.act(["buy", i]))
 		_line(l, i, "%s  (%s)" % [Tuning.SHOP[i], have], Tuning.SHOP_TEXT[i], bt)
 	if me.chr == Skills.KENZA:
-		l.add_child(UI.label("Kenza chế tạo rẻ hơn 15%.", 15, Tuning.COLORS[1]))
+		l.add_child(UI.label("Kenza chế tạo rẻ hơn 20%, rã đồ được nhiều hơn.", 15, Tuning.COLORS[1]))
 	var r := _col(cols, "Quỹ đội: %d TF" % b.tf, 7)
 	for u in Tuning.UPG.size():
 		var lv: int = b.upg[u]
@@ -92,18 +151,8 @@ func _build() -> void:
 			bt.pressed.connect(func() -> void:
 				Sfx.play("vote")
 				Net.act(["vote", u]))
-		_line(r, 3 + u, "%s  (cấp %d/%d)" % [Tuning.UPG[u], lv, top], Tuning.UPG_TEXT[u], bt)
+		_line(r, 3 + u if u < 3 else -12, "%s  (cấp %d/%d)" % [Tuning.UPG[u], lv, top], Tuning.UPG_TEXT[u], bt)
 	r.add_child(UI.label("Bấm để bỏ phiếu, bấm lại để rút. Đủ phiếu thì mua ngay.", 15, UI.DIM))
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 12)
-	_box.add_child(foot)
-	var tip := UI.label("Không tính giờ. Mua xong thì cùng lên thang máy.", 16, UI.DIM)
-	tip.size_flags_horizontal = SIZE_EXPAND_FILL
-	foot.add_child(tip)
-	var x := UI.button("Đóng (%s)" % Settings.key_name("shop"))
-	x.custom_minimum_size.x = 150
-	x.pressed.connect(game.hud.close_shop)
-	foot.add_child(x)
 
 func _col(parent: Control, t: String, icon: int) -> VBoxContainer:
 	var v := VBoxContainer.new()
@@ -134,3 +183,237 @@ func _line(parent: Control, icon: int, a: String, b: String, bt: Button) -> void
 	bt.custom_minimum_size = Vector2(140, 42)
 	bt.add_theme_font_size_override("font_size", 15)
 	h.add_child(bt)
+
+# ---------- Chế tạo ----------
+func _craft(cols: Control) -> void:
+	var me := game.mine()
+	var d := game.my_bag()
+	var pc: int = game.my_bank()[0]
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 10)
+	cols.add_child(v)
+	var have := HBoxContainer.new()
+	have.add_theme_constant_override("separation", 8)
+	have.add_child(_icon(6, 28))
+	have.add_child(UI.label("%d PC   " % pc, 19, Color("f0c04a")))
+	for k in 3:
+		have.add_child(_icon(-1 - k, 28))
+		have.add_child(UI.label("%s %d   " % [Tuning.ITEMS[k], d.bag[k]], 17))
+	if me.chr == Skills.KENZA:
+		have.add_child(UI.label("Kenza tốn ít hơn 20%", 15, Tuning.COLORS[1]))
+	v.add_child(have)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 6)
+	v.add_child(g)
+	for r in 12:
+		g.add_child(_recipe(r, me.chr, d, pc))
+
+func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
+	var c := Items.cost(r, chr, d.pack)
+	var text: String = Tuning.GUN_TEXT[r] if r < 4 else "+%d viên" % Tuning.AMMO_CRAFT[r - 4] if r < 8 \
+			else ["Đâm và làm chậm zombie dẫm vào", "Nổ khi zombie tới gần", "Đỡ thay 100 sát thương, nặng 7 kg", "Túi thêm 5 ô (cấp %d/3)" % d.pack][r - 8]
+	var why := ""
+	if r < 4 and (r in d.guns or d.bag[Items.GUN + r] > 0):
+		why = "Đã có"
+	elif r in [8, 9] and d.bag[r + 1] >= Tuning.TRAP_MAX or r == 11 and d.pack >= 3 or r == 10 and d.heavy and game.my_bank()[1] >= Tuning.VEST_HEAVY:
+		why = "Tối đa"
+	elif r >= 4 and r < 8 and d.bag[r - 1] >= Items.limit(r - 1):
+		why = "Đã đầy"
+	var ok: bool = why == "" and pc >= c[0]
+	for k in 3:
+		ok = ok and d.bag[k] >= c[k + 1]
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 1, 6))
+	p.size_flags_horizontal = SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(318, 90)
+	var v := VBoxContainer.new()
+	p.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(_gun_pic(r, 72) if r < 4 else _icon([-4, -5, -6, -7, -10, -11, -12, -13][r - 4], 34))
+	var t := VBoxContainer.new()
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	t.add_theme_constant_override("separation", 0)
+	t.add_child(UI.label(Items.recipe_name(r) + ("  x%d" % d.bag[r + 1] if r in [8, 9] else ""), 17))
+	var s := UI.label(text, 13, UI.DIM)
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.add_child(s)
+	h.add_child(t)
+	h.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(h)
+	var low := HBoxContainer.new()
+	low.add_theme_constant_override("separation", 4)
+	v.add_child(low)
+	for k in 4:
+		if c[k] > 0:
+			low.add_child(_icon(6 if k == 0 else -k, 20))
+			low.add_child(UI.label("%d " % c[k], 15, UI.TEXT if (pc if k == 0 else d.bag[k - 1]) >= c[k] else UI.RED))
+	var fill := Control.new()
+	fill.size_flags_horizontal = SIZE_EXPAND_FILL
+	low.add_child(fill)
+	var bt := UI.button(why if why != "" else "Chế tạo", ok)
+	bt.disabled = not ok
+	bt.custom_minimum_size = Vector2(92, 30)
+	bt.add_theme_font_size_override("font_size", 14)
+	bt.pressed.connect(func() -> void: Net.act(["craft", r]))
+	low.add_child(bt)
+	return p
+
+# ---------- Túi đồ ----------
+func _bag_tab(cols: Control) -> void:
+	var me := game.mine()
+	var d := game.my_bag()
+	var bank := game.my_bank()
+	var l := VBoxContainer.new()
+	l.custom_minimum_size.x = 330
+	l.add_theme_constant_override("separation", 8)
+	cols.add_child(l)
+	l.add_child(UI.label("Đang mang", 20))
+	for k in 2:
+		var g: int = game.guns[k]
+		var bt := UI.button("Cất vào túi")
+		bt.disabled = g < 0 or game.guns[1 - k] < 0
+		bt.pressed.connect(func() -> void: Net.act(["item", Items.UNHOLD, k]))
+		_slot(l, _gun_pic(g, 80) if g >= 0 else null, "%s. %s" % [Settings.key_name("gun%d" % (k + 1)), Tuning.GUNS[g] if g >= 0 else "Trống"],
+			"%d / %d viên" % [game.mags[k], game.spare(g)] if g >= 0 else "Chế tạo hoặc nhặt súng", bt)
+	var top: int = Tuning.VEST_HEAVY if d.heavy else Tuning.VEST_MAX
+	_slot(l, _icon(-12 if d.heavy else 1), "Giáp nặng" if d.heavy else "Áo giáp", "Còn %d/%d" % [bank[1], top] if bank[1] > 0 else "Không có", null)
+	var kg := game.load_kg()
+	var most: float = Tuning.CARRY_KG[me.chr]
+	var b := game.burden()
+	var tint: Color = [UI.GREEN, Color("f0c04a"), UI.HOT, UI.RED][b]
+	_slot(l, _icon(-14), "%.1f / %d kg" % [kg, most], ["Nhẹ, không ảnh hưởng", "Hơi nặng: chậm 5%", "Nặng: chậm 10%, lăn tốn sức hơn", "QUÁ TẢI: chậm 28%, không lăn được"][b], null, tint)
+	var bar := ProgressBar.new()
+	bar.max_value = most
+	bar.value = kg
+	bar.show_percentage = false
+	bar.custom_minimum_size.y = 10
+	bar.add_theme_stylebox_override("fill", UI.box(tint))
+	bar.add_theme_stylebox_override("background", UI.box(Color("0d1015")))
+	l.add_child(bar)
+	var r := VBoxContainer.new()
+	r.size_flags_horizontal = SIZE_EXPAND_FILL
+	r.add_theme_constant_override("separation", 8)
+	cols.add_child(r)
+	r.add_child(UI.label("Túi đồ: %d/%d ô%s" % [Items.cells(d.bag), Tuning.PACK_CAP[d.pack], ", balo cấp %d" % d.pack if d.pack > 0 else ""], 20))
+	r.add_child(_tiles(d.bag, Tuning.PACK_CAP[d.pack], 10, func(i: int) -> void: pick = i, pick))
+	if pick < 0 or d.bag[pick] < 1:
+		r.add_child(UI.label("Bấm vào một món để dùng, đưa cho đồng đội, rã hoặc vứt.", 16, UI.DIM))
+		return
+	_actions(r, pick, d, me.chr)
+
+func _slot(parent: Control, pic: Control, a: String, b: String, bt: Button, tint := UI.DIM) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 1, 8))
+	parent.add_child(p)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	if pic:
+		h.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	v.add_child(UI.label(a, 17))
+	var d := UI.label(b, 14, tint)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(d)
+	h.add_child(v)
+	if bt:
+		bt.custom_minimum_size = Vector2(96, 34)
+		bt.add_theme_font_size_override("font_size", 14)
+		h.add_child(bt)
+
+func _actions(parent: Control, i: int, d: Dictionary, chr: int) -> void:
+	var rest := game.phase == Sim.REST
+	var n := mini(d.bag[i], Tuning.STACK[i])
+	parent.add_child(UI.label("%s: có %d, nặng %.1f kg" % [Tuning.ITEMS[i], d.bag[i], d.bag[i] * Tuning.WEIGHT[i]], 18, UI.HOT))
+	if i >= Items.GUN:
+		parent.add_child(UI.label(Tuning.GUN_TEXT[i - Items.GUN], 15, UI.DIM))
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 8)
+	parent.add_child(f)
+	var add := func(t: String, op: int, main := false) -> void:
+		var bt := UI.button(t, main)
+		bt.custom_minimum_size = Vector2(0, 38)
+		bt.add_theme_font_size_override("font_size", 15)
+		bt.pressed.connect(func() -> void: Net.act(["item", op, i]))
+		f.add_child(bt)
+	if i >= Items.GUN:
+		add.call("Cầm ở phím %s" % Settings.key_name("gun1"), Items.HOLD_A, true)
+		add.call("Cầm ở phím %s" % Settings.key_name("gun2"), Items.HOLD_B, true)
+	for a: Actor in game.actors.values():
+		if not a.me and a.on and (rest or a.position.distance_to(game.pos) < Tuning.GIVE_RANGE):
+			add.call("Đưa %d cho %s" % [n, a.who], Items.GIVE + a.slot)
+	if rest:
+		add.call("Cất %d vào kho" % n, Items.STORE)
+		var m := Items.scraps(i, chr)
+		if m[0] + m[1] + m[2] > 0:
+			var got: Array = []
+			for k in 3:
+				if m[k] > 0:
+					got.append("%d %s" % [m[k], Tuning.ITEMS[k].to_lower()])
+			add.call("Rã lấy " + ", ".join(got), Items.BREAK)
+		if Items.price(i) > 0:
+			add.call("Bán %d được %d PC" % [n, Items.price(i) * n], Items.SELL)
+	add.call("Vứt %d" % n, Items.TOSS)
+
+## Các ô của một túi. Món nhiều ô thì rộng hơn.
+func _tiles(bag: Array, cap: int, per_row: int, tap: Callable, chosen := -1) -> Control:
+	var f := HFlowContainer.new()
+	f.custom_minimum_size.x = per_row * (TILE + 4)
+	f.add_theme_constant_override("h_separation", 4)
+	f.add_theme_constant_override("v_separation", 4)
+	for i: int in [11, 12, 13, 14, 7, 8, 9, 10, 3, 4, 5, 6, 0, 1, 2]:
+		var left: int = bag[i]
+		while left > 0:
+			var n := mini(left, Tuning.STACK[i])
+			left -= n
+			var w: int = Tuning.CELLS[i]
+			var bt := Button.new()
+			bt.custom_minimum_size = Vector2(w * TILE + (w - 1) * 4, TILE)
+			bt.focus_mode = FOCUS_NONE
+			bt.tooltip_text = Tuning.ITEMS[i]
+			bt.add_theme_stylebox_override("normal", UI.box(UI.PANEL, UI.HOT if i == chosen else UI.LINE, 2))
+			bt.add_theme_stylebox_override("hover", UI.box(UI.PANEL.lightened(0.12), UI.HOT, 2))
+			bt.add_theme_stylebox_override("pressed", UI.box(UI.PANEL.darkened(0.15), UI.HOT, 2))
+			var pic := _item_pic(i, 36)
+			pic.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+			bt.add_child(pic)
+			if Tuning.STACK[i] > 1:
+				var c := UI.label(str(n), 14)
+				c.add_theme_color_override("font_outline_color", Color("101218"))
+				c.add_theme_constant_override("outline_size", 6)
+				c.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 3)
+				c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				c.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+				c.mouse_filter = MOUSE_FILTER_IGNORE
+				bt.add_child(c)
+			bt.pressed.connect(tap.bind(i))
+			f.add_child(bt)
+	for k in maxi(0, cap - Items.cells(bag)):
+		var e := Panel.new()
+		e.custom_minimum_size = Vector2(TILE, TILE)
+		e.mouse_filter = MOUSE_FILTER_IGNORE
+		e.add_theme_stylebox_override("panel", UI.box(Color("0d1015"), Color("262d36"), 1))
+		f.add_child(e)
+	return f
+
+# ---------- Kho chung ----------
+func _store(cols: Control) -> void:
+	var d := game.my_bag()
+	var cap: int = Tuning.STORE_CAP[game.bank.upg[Bank.CHEST]]
+	for side in 2:
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 8)
+		cols.add_child(v)
+		var bag: Array = game.bank.store if side else d.bag
+		var most: int = cap if side else Tuning.PACK_CAP[d.pack]
+		v.add_child(UI.label("%s: %d/%d ô" % ["Kho chung" if side else "Túi của bạn", Items.cells(bag), most], 20))
+		v.add_child(UI.label("Bấm để lấy về túi" if side else "Bấm để cất vào kho", 15, UI.DIM))
+		v.add_child(_tiles(bag, most, 8, func(i: int) -> void: Net.act(["item", Items.TAKE if side else Items.STORE, i])))

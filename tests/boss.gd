@@ -455,7 +455,7 @@ func _shop() -> void:
 	k.pc = 100
 	s.act(0, ["buy", Bank.MEDKIT])
 	s.act(1, ["buy", Bank.MEDKIT])
-	ok(f.medkits == 2 and f.pc == 60 and k.pc == 66, "Mua Medkit bằng PC, Kenza trả ít hơn 15%")
+	ok(f.medkits == 2 and f.pc == 60 and k.pc == 68, "Mua Medkit bằng PC, Kenza trả ít hơn 20%")
 	s.act(0, ["buy", Bank.ARMOR])
 	s.act(0, ["buy", Bank.NADE])
 	ok(f.vest == Tuning.VEST_MAX and f.nades == 0 and f.pc == 5, "Không đủ PC thì không mua được")
@@ -486,7 +486,7 @@ func _shop() -> void:
 	ok(r.bank.tf == 130 and r.bank.upg[0] == 1 and int(r.ps[1].pc) == int(k.pc) and r.ps[1].medkits == 2, "Tiền và nâng cấp được lưu")
 	SaveGame.write(true, s.check)
 	var d := SaveGame.read(true)
-	ok(d.tf == 130 and d.upg == [1, 0, 0] and d.players[1].pc == int(k.pc), "Đọc lại đúng từ file")
+	ok(d.tf == 130 and d.upg == [1, 0, 0, 0] and d.players[1].pc == int(k.pc), "Đọc lại đúng từ file")
 	var t := FileAccess.get_file_as_string(SaveGame.path(true)).replace("\"v\": 3", "\"v\": 1").replace("\"tf\"", "\"xx\"")
 	var w := FileAccess.open(SaveGame.path(true), FileAccess.WRITE)
 	w.store_string(t)

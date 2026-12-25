@@ -188,9 +188,9 @@ func _save() -> void:
 		if not SaveGame.read(true).is_empty():
 			ok(false, "File hỏng: " + bad_text)
 	var g := FileAccess.open(SaveGame.path(true), FileAccess.WRITE)
-	g.store_string("{\"v\":1,\"next\":3,\"players\":[{\"id\":5,\"hp\":99999,\"medkits\":-4}],\"drops\":[[9,1e9,2],\"x\"]}")
+	g.store_string("{\"v\":1,\"next\":3,\"players\":[{\"id\":5,\"hp\":99999,\"medkits\":-4}],\"drops\":[[99,1e9,2],\"x\"]}")
 	g.close()
 	d = SaveGame.read(true)
-	ok(d.players[0].hp == 200 and d.players[0].medkits == 0 and d.drops.size() == 1 and d.drops[0][0] == 4, "File hỏng bị bỏ qua, số vô lý bị giới hạn")
+	ok(d.players[0].hp == 200 and d.players[0].bag[Items.MEDKIT] == 0 and d.players[0].guns == [0, -1] and d.drops.size() == 1 and d.drops[0][0] == 0, "File hỏng bị bỏ qua, số vô lý bị giới hạn")
 	SaveGame.erase(true)
 	Net.saving = false

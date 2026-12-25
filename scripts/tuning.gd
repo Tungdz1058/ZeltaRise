@@ -4,7 +4,6 @@ class_name Tuning
 
 # --- Người chơi ---
 const SPEED := 92.0            # pixel/giây, nhân với CHAR_SPEED
-const SPEED_SHOOTING := 0.72   # hệ số tốc độ khi đang bắn
 const SPEED_CRAWL := 16.0      # tốc độ bò khi Downed
 const STAMINA_REGEN := 24.0
 const DODGE_COST := 34.0
@@ -14,14 +13,79 @@ const HURT_GRACE := 0.3        # thời gian miễn đòn sau khi trúng đòn
 
 # --- Súng ---
 const MAG := 30
-const RESERVE_MAX := 180
-const RELOAD_TIME := 1.45
-const FIRE_DELAY := 0.115
-const BULLET_SPEED := 620.0
 const BULLET_LIFE := 0.55
 const BULLET_DMG := 24
-const SPREAD := 0.035
 const KNOCKBACK := 95.0
+
+# --- Bốn loại súng: [súng trường, shotgun, tiểu liên, súng ngắm] ---
+const GUNS := ["Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
+const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm"]
+const G_DMG := [24, 20, 15, 110]
+const G_PELLETS := [1, 8, 1, 1]
+const G_DELAY := [0.115, 0.62, 0.07, 0.8]
+const G_MAG := [30, 8, 40, 5]
+const G_RESERVE := [180, 48, 280, 30]
+const G_RELOAD := [1.45, 1.8, 1.3, 1.9]
+const G_SPREAD := [0.035, 0.2, 0.06, 0.004]    # với shotgun là nửa góc xòe
+const G_KICK := [0.012, 0.0, 0.009, 0.0]
+const G_SHAKE := [0.9, 3.0, 0.6, 3.0]
+const G_SPEED := [620.0, 620.0, 620.0, 1100.0]
+const G_LIFE := [0.55, 0.24, 0.4, 0.56]
+const G_KNOCK := [1.0, 2.4, 0.6, 1.6]
+const G_PIERCE := [1, 2, 1, 3]                 # xuyên được mấy zombie
+const G_ARMOR := [1.0, 1.0, 0.75, 2.0]         # hệ số với Kẻ bọc thép và Boss
+const G_MOVE := [0.72, 0.72, 0.95, 0.6]        # tốc độ khi đang bắn
+const G_BOX := [60, 12, 80, 9]                 # một hộp đạn cho bấy nhiêu
+const G_BOX_SIDE := 0.5                        # khẩu không cầm trên tay được bấy nhiêu phần
+const HEAT_MAX := 0.95                         # host cho bắn dồn tới mức này, vì gói tin tới không đều
+const G_SWAP := 0.28                           # đổi súng mất bao lâu
+const REFILL := 0.6                            # qua tầng thì bù đạn tới bấy nhiêu phần
+
+# --- Túi đồ. Mã vật phẩm: xem Items ---
+const ITEMS := ["Sắt vụn", "Linh kiện điện", "Hóa chất", "Đạn súng trường", "Đạn shotgun", "Đạn tiểu liên", "Đạn súng ngắm", "Medkit", "Lựu đạn", "Bẫy gai", "Mìn", "Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
+const STACK := [10, 10, 10, 45, 12, 70, 10, 1, 1, 1, 1, 1, 1, 1, 1]
+const CELLS := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 2, 3]
+const WEIGHT := [0.3, 0.2, 0.25, 0.02, 0.08, 0.013, 0.12, 1.0, 0.8, 1.5, 1.2, 4.0, 4.5, 3.0, 6.0]
+const VEST_KG := [3.0, 7.0]                    # giáp thường, giáp nặng
+const PACK_CAP := [25, 30, 35, 40]
+const STORE_CAP := [20, 30, 45, 60]
+const CARRY_KG := [60.0, 46.0, 48.0, 40.0]     # Fort, Kenza, Bucker, Renna
+const LOAD_AT := [0.5, 0.8, 1.0]
+const LOAD_SPEED := [1.0, 0.95, 0.9, 0.72]
+const LOAD_DODGE := [1.0, 1.0, 1.3, 1.3]
+const TRAP_MAX := 3
+const GIVE_RANGE := 80.0                       # trong trận phải đứng gần mới đưa đồ được
+const START_MATS := [16, 10, 4]                # đủ chế một khẩu Shotgun hoặc Tiểu liên ngay phòng nghỉ đầu
+
+# --- Nguyên liệu trong trận ---
+const LOOT_CHANCE := 0.17
+const LOOT_PILE := 3
+const LOOT_MIX := [0.45, 0.3, 0.25]
+const LOOT_MAX := 6                            # số đống zombie rơi mỗi tầng, cho mỗi người
+const LOOT_ELITE := 4
+const CRATES := [2, 3, 3, 4]
+const CRATE_PILES := 3
+
+# --- Chế tạo: [PC, sắt vụn, linh kiện điện, hóa chất] ---
+const RECIPES := [[30, 8, 0, 0], [60, 16, 4, 0], [60, 10, 10, 0], [80, 14, 12, 0],
+	[10, 3, 0, 1], [10, 3, 0, 1], [10, 3, 0, 1], [12, 3, 0, 2],
+	[15, 6, 0, 0], [20, 3, 2, 4], [70, 18, 4, 0]]
+const PACK_COST := [[40, 10, 0, 4], [60, 14, 4, 6], [90, 18, 8, 8]]
+const AMMO_CRAFT := [60, 14, 80, 10]
+const SALVAGE := 0.4
+const SALVAGE_KENZA := 0.6
+const SELL := 0.4
+
+# --- Bẫy gai và mìn ---
+const TRAP_ACTIVE := 3                         # mỗi người đặt cùng lúc
+const SPIKE_RADIUS := 22.0
+const SPIKE_DMG := 20
+const SPIKE_GAP := 0.5
+const SPIKE_HITS := 16                         # đâm bấy nhiêu lượt thì hỏng
+const SPIKE_SLOW := 0.4
+const TRAP_LIFE := 90.0
+const MINE_TRIGGER := 17.0
+const MINE_ARM := 1.0
 
 # --- Downed / Medkit ---
 const BLEED := [30.0, 22.0, 15.0]  # thời gian chờ cứu ở lần gục 1, 2, 3 trở đi
@@ -120,8 +184,6 @@ const BOOM_DMG_ZOMBIE := 110
 const BOOM_CHAIN := 0.14       # nổ dây chuyền sau bao lâu
 const DROP_AMMO := 0.09
 const DROP_MEDKIT := 0.006
-const AMMO_PICKUP := 45
-const LOW_AMMO := 24            # tổng đạn còn dưới mức này thì có tiếp tế ở giữa sân
 const SUPPLY_CD := 10.0
 
 # --- Tầng ---
@@ -336,15 +398,16 @@ const WORK_SWITCH := 8.0                       # bật cầu dao, hồi cột đ
 const WORK_FIX := 0.07                         # mỗi HP máy phát điện sửa được
 const SHOP := ["Medkit", "Áo giáp", "Lựu đạn"]
 const SHOP_COST := [40, 55, 30]
-const SHOP_TEXT := ["Cứu đồng đội, mang tối đa 3", "Đỡ thay 50 sát thương, mặc lại thì đầy", "Nổ diện rộng, mang tối đa 3"]
-const KENZA_CRAFT := 0.85                      # Kenza chế tạo rẻ hơn
+const SHOP_TEXT := ["Cứu đồng đội, mang tối đa 3", "Đỡ thay 50 sát thương. Đang mặc giáp nặng thì vá thêm 50", "Nổ diện rộng, mang tối đa 3"]
+const KENZA_CRAFT := 0.8                      # Kenza chế tạo rẻ hơn
 const VEST_MAX := 50
+const VEST_HEAVY := 100
 const NADE_MAX := 3
 const NADE_RANGE := 200.0
 const NADE_DMG_PLAYER := 16
-const UPG := ["Súng cả đội", "Máy phát điện", "Túi cứu thương"]
-const UPG_COST := [[70, 110, 150], [50, 80], [60, 90]]
-const UPG_TEXT := ["Đạn mạnh hơn 15% mỗi cấp", "Máy thêm 25% máu mỗi cấp", "Cứu nhanh hơn 20%, hồi thêm 15 HP mỗi cấp"]
+const UPG := ["Súng cả đội", "Máy phát điện", "Túi cứu thương", "Kho chung"]
+const UPG_COST := [[70, 110, 150], [50, 80], [60, 90], [30, 50, 80]]
+const UPG_TEXT := ["Đạn mạnh hơn 15% mỗi cấp", "Máy thêm 25% máu mỗi cấp", "Cứu nhanh hơn 20%, hồi thêm 15 HP mỗi cấp", "Từ 20 ô lên 30, 45, 60 ô"]
 const UPG_GUN := 0.15
 const UPG_GEN := 0.25
 const UPG_REVIVE := 0.2

@@ -1,6 +1,6 @@
-# ZeltaRise 0.8.1
+# ZeltaRise 0.9.0
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.8.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.9.0**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -13,7 +13,7 @@ Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.8.1
 
 Lần đầu tạo phòng, Windows hỏi về tường lửa: hãy cho phép cả mạng riêng lẫn mạng công cộng, vì Windows thường coi Radmin VPN là mạng công cộng. Game dùng cổng UDP 27015.
 
-Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt game, mở lại và vào phòng bằng IP cũ: bạn nhận lại đúng nhân vật, máu, đạn và Medkit.
+Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt game, mở lại và vào phòng bằng IP cũ: bạn nhận lại đúng nhân vật, máu, súng và túi đồ.
 
 ## Điều khiển
 
@@ -27,8 +27,12 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, nhận Phoenix Core, sửa máy khi chơi một mình |
-| Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo. Bấm liên tục để thoát khi bị Kẻ vồ đè hoặc bị móc xích |
-| 1 đến 9 | Nhập mã và nối dây trong mini game |
+| Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo, mở thùng đồ. Bấm liên tục để thoát khi bị Kẻ vồ đè hoặc bị móc xích |
+| 1, 2 hoặc lăn chuột | Đổi súng |
+| 3 | Đặt bẫy gai |
+| 4 | Đặt mìn |
+| Tab | Mở túi đồ |
+| 1 đến 9 | Trong mini game: nhập mã và nối dây |
 | Enter | Qua câu thoại của MC |
 | G | Ném lựu đạn tới chỗ con trỏ |
 | B | Mở xưởng từ bất kỳ đâu trong phòng nghỉ |
@@ -127,12 +131,57 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 
 Trận đấu không dừng lại khi chơi mini game. Di chuyển để thoát.
 
-## Xưởng
+## Súng
+
+Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn, mỗi khẩu hợp một tình huống.
+
+| Súng | Băng / dự trữ | Dùng khi |
+|---|---|---|
+| Súng trường | 30 / 180 | Mọi lúc |
+| Shotgun | 8 / 48 | Bị vây sát, hoặc có người bị Kẻ vồ đè. Xa quá 150 px (khoảng 9 ô sàn) thì đạn không tới |
+| Tiểu liên | 40 / 280 | Vừa chạy vừa bắn, hộ tống đồng đội. Yếu trước giáp |
+| Súng ngắm | 5 / 30 | Zombie xếp hàng, lưng Kẻ bọc thép, lõi Boss |
+
+Hộp đạn trên sàn cho đủ khẩu đang cầm và một nửa khẩu còn lại, nên hãy cầm khẩu đang thiếu khi nhặt. Qua tầng được bù đạn tới 60%.
+
+## Nguyên liệu, túi đồ và trọng lượng
+
+- Nguyên liệu rơi từ zombie, Kẻ bọc thép và thùng đồ màu xanh. Đi ngang thì nhặt, thùng đồ thì bấm E. Ai nhặt thì thuộc về người đó.
+- Túi 25 ô. Món nhỏ xếp chồng, súng dự phòng chiếm 2 tới 3 ô. Đồ đang cầm và đang mặc không chiếm ô.
+- Sức mang: Fort 60 kg, Bucker 48, Kenza 46, Renna 40.
+
+| Mang | Hậu quả |
+|---|---|
+| Dưới 50% | Không |
+| 50 tới 80% | Chậm 5% |
+| 80 tới 100% | Chậm 10%, lăn tốn thêm 30% thể lực |
+| Trên 100% | Chậm 28%, không lăn được |
+
+Bấm Tab, chọn một món rồi chọn việc: cầm lên tay, đưa cho đồng đội (trong trận phải đứng gần), cất kho, rã, bán, vứt. Kho, rã và bán chỉ dùng được ở phòng nghỉ.
+
+## Xưởng và chế tạo
+
+Bấm B ở phòng nghỉ, hoặc tới bàn chế tạo bấm E.
 
 | Tiền | Kiếm từ đâu | Dùng để |
 |---|---|---|
-| PC, của riêng bạn | Zombie bị hạ (cả đội nhận như nhau), thưởng đóng góp khi xong tầng | Medkit, áo giáp, lựu đạn |
-| TF, quỹ chung | Xong mỗi tầng | Nâng cấp cả đội, phải đủ phiếu |
+| PC, của riêng bạn | Zombie bị hạ (cả đội nhận như nhau), thưởng đóng góp khi xong tầng, bán đồ | Mua đồ, chế tạo |
+| TF, quỹ chung | Xong mỗi tầng | Nâng cấp cả đội và kho chung, phải đủ phiếu |
+
+| Công thức | PC | Sắt vụn | Linh kiện điện | Hóa chất |
+|---|---|---|---|---|
+| Súng trường | 30 | 8 | | |
+| Shotgun | 60 | 16 | 4 | |
+| Tiểu liên | 60 | 10 | 10 | |
+| Súng ngắm | 80 | 14 | 12 | |
+| Đạn (60 súng trường, 14 shotgun, 80 tiểu liên) | 10 | 3 | | 1 |
+| 10 viên đạn súng ngắm | 12 | 3 | | 2 |
+| Bẫy gai: đâm và làm chậm, hỏng sau 16 lượt đâm | 15 | 6 | | |
+| Mìn: nổ khi zombie tới gần | 20 | 3 | 2 | 4 |
+| Giáp nặng: đỡ 100 sát thương, nặng 7 kg | 70 | 18 | 4 | |
+| Balo cấp 1, 2, 3 | 40, 60, 90 | 10, 14, 18 | 0, 4, 8 | 4, 6, 8 |
+
+Kenza tốn ít hơn 20% và rã đồ được nhiều hơn. Kho chung cho cả đội lấy và cất, 20 ô lúc đầu.
 
 ## Lưu và chơi tiếp
 
@@ -175,6 +224,8 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/sim.gd` | Luật chơi, chỉ chạy trên máy host |
 | `scripts/brute.gd` | Luật của Boss |
 | `scripts/bank.gd` | Tiền, xưởng, bỏ phiếu |
+| `scripts/items.gd` | Số ô, trọng lượng, công thức, giá bán |
+| `scripts/gear.gd` | Túi đồ, đổi súng, chế tạo, bẫy, kho chung, chỉ chạy trên máy host |
 | `scripts/save_game.gd` | Đọc và ghi file lưu |
 | `scripts/skills.gd` | Luật kỹ năng và thiết bị, chỉ chạy trên máy host |
 | `scripts/settings.gd` | Cài đặt và phím bấm |
@@ -190,7 +241,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 
@@ -199,10 +250,10 @@ ZeltaRise.exe -- --host --profile=1
 ZeltaRise.exe -- --join=127.0.0.1 --profile=2
 ```
 
-Thử thẳng một tầng, chơi một mình (thêm `--go` để bỏ qua phòng nghỉ, `--pc` và `--tf` để có sẵn tiền):
+Thử thẳng một tầng, chơi một mình (thêm `--go` để bỏ qua phòng nghỉ, `--pc`, `--tf` và `--mats` để có sẵn tiền và nguyên liệu):
 
 ```
-ZeltaRise.exe -- --solo --floor=5 --pc=300 --tf=180
+ZeltaRise.exe -- --solo --floor=5 --pc=300 --tf=180 --mats=40
 ```
 
 Lệnh này bắt đầu một lượt chơi đơn mới và xóa file lưu chơi đơn cũ.

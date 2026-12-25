@@ -305,6 +305,28 @@ func roomy(p: Vector2) -> Vector2:
 				best = q
 	return best
 
+## n chỗ kín đáo để đặt thùng đồ: tới được, sát tường, xa thang máy và xa nhau.
+func nooks(n: int) -> Array[Vector2]:
+	var dist := flow([starts[0]])
+	var ok := PackedInt32Array()
+	for c in W * H:
+		if solid[c] or dist[c] < 14 or dist[c] >= 99999 or belt[c] != 0 or deco[c] == 3 or not grid[c - W] != FLOOR:
+			continue
+		var p := cell_pos(c)
+		if lift.grow(24).has_point(p) or p.distance_to(supply) < 40.0 or gen_dist(p) < 3.5 or press.distance_to(p) < 90.0:
+			continue
+		if spots.any(func(s: Array) -> bool: return p.distance_to(s[1]) < 44.0) or notes.any(func(v: Vector2) -> bool: return p.distance_to(v) < 30.0):
+			continue
+		ok.append(c)
+	var o: Array[Vector2] = []
+	for i in 200:
+		if o.size() >= n or ok.is_empty():
+			break
+		var p := cell_pos(ok[randi() % ok.size()])
+		if o.all(func(q: Vector2) -> bool: return p.distance_to(q) > 210.0 - i):
+			o.append(p)
+	return o
+
 func cell_pos(c: int) -> Vector2:
 	return Vector2((c % W) * T + 8, (c / W) * T + 10)
 

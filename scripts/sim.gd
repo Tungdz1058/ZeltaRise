@@ -11,6 +11,8 @@ const F_SHOOT := 8
 const F_RELOAD := 16
 const F_DUTY := 64     # đang làm nhiệm vụ, do host đặt
 const CELL := 16.0
+const D_MAT := 7       # đồ rơi 7, 8, 9: đống nguyên liệu
+const D_CRATE := 10    # thùng đồ, phải bấm phím mới mở
 
 class P:
 	var slot := 0
@@ -19,7 +21,21 @@ class P:
 	var core := false     # giữ Phoenix Core
 	var pc := 0.0
 	var vest := 0         # áo giáp
-	var nades := 0
+	var heavy := false    # áo đang mặc là giáp nặng
+	var bag := Items.empty()
+	var pack := 0         # cấp balo
+	var guns := [Items.RIFLE, -1]
+	var mags := [Tuning.MAG, 0]
+	var gi := 0           # đang cầm khẩu nào
+	var gv := 0           # tăng khi host đổi súng, để bỏ số đạn cũ máy khách gửi
+	var loads := 0        # đã tính bao nhiêu lần nạp đạn
+	var stir := true      # túi vừa thay đổi, cần gửi
+	var full_t := 0       # lần cuối báo túi đầy
+	var nades: int:
+		get: return bag[Items.NADE]
+		set(v):
+			bag[Items.NADE] = v
+			stir = true
 	var work := 0.0       # điểm đóng góp trong tầng
 	var on := true
 	var pos := Vector2.ZERO
@@ -40,15 +56,25 @@ class P:
 	var guard := 0.0
 	var guard_cd := 0.0
 	var reflex_cd := 0.0
-	var medkits := Tuning.MEDKIT_START
+	var medkits: int:
+		get: return bag[Items.MEDKIT]
+		set(v):
+			bag[Items.MEDKIT] = v
+			stir = true
 	var bleed := 0.0
 	var times_down := 0
 	var prog := 0.0       # tiến độ được cứu
 	var grace := 0.0
 	var jolt := 0.0       # vừa trúng đòn: ngắt sơ cứu
 	var epoch := 0        # tăng mỗi lần host dời vị trí, để bỏ gói vị trí cũ
-	var mag := Tuning.MAG
-	var reserve := Tuning.RESERVE_MAX
+	var mag: int:         # của khẩu đang cầm
+		get: return mags[gi]
+		set(v): mags[gi] = v
+	var reserve: int:
+		get: return bag[Items.AMMO + guns[gi]]
+		set(v):
+			bag[Items.AMMO + guns[gi]] = v
+			stir = true
 	var heat := 0.0
 	var kills := 0
 	var saves := 0
@@ -61,6 +87,9 @@ class P:
 	var steady := -9999   # lần cuối được thưởng giữ áp suất
 	var lost := 0         # tổng máu và giáp đã mất ở tầng này, để đo độ khó
 	var shocked := -9999      # lần cuối bấm ở hộp điện
+
+	func vest_max() -> int:
+		return Tuning.VEST_HEAVY if heavy else Tuning.VEST_MAX
 
 class Z:
 	var id := 0
@@ -79,6 +108,7 @@ class Z:
 	var at: G             # thiết bị đang đánh
 	var stun := 0.0
 	var slow := 0.0
+	var prick := 0.0      # đang dẫm bẫy gai
 	var haste := 0.0      # được Kẻ bọc thép thúc
 	var cool := 1.5       # chờ tới lần phun hoặc vồ tiếp theo
 	var leap := Vector2.ZERO
@@ -91,11 +121,14 @@ class B:
 	var life := Tuning.BULLET_LIFE
 	var slot := 0
 	var dmg := Tuning.BULLET_DMG
+	var gun := 0
+	var pierce := 1
+	var struck: Array[Z] = []
 
 ## Khiên của Fort và thiết bị của Kenza.
 class G:
 	var id := 0
-	var kind := 0         # 0 khiên, 1 kẹp, 2 mồi, 3 xung
+	var kind := 0         # 0 khiên, 1 kẹp, 2 mồi, 3 xung, 4 bẫy gai, 5 mìn
 	var pos := Vector2.ZERO
 	var ang := 0.0
 	var slot := 0
@@ -130,7 +163,8 @@ var _worker: P               # người đang làm nhiệm vụ được zombie 
 var _work_flow := PackedInt32Array()
 var _acid_t := 0.0
 var bank := Bank.new()
-var drops := {}              # id: [loại, vị trí]; 0 = đạn, 1 = medkit, 2 = Phoenix Core, 3 = lựu đạn, 4 = áo giáp, 5 = linh kiện, 6 = thẻ thang máy
+var drops := {}              # id: [loại, vị trí]; 0 = đạn, 1 = medkit, 2 = Phoenix Core, 3 = lựu đạn, 4 = áo giáp, 5 = linh kiện, 6 = thẻ thang máy, 7 tới 9 = nguyên liệu, 10 = thùng đồ
+var loot_left := 0           # zombie còn rơi được mấy đống nguyên liệu ở tầng này
 var phase := PLAY
 var round_no := 1
 var to_spawn := 0
@@ -178,7 +212,8 @@ func setup(roster: Array, from := {}, go := false, keep := {}) -> void:
 	core_given = from.get("core_given", false)
 	diff = clampi(from.get("diff", Net.elected()), 0, 2)
 	bank.tf = from.get("tf", 0)
-	bank.upg = from.get("upg", [0, 0, 0]).duplicate()
+	bank.upg = from.get("upg", [0, 0, 0, 0]).duplicate()
+	bank.store = from.get("store", Items.empty()).duplicate()
 	for i in 4:
 		if not roster[i].is_empty():
 			_add_player(i, roster[i].peer != 0, roster[i])
@@ -220,29 +255,50 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	p.pc = Dev.num("pc", Tuning.START_PC)
 	p.id = r.get("id", "slot%d" % s)
 	p.name = r.get("name", "")
+	_kit(p)
 	for d: Dictionary in check.get("players", []):
 		if d.id == p.id:
 			p.hp = clampi(d.hp, Tuning.RETURN_HP, p.max_hp)  # ai đang gục thì đứng dậy
-			p.medkits = d.medkits
-			p.mag = d.mag
-			p.reserve = d.reserve
+			p.bag = d.bag.duplicate()
+			p.pack = d.pack
+			p.heavy = d.heavy
+			p.guns = d.guns.duplicate()
+			p.mags = d.mags.duplicate()
+			p.gi = 0 if p.guns[0] >= 0 else 1
 			p.kills = d.kills
 			p.saves = d.saves
 			p.times_down = d.downs
 			p.core = d.core
 			p.pc = d.get("pc", 0)
 			p.vest = d.get("vest", 0)
-			p.nades = d.get("nades", 0)
 	bank.dirty = true
 	ps.append(p)
 	return p
 
+## Hành trang lúc mới vào trận.
+func _kit(p: P) -> void:
+	p.bag[Items.MEDKIT] = Tuning.MEDKIT_START
+	p.bag[Items.AMMO] = Tuning.G_RESERVE[0]
+	for k in 3:
+		p.bag[k] = int(Dev.num("mats", Tuning.START_MATS[k]))
+	if Dev.has("gun"):  # đo riêng từng khẩu
+		var g := int(Dev.num("gun"))
+		p.guns[0] = g
+		p.mags[0] = Tuning.G_MAG[g]
+		p.bag[Items.AMMO] = 0
+		p.bag[Items.AMMO + g] = Tuning.G_RESERVE[g]
+	if Dev.has("gun2"):
+		var g := int(Dev.num("gun2"))
+		p.guns[1] = g
+		p.mags[1] = Tuning.G_MAG[g]
+		p.bag[Items.AMMO + g] = ceili(Tuning.G_RESERVE[g] * Tuning.REFILL)
+
 ## Hiện trạng của mọi người, để dựng tầng `next` hoặc phòng nghỉ trước nó.
 func snapshot_for(next: int) -> Dictionary:
-	var o := {"next": next, "core_given": core_given, "players": [], "drops": [], "tf": bank.tf, "upg": bank.upg.duplicate(), "fresh": fresh, "diff": diff}
+	var o := {"next": next, "core_given": core_given, "players": [], "drops": [], "tf": bank.tf, "upg": bank.upg.duplicate(), "store": bank.store.duplicate(), "fresh": fresh, "diff": diff}
 	for p in ps:
-		o.players.append({"id": p.id, "name": p.name, "hp": p.hp, "medkits": p.medkits, "mag": p.mag, "reserve": p.reserve,
-			"kills": p.kills, "saves": p.saves, "downs": p.times_down, "core": p.core, "pc": int(p.pc), "vest": p.vest, "nades": p.nades})
+		o.players.append({"id": p.id, "name": p.name, "hp": p.hp, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "guns": p.guns.duplicate(), "mags": p.mags.duplicate(),
+			"kills": p.kills, "saves": p.saves, "downs": p.times_down, "core": p.core, "pc": int(p.pc), "vest": p.vest})
 	for d: Dictionary in check.get("players", []):  # người trong file lưu nhưng chưa vào phòng
 		if not ps.any(func(p: P) -> bool: return p.id == d.id):
 			o.players.append(d)
@@ -284,8 +340,19 @@ func act(slot: int, a: Array) -> void:
 	elif a.size() == 2 and a[0] == "needle" and a[1] is bool:
 		if boss and _by(p, Arena.POWER) >= 0:
 			boss.needle(self, p, a[1])
+	elif a[0] == "open":
+		Gear.open(self, p)
+	elif a.size() == 3 and a[1] is int and a[2] is int:
+		if a[0] == "item":
+			Gear.act(self, p, a[1], a[2])
+		elif a[0] == "load":
+			Gear.loaded(p, a[1], a[2])
+	elif a.size() == 3 and a[0] == "trap" and a[1] is int and a[2] is Vector2:
+		Gear.place(self, p, a[1], a[2])
 	elif a.size() == 2 and a[1] is int:
-		if a[0] == "buy":
+		if a[0] == "craft":
+			Gear.craft(self, p, a[1])
+		elif a[0] == "buy":
 			bank.buy(self, p, a[1])
 		elif a[0] == "vote":
 			bank.vote(self, p, a[1])
@@ -408,6 +475,9 @@ func elite_down(e: Elite) -> void:
 	for p in ps:
 		p.pc += Tuning.ELITE_PC * Tuning.DIFF_PC[diff]
 	bank.dirty = true
+	for i in Tuning.LOOT_ELITE:
+		var at := e.pos + Vector2.from_angle(TAU * i / Tuning.LOOT_ELITE + 0.4) * 18.0
+		drop(Gear.pick(), e.pos if arena.is_solid(at.x, at.y) else at)
 	if job:
 		job.elite_dead(self, e.pos)
 
@@ -482,8 +552,11 @@ func full_state(s: int) -> Dictionary:
 	var gl: Array = []
 	for g in gs:
 		gl.append(Skills.describe(g))
-	return {"bank": bank.describe(self), "gadgets": gl, "floor": arena.floor_no, "diff": diff, "code": job.code if job else 0, "open": job != null and job.opened, "belt": arena.belt_dir, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
-		"pos": p.pos, "epoch": p.epoch, "mag": p.mag, "reserve": p.reserve}
+	var bags := {}
+	for q in ps:
+		bags[q.slot] = Gear.describe(q)
+	return {"bank": bank.describe(self), "bags": bags, "gi": p.gi, "gadgets": gl, "floor": arena.floor_no, "diff": diff, "code": job.code if job else 0, "open": job != null and job.opened, "belt": arena.belt_dir, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
+		"pos": p.pos, "epoch": p.epoch}
 
 func toll() -> String:
 	return " ".join(ps.map(func(p: P) -> String: return "%s:%d/%d" % [Tuning.CHARS[p.chr], p.lost, p.times_down]))
@@ -495,7 +568,7 @@ func stats() -> Array:
 	return o
 
 # ---------- Nhận từ người chơi ----------
-static func pack_state(p: Vector2, aim: float, flags: int, epoch: int, mag: int, reserve: int) -> PackedByteArray:
+static func pack_state(p: Vector2, aim: float, flags: int, epoch: int, mags: Array, gi: int, gv: int) -> PackedByteArray:
 	var b := PackedByteArray()
 	b.resize(10)
 	b.encode_u16(0, int(clampf(p.x, 0, 4000) * 16))
@@ -503,8 +576,9 @@ static func pack_state(p: Vector2, aim: float, flags: int, epoch: int, mag: int,
 	b[4] = int(fposmod(aim, TAU) / TAU * 256.0) & 255
 	b[5] = flags
 	b[6] = epoch
-	b[7] = mag
-	b.encode_u16(8, reserve)
+	b[7] = mags[0]
+	b[8] = mags[1]
+	b[9] = gi | (gv & 63) << 1
 	return b
 
 func player_state(s: int, b: PackedByteArray) -> void:
@@ -516,23 +590,33 @@ func player_state(s: int, b: PackedByteArray) -> void:
 		p.pos = to
 	p.aim = b[4] / 256.0 * TAU
 	p.flags = b[5]
-	p.mag = mini(b[7], Tuning.MAG)
-	p.reserve = mini(b.decode_u16(8), Tuning.RESERVE_MAX)
+	if b[9] >> 1 == p.gv & 63:
+		for k in 2:
+			if p.guns[k] >= 0:
+				p.mags[k] = mini(b[7 + k], Tuning.G_MAG[p.guns[k]])
+		if p.guns[b[9] & 1] >= 0:
+			p.gi = b[9] & 1
 
-func shoot(s: int, from: Vector2, ang: float) -> void:
+## g: loại súng, vì gói đổi súng có thể tới sau phát bắn.
+func shoot(s: int, from: Vector2, ang: float, g := -1) -> void:
 	var p := get_p(s)
-	if p == null or p.state != NORMAL or p.pin or p.carry or p.heat > Tuning.FIRE_DELAY * 4.0 or from.distance_to(p.pos) > 60.0:
+	if p == null or p.state != NORMAL or p.pin or p.carry or p.heat > Tuning.HEAT_MAX or from.distance_to(p.pos) > 60.0:
 		return
-	p.heat += Tuning.FIRE_DELAY * (Tuning.RAGE_FIRE if p.chr == Skills.BUCKER and p.boost > 0.0 else 1.0)
-	var b := B.new()
-	b.slot = s
-	b.pos = from
-	b.vel = Vector2.from_angle(ang) * Tuning.BULLET_SPEED
-	if p.chr == Skills.BUCKER and p.boost > 0.0:
-		b.dmg = int(b.dmg * Tuning.RAGE_DMG)
-	b.dmg = int(b.dmg * bank.gun())
-	bs.append(b)
-	Net.send_fx(["shot", s, from, ang], Net.roster[s].get("peer", 0))
+	if not g in p.guns or g < 0:
+		g = p.guns[p.gi]
+	var mad := p.chr == Skills.BUCKER and p.boost > 0.0
+	p.heat += Tuning.G_DELAY[g] * (Tuning.RAGE_FIRE if mad else 1.0)
+	for a in Items.fan(g, ang):
+		var b := B.new()
+		b.slot = s
+		b.gun = g
+		b.pos = from
+		b.vel = Vector2.from_angle(a) * Tuning.G_SPEED[g]
+		b.life = Tuning.G_LIFE[g]
+		b.pierce = Tuning.G_PIERCE[g]
+		b.dmg = int(int(Tuning.G_DMG[g] * (Tuning.RAGE_DMG if mad else 1.0)) * bank.gun())
+		bs.append(b)
+	Net.send_fx(["shot", s, from, ang, g], Net.roster[s].get("peer", 0))
 
 # ---------- Mỗi bước 1/60 giây ----------
 func step(dt: float) -> void:
@@ -558,6 +642,7 @@ func step(dt: float) -> void:
 		_pickups()
 		_resupply(dt)
 		_rounds(dt)
+		Gear.step(self)
 	elif phase == LOST and rest > 0.0:
 		rest -= dt
 		if rest <= 0.0:
@@ -719,7 +804,7 @@ func _bullets(dt: float) -> void:
 				Net.send_fx(["bhit", b.pos, b.vel.angle(), boss.open <= 0.0])
 				if boss.open > 0.0:
 					Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
-				boss.hit(self, b.dmg)
+				boss.hit(self, b.dmg * Tuning.G_ARMOR[b.gun])
 				break
 			for e: Elite in elites:
 				if e.touch(b.pos):
@@ -728,7 +813,7 @@ func _bullets(dt: float) -> void:
 					Net.send_fx(["ehit", e.id, b.pos, b.vel.angle(), back])
 					if back:
 						Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
-					e.hit(self, b.dmg * (1.0 if back else Tuning.ELITE_FRONT))
+					e.hit(self, b.dmg * Tuning.G_ARMOR[b.gun] * (1.0 if back else Tuning.ELITE_FRONT))
 					break
 			for e: Elite in elites:
 				if not gone and e.prey and e.prey.slot != b.slot and e.cut(self, b.pos, b.dmg):
@@ -736,8 +821,10 @@ func _bullets(dt: float) -> void:
 			if gone:
 				break
 			for z in _near(b.pos):
-				if z.hp > 0 and z.pos.distance_squared_to(b.pos) < 81.0:
-					gone = true
+				if z.hp > 0 and z.pos.distance_squared_to(b.pos) < 81.0 and not z in b.struck:
+					b.pierce -= 1
+					b.struck.append(z)
+					gone = b.pierce <= 0
 					_hit(z, b)
 					break
 		if not gone:
@@ -756,7 +843,9 @@ func _near(p: Vector2) -> Array[Z]:
 	return o
 
 func _hit(z: Z, b: B) -> void:
-	z.knock = b.vel.normalized() * Tuning.KNOCKBACK * (0.4 if z.kind == 2 else 1.0)
+	z.knock = b.vel.normalized() * Tuning.KNOCKBACK * (0.4 if z.kind == 2 else 1.0) * Tuning.G_KNOCK[b.gun]
+	if b.gun == Items.SHOTGUN and z.prey:  # hất Kẻ vồ khỏi người đang bị đè
+		_release(z, true)
 	Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
 	harm(z, b.dmg, b.slot, b.vel.angle(), b.pos)
 
@@ -791,6 +880,9 @@ func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
 		drop(1, z.pos)
 	elif r < Tuning.DROP_MEDKIT + Tuning.DROP_AMMO:
 		drop(0, z.pos)
+	elif p and loot_left > 0 and randf() < Tuning.LOOT_CHANCE:
+		loot_left -= 1
+		drop(Gear.pick(), z.pos)
 
 func _blasts(dt: float) -> void:
 	for b: Array in booms.duplicate():
@@ -882,7 +974,7 @@ func _resupply(dt: float) -> void:
 	if phase != PLAY or _supply_t > 0.0:
 		return
 	for p in ps:
-		if p.on and p.state == NORMAL and p.mag + p.reserve <= Tuning.LOW_AMMO:
+		if p.on and p.state == NORMAL and Gear.low(p):
 			for d: Array in drops.values():
 				if d[0] == 0 and d[1].distance_to(arena.supply) < 30.0:
 					return
@@ -898,36 +990,51 @@ func _pickups() -> void:
 		var d: Array = drops[id]
 		for p in ps:
 			if p.on and p.state == NORMAL and p.pos.distance_squared_to(d[1]) < 256.0:
-				if d[0] == 5:
+				var got := 0
+				if d[0] == 5 or d[0] == D_CRATE:
 					continue
+				elif d[0] >= D_MAT:
+					got = Gear.give(p, d[0] - D_MAT, Tuning.LOOT_PILE)
+					if got == 0:
+						_stuffed(p)
+						continue
 				elif d[0] == 6:
 					drops.erase(id)
 					Net.send_event(["take", id, p.slot, 6])
 					job.card(self)
 					return
 				elif d[0] == 3:
-					if p.nades >= Tuning.NADE_MAX:
+					if Gear.give(p, Items.NADE, 1) == 0:
+						if p.nades < Tuning.NADE_MAX:
+							_stuffed(p)
 						continue
-					p.nades += 1
 					bank.dirty = true
 				elif d[0] == 4:
-					if p.vest >= Tuning.VEST_MAX:
+					if p.vest >= p.vest_max():
 						continue
-					p.vest = Tuning.VEST_MAX
+					p.vest = mini(p.vest_max(), p.vest + Tuning.VEST_MAX)
 					bank.dirty = true
 				elif d[0] == 2:
 					if p.core or not p.flags & F_USE:  # phải chủ động nhận
 						continue
 					p.core = true
 				elif d[0] == 1:
-					if p.medkits >= Tuning.MEDKIT_MAX:
+					if Gear.give(p, Items.MEDKIT, 1) == 0:
+						if p.medkits < Tuning.MEDKIT_MAX:
+							_stuffed(p)
 						continue
-					p.medkits += 1
-				elif p.reserve >= Tuning.RESERVE_MAX:
-					continue
+				else:
+					got = Gear.ammo_box(p)
+					if got == 0:
+						continue
 				drops.erase(id)
-				Net.send_event(["take", id, p.slot, d[0]])
+				Net.send_event(["take", id, p.slot, d[0], got])
 				break
+
+func _stuffed(p: P) -> void:
+	if _tick - p.full_t > 240:
+		p.full_t = _tick
+		Net.send_event(["nope", p.slot, "Túi đầy. Mở túi để vứt bớt"])
 
 # ---------- Zombie ----------
 func _zombies(dt: float) -> void:
@@ -960,6 +1067,7 @@ func _zombies(dt: float) -> void:
 	for z in zs:
 		z.stun = maxf(0.0, z.stun - dt)
 		z.slow = maxf(0.0, z.slow - dt)
+		z.prick = maxf(0.0, z.prick - dt)
 		z.haste = maxf(0.0, z.haste - dt)
 		z.cool -= dt
 		if z.stun > 0.0:
@@ -1066,7 +1174,7 @@ func _walk(z: Z, dt: float) -> void:
 	var near := 676.0 if z.kind == 2 else 196.0
 	if z.lure and not _real(z.lure):
 		z.lure = null
-	var step := z.dir * z.speed * dt * (Tuning.SNARE_SLOW if z.slow > 0.0 else 1.0) * (Tuning.HASTE if z.haste > 0.0 else 1.0) + arena.push(z.pos) * dt
+	var step := z.dir * z.speed * dt * (Tuning.SNARE_SLOW if z.slow > 0.0 else Tuning.SPIKE_SLOW if z.prick > 0.0 else 1.0) * (Tuning.HASTE if z.haste > 0.0 else 1.0) + arena.push(z.pos) * dt
 	var w := Skills.wall(self, z.pos, z.pos + step + z.dir * 6.0)
 	if w:
 		_wind_up(z, w, w.pos)
@@ -1274,6 +1382,9 @@ func _begin_round(n: int) -> void:
 		boss = Brute.new(online(), arena.boss_at, diff)
 	else:
 		job = Mission.new(self)
+		loot_left = Tuning.LOOT_MAX * online()
+		for at in arena.nooks(by_team(Tuning.CRATES)):
+			_place(D_CRATE, at)
 	_spawn_t = 2.0
 
 ## Số giây hiện trên màn hình: còn phải giữ máy, hoặc còn lộ lõi.
@@ -1394,7 +1505,7 @@ func _round_cleared() -> void:
 			p.prog = 0.0
 		else:
 			p.hp = mini(p.max_hp, p.hp + Tuning.REST_HEAL)
-		p.reserve = Tuning.RESERVE_MAX
+		Gear.refill(p)
 	bank.round_end(self)
 	fresh = true
 	_checkpoint(round_no + 1)
@@ -1427,7 +1538,7 @@ func _send() -> void:
 		b[o + 6] = p.flags | (F_DUTY if p.duty > 0.0 else 0)
 		b[o + 7] = p.hp
 		b[o + 8] = p.state | (4 if p.on else 0)
-		b[o + 9] = p.medkits
+		b[o + 9] = p.medkits | p.guns[p.gi] << 4
 		b[o + 10] = ceili(maxf(0.0, p.bleed))
 		b[o + 11] = int(clampf(p.prog, 0, 1) * 255)
 		b.encode_u16(o + 12, p.kills)

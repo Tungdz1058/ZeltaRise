@@ -4,11 +4,12 @@ extends RefCounted
 ## PC: tiền riêng, thu nhập chia đều cho cả đội, có thưởng thêm theo đóng góp.
 ## TF: quỹ chung, chỉ chi khi đủ phiếu. Hai loại không đổi qua lại được.
 enum { MEDKIT, ARMOR, NADE }
-enum { GUN, GEN, MEDIC }
+enum { GUN, GEN, MEDIC, CHEST }
 
 var tf := 0
-var upg := [0, 0, 0]
-var votes := [[], [], []]   # slot đã bỏ phiếu cho từng nâng cấp
+var upg := [0, 0, 0, 0]
+var store := Items.empty()  # kho chung
+var votes := [[], [], [], []]   # slot đã bỏ phiếu cho từng nâng cấp
 var dirty := true
 var _wait := 0.0
 
@@ -22,8 +23,8 @@ func step(s: Sim, dt: float) -> void:
 func describe(s: Sim) -> Dictionary:
 	var o := {}
 	for p in s.ps:
-		o[p.slot] = [int(p.pc), p.vest, p.nades]
-	return {"tf": tf, "upg": upg.duplicate(), "votes": votes.duplicate(true), "ps": o, "need": need(s)}
+		o[p.slot] = [int(p.pc), p.vest, p.nades, p.heavy]
+	return {"tf": tf, "upg": upg.duplicate(), "votes": votes.duplicate(true), "store": store.duplicate(), "ps": o, "need": need(s)}
 
 # ---------- Thu nhập ----------
 ## Mỗi zombie cho cả đội số tiền như nhau; đội ít người gặp ít zombie hơn nên mỗi con đáng giá hơn.
@@ -46,7 +47,7 @@ func round_end(s: Sim) -> void:
 		p.work = 0.0
 		p.pc += b
 		list.append([p.slot, b])
-	votes = [[], [], []]
+	votes = [[], [], [], []]
 	dirty = true
 	Net.send_event(["bonus", got, list])
 
@@ -55,23 +56,21 @@ static func cost(chr: int, item: int) -> int:
 	var c: float = Tuning.SHOP_COST[item]
 	return roundi(c * (Tuning.KENZA_CRAFT if chr == Skills.KENZA else 1.0))
 
-static func full(item: int, medkits: int, vest: int, nades: int) -> bool:
-	return [medkits >= Tuning.MEDKIT_MAX, vest >= Tuning.VEST_MAX, nades >= Tuning.NADE_MAX][item]
+static func full(item: int, medkits: int, vest: int, nades: int, heavy := false) -> bool:
+	return [medkits >= Tuning.MEDKIT_MAX, vest >= (Tuning.VEST_HEAVY if heavy else Tuning.VEST_MAX), nades >= Tuning.NADE_MAX][item]
 
 func buy(s: Sim, p: Sim.P, item: int) -> void:
 	if s.phase != Sim.REST or p.state == Sim.OUT or item < 0 or item > 2:
 		return
 	var c := cost(p.chr, item)
-	if p.pc < c or full(item, p.medkits, p.vest, p.nades):
+	if p.pc < c or full(item, p.medkits, p.vest, p.nades, p.heavy):
+		return
+	if item != ARMOR and Gear.give(p, Items.MEDKIT if item == MEDKIT else Items.NADE, 1) == 0:
+		Net.send_event(["nope", p.slot, "Túi đầy"])
 		return
 	p.pc -= c
-	match item:
-		MEDKIT:
-			p.medkits += 1
-		ARMOR:
-			p.vest = Tuning.VEST_MAX
-		NADE:
-			p.nades += 1
+	if item == ARMOR:
+		p.vest = mini(p.vest_max(), p.vest + Tuning.VEST_MAX)
 	dirty = true
 
 ## Quá nửa số người đang kết nối: 1/1, 2/2, 2/3, 3/4.
@@ -79,7 +78,7 @@ static func need(s: Sim) -> int:
 	return s.online() / 2 + 1
 
 func vote(s: Sim, p: Sim.P, u: int) -> void:
-	if s.phase != Sim.REST or u < 0 or u > 2 or upg[u] >= Tuning.UPG_COST[u].size():
+	if s.phase != Sim.REST or u < 0 or u > 3 or upg[u] >= Tuning.UPG_COST[u].size():
 		return
 	if p.slot in votes[u]:
 		votes[u].erase(p.slot)

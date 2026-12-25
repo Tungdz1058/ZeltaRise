@@ -100,7 +100,7 @@ func _line() -> void:
 	var p := s.ps[0]
 	var bench := s.arena.spots_of(Arena.BENCH)[0] + Vector2(0, 16)
 	Dev.a["god"] = "1"
-	ok(s.drops.is_empty() and s.job.offer == -1, "Đầu tầng chưa có linh kiện nào")
+	ok(not s.drops.values().any(func(d: Array) -> bool: return d[0] == 5) and s.job.offer == -1, "Đầu tầng chưa có linh kiện nào")
 	s.job.order = [Mission.CAGE, Mission.GEAR, Mission.BOARD]
 	s.job._wait = 0.0
 	run(s, 0.05)
@@ -457,7 +457,7 @@ func _leap() -> void:
 	run(s, 1.2)
 	ok(p.pin == z and heard("pin") == 1, "Kẻ vồ chồm tới đè người")
 	var at := p.pos
-	s.player_state(1, Sim.pack_state(Vector2(300, 300), 0.0, 0, p.epoch, 30, 90))
+	s.player_state(1, Sim.pack_state(Vector2(300, 300), 0.0, 0, p.epoch, [30, 0], 0, p.gv))
 	ok(p.pos == at, "Đang bị đè thì không đi được")
 	var hp := p.hp
 	run(s, 1.0)

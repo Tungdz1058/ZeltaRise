@@ -115,8 +115,7 @@ def dev(k):
 a=Image.new("RGBA",(80,20))
 for k in range(4): a.paste(dev(k),(k*20,0))
 a.save(OUT+"/devices.png")
-# súng: gốc xoay tại (4,4)
-g=S(22,9); g.r(1,3,5,3,"6b4a33"); g.r(5,2,9,3,"4d5566"); g.r(5,2,9,1,"7c879c"); g.r(14,3,6,1,"7c879c"); g.r(9,5,2,3,"353b48"); g.r(5,5,2,2,"6b4a33"); g.outline().im.save(OUT+"/rifle.png")
+
 # tiles 16x16: sàn 0-5, rồi tường
 random.seed(7)
 def floor(k):
@@ -424,3 +423,50 @@ def fixt3(k):
         s.r(6,b-46,20,18,c); s.r(4,b-42,24,10,c); s.r(6,b-46,20,2,h); s.r(11,b-42,10,10,"15131c"); s.r(14,b-46,4,18,c); s.r(4,b-39,24,4,c); s.r(14,b-39,4,4,"f0c04a")
     return s.outline().im
 a=Image.new("RGBA",(32*21,72)); a.paste(Image.open(OUT+"/fixtures.png"),(0,0)); [a.paste(fixt3(k),((15+k)*32,0)) for k in range(6)]; a.save(OUT+"/fixtures.png")
+# 0.9: bốn khẩu súng 30x9, gốc xoay tại (4,4)
+def gun(k):
+    s=S(30,9)
+    if k==0: s.r(1,3,5,3,"6b4a33"); s.r(5,2,9,3,"4d5566"); s.r(5,2,9,1,"7c879c"); s.r(14,3,6,1,"7c879c"); s.r(9,5,2,3,"353b48"); s.r(5,5,2,2,"6b4a33")
+    if k==1: s.r(1,3,5,3,"8a4f2e"); s.r(5,2,4,3,"59626f"); s.r(9,2,12,1,"98a2b0"); s.r(9,3,12,1,"59626f"); s.r(12,4,5,2,"8a4f2e"); s.r(12,4,5,1,"b5713f"); s.r(5,5,2,2,"6b4a33")
+    if k==2: s.r(2,3,3,1,"59626f"); s.r(5,2,8,3,"2f7d78"); s.r(5,2,8,1,"5fc4bc"); s.r(13,3,4,1,"98a2b0"); s.r(9,5,2,3,"232a33"); s.r(6,5,2,2,"232a33"); s.r(12,5,1,2,"232a33")
+    if k==3: s.r(1,3,6,3,"4f5d3a"); s.r(6,3,9,2,"66784a"); s.r(15,3,12,1,"7c879c"); s.r(27,2,1,3,"7c879c"); s.r(7,1,7,1,"353b48"); s.r(13,1,1,1,"7be0ff"); s.r(8,2,1,1,"353b48"); s.r(12,2,1,1,"353b48"); s.r(9,5,2,2,"353b48"); s.r(6,5,2,2,"4f5d3a")
+    return s.outline().im
+a=Image.new("RGBA",(120,9)); [a.paste(gun(k),(k*30,0)) for k in range(4)]; a.save(OUT+"/guns.png")
+# biểu tượng túi đồ 16x16: 3 nguyên liệu, 4 loại đạn, Medkit, lựu đạn, bẫy gai, mìn, giáp nặng, balo, tạ
+def bagi(k):
+    s=S(16,16)
+    if k==0: s.r(2,8,7,5,"8d7a6c"); s.r(3,7,5,1,"b09a88"); s.r(8,4,5,6,"98a2b0"); s.r(8,4,5,1,"c8ced8"); s.r(10,6,1,2,"4d5566"); s.r(4,10,2,1,"a4552f"); s.r(9,11,5,2,"6e5a4c")
+    if k==1: s.r(3,4,10,9,"2f7d4a"); s.r(3,4,10,1,"5fc47e"); s.r(6,6,4,4,"232a33"); s.r(7,7,2,1,"7be0ff"); [s.r(x,2,1,2,"f0c04a") for x in (4,7,10)]; [s.r(x,13,1,2,"f0c04a") for x in (5,8,11)]; s.r(4,11,3,1,"f0c04a")
+    if k==2: s.r(6,2,4,3,"c8ced8"); s.r(5,2,6,1,"efe9dc"); s.r(6,5,4,2,"8fb8c8"); s.r(4,7,8,6,"a8e83c"); s.r(5,6,6,1,"8fb8c8"); s.r(3,9,10,4,"a8e83c"); s.r(5,8,2,2,"e4ffa0"); s.r(9,10,2,2,"6fa81e")
+    if 3<=k<=6:
+        c,d,n,w,h={3:("f0c04a","a97f22",4,2,8),4:("d8424a","8f242c",3,3,8),5:("6fd0c8","2f7d78",5,1,6),6:("c8ced8","66784a",2,3,11)}[k]
+        for i in range(n):
+            x=int(8-(n*(w+1)-1)/2)+i*(w+1); s.r(x,14-h,w,h,c); s.r(x,12,w,2,d); s.r(x,14-h,1,h-2,"fff4c4")
+    if k==7: s.r(2,5,12,8,"efe9dc"); s.r(5,3,6,2,"b9b2a0"); s.r(7,6,2,6,"d8323a"); s.r(5,8,6,2,"d8323a")
+    if k==8: s.r(4,6,8,8,"5d7a3c"); s.r(5,5,6,10,"5d7a3c"); s.r(5,6,2,6,"7f9f52"); s.r(6,3,4,2,"98a2b0"); s.r(10,2,3,1,"f0c04a"); s.r(12,3,1,3,"f0c04a")
+    if k==9:
+        s.r(2,11,12,3,"59626f"); s.r(2,11,12,1,"7c879c")
+        for x in (3,7,11): s.r(x,6,2,5,"c8ced8"); s.r(x,4,1,2,"efe9dc")
+    if k==10: s.r(3,8,10,5,"4d5566"); s.r(2,10,12,3,"4d5566"); s.r(3,8,10,1,"7c879c"); s.r(6,5,4,3,"353b48"); s.r(7,5,2,2,"e04a52"); s.r(4,11,8,1,"f0c04a")
+    if k==11: s.r(2,3,12,9,"4a5260"); s.r(5,12,6,2,"4a5260"); s.r(6,3,4,2,"15131c"); s.r(2,3,3,9,"8d97a6"); s.r(5,6,6,1,"d9762b"); s.r(5,9,6,1,"8d97a6"); s.r(1,3,2,4,"8d97a6"); s.r(13,3,2,4,"59626f")
+    if k==12: s.r(4,4,8,10,"8a5a33"); s.r(4,4,8,2,"b57c48"); s.r(5,9,6,4,"6b4327"); s.r(7,9,2,1,"f0c04a"); s.r(6,2,4,2,"6b4327"); s.r(2,7,2,6,"6b4327"); s.r(12,7,2,6,"6b4327")
+    if k==13: s.r(3,7,10,7,"59626f"); s.r(4,6,8,1,"7c879c"); s.r(3,7,2,7,"7c879c"); s.r(6,3,4,1,"98a2b0"); s.r(5,4,1,2,"98a2b0"); s.r(10,4,1,2,"98a2b0"); s.r(7,9,2,3,"efe9dc")
+    return s.outline().im
+a=Image.new("RGBA",(16*14,16)); [a.paste(bagi(k),(k*16,0)) for k in range(14)]; a.save(OUT+"/bag.png")
+# vật phẩm thêm: 3 đống nguyên liệu; ô thứ 11 để trống cho thùng đồ
+b=Image.new("RGBA",(154,14)); b.paste(Image.open(OUT+"/items.png"),(0,0))
+s=S(14,14); s.r(1,7,6,5,"8d7a6c"); s.r(2,6,4,1,"b09a88"); s.r(6,3,5,6,"98a2b0"); s.r(6,3,5,1,"c8ced8"); s.r(8,5,1,2,"4d5566"); s.r(7,9,5,3,"6e5a4c"); s.r(3,9,2,1,"a4552f"); b.paste(s.outline().im,(98,0))
+s=S(14,14); s.r(2,3,10,8,"2f7d4a"); s.r(2,3,10,1,"5fc47e"); s.r(5,5,4,4,"232a33"); s.r(6,6,2,1,"7be0ff"); [s.r(x,1,1,2,"f0c04a") for x in (3,6,9)]; [s.r(x,11,1,2,"f0c04a") for x in (4,7,10)]; b.paste(s.outline().im,(112,0))
+s=S(14,14); s.r(5,1,4,3,"c8ced8"); s.r(5,4,4,2,"8fb8c8"); s.r(3,6,8,6,"a8e83c"); s.r(2,8,10,4,"a8e83c"); s.r(4,7,2,2,"e4ffa0"); s.r(8,9,2,2,"6fa81e"); b.paste(s.outline().im,(126,0)); b.save(OUT+"/items.png")
+# thùng đồ 26x22
+s=S(26,22); s.r(2,6,22,14,"4f5d3a"); s.r(2,6,22,5,"66784a"); s.r(2,6,22,1,"8a9e66"); s.r(2,11,22,1,"353f27"); s.r(4,6,3,14,"3d4a2c"); s.r(19,6,3,14,"3d4a2c"); s.r(11,9,4,5,"f0c04a"); s.r(12,11,2,2,"8a6420"); s.r(4,18,18,1,"3d4a2c"); s.outline().im.save(OUT+"/chest.png")
+# thiết bị thêm: bẫy gai chờ/đâm, mìn
+def dev2(k):
+    s=S(20,20)
+    if k<2:
+        s.r(1,14,18,4,"59626f"); s.r(1,14,18,1,"7c879c"); s.r(2,16,16,1,"353b48")
+        for x in (2,6,10,14): s.r(x,12 if k==0 else 6,2,2 if k==0 else 8,"c8ced8"); s.r(x,11 if k==0 else 4,1,1 if k==0 else 2,"efe9dc")
+        if k: s.r(2,6,2,2,"a8323a"); s.r(10,6,2,2,"a8323a")
+    else: s.r(4,13,12,4,"4d5566"); s.r(3,15,14,3,"4d5566"); s.r(4,13,12,1,"7c879c"); s.r(8,10,4,3,"353b48"); s.r(9,10,2,2,"e04a52"); s.r(5,16,10,1,"f0c04a")
+    return s.outline().im
+a=Image.new("RGBA",(140,20)); a.paste(Image.open(OUT+"/devices.png"),(0,0)); [a.paste(dev2(k),((4+k)*20,0)) for k in range(3)]; a.save(OUT+"/devices.png")

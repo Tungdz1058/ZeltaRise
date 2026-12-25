@@ -10,6 +10,8 @@ var _font: Font = ThemeDB.fallback_font
 var _icons: Texture2D = load("res://assets/img/skills.png")
 var shop: ShopPanel
 var _goods: Texture2D = load("res://assets/img/shop.png")
+var _guns: Texture2D = load("res://assets/img/guns.png")
+var _bagi: Texture2D = load("res://assets/img/bag.png")
 var _items: Texture2D = load("res://assets/img/items.png")
 var _big := UI.label("", 58, UI.HOT)
 var _sub := UI.label("", 22)
@@ -95,8 +97,9 @@ func _process(dt: float) -> void:
 func toggle_menu() -> void:
 	menu_open = not menu_open
 
-func open_shop() -> void:
+func open_shop(tab := 0) -> void:
 	shop = ShopPanel.new()
+	shop.tab = tab
 	shop.game = game
 	add_child(shop)
 
@@ -144,21 +147,23 @@ func _draw_hud() -> void:
 	_skill_box(me, Vector2(418, y - 48))
 	var mine := game.my_bank()
 	if mine[1] > 0:
-		_c.draw_rect(Rect2(28, y - 50, 260.0 * mine[1] / Tuning.VEST_MAX, 5), Color("7fa3c0"))
+		_c.draw_rect(Rect2(28, y - 50, 260.0 * mine[1] / (Tuning.VEST_HEAVY if mine[3] else Tuning.VEST_MAX), 5), Color("8d97a6") if mine[3] else Color("7fa3c0"))
 	_good(2, Vector2(622, y - 42), 34, 1.0 if mine[2] > 0 else 0.4)
 	_txt(Vector2(660, y - 25), Settings.key_name("nade"), 16, UI.TEXT if mine[2] > 0 else UI.DIM)
 	_txt(Vector2(660, y - 6), "x%d" % mine[2], 17, UI.TEXT if mine[2] > 0 else UI.DIM)
-	_good(6, Vector2(s.x - 236, y - 84), 24)
-	_txt(Vector2(s.x - 208, y - 65), "%d PC" % mine[0], 17, Color("f0c04a"))
-	_good(7, Vector2(s.x - 128, y - 84), 24)
-	_txt(Vector2(s.x - 100, y - 65), "%d TF" % game.bank.tf, 17, Color("6fb7e8"))
+	_traps(Vector2(712, y - 42))
+	_arms(s, y)
+	_good(6, Vector2(s.x - 236, y - 122), 24)
+	_txt(Vector2(s.x - 208, y - 103), "%d PC" % mine[0], 17, Color("f0c04a"))
+	_good(7, Vector2(s.x - 128, y - 122), 24)
+	_txt(Vector2(s.x - 100, y - 103), "%d TF" % game.bank.tf, 17, Color("6fb7e8"))
 	_txt(Vector2(28, 20), "v" + Door.version(), 13, UI.DIM)
 	# Góc phải dưới: đạn
 	if game.reload_t > 0.0:
 		_txt(Vector2(s.x - 260, y - 24), "Đang nạp đạn", 20, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 230)
-		_bar(Rect2(s.x - 190, y - 8, 160, 8), 1.0 - game.reload_t / Tuning.RELOAD_TIME, UI.HOT)
+		_bar(Rect2(s.x - 190, y - 8, 160, 8), 1.0 - game.reload_t / Tuning.G_RELOAD[game.guns[game.gi]], UI.HOT)
 	else:
-		_txt(Vector2(s.x - 230, y), "%d" % game.mag, 46, UI.TEXT if game.mag > 8 else UI.RED, HORIZONTAL_ALIGNMENT_RIGHT, 130)
+		_txt(Vector2(s.x - 230, y), "%d" % game.mag, 46, UI.TEXT if game.mag > Tuning.G_MAG[game.guns[game.gi]] * 0.27 else UI.RED, HORIZONTAL_ALIGNMENT_RIGHT, 130)
 		_txt(Vector2(s.x - 92, y), "/ %d" % game.reserve, 22, UI.DIM if game.reserve > 0 else UI.RED)
 	# Trên giữa: round
 	var defend := game.defending()
@@ -316,6 +321,35 @@ func _skill_box(me: Actor, p: Vector2) -> void:
 		sc = UI.DIM
 	_txt(p + Vector2(62, 42), st, 16, sc)
 
+## Bẫy gai và mìn: chỉ hiện khi có.
+func _traps(p: Vector2) -> void:
+	var bag: Array = game.my_bag().bag
+	for k in 2:
+		var n: int = bag[Items.SPIKE + k]
+		if n < 1:
+			continue
+		_c.draw_texture_rect_region(_bagi, Rect2(p, Vector2(34, 34)), Rect2((Items.SPIKE + k) * 16, 0, 16, 16))
+		_txt(p + Vector2(38, 17), Settings.key_name(["spike", "mine"][k]), 16, UI.TEXT)
+		_txt(p + Vector2(38, 36), "x%d" % n, 17, UI.TEXT)
+		p.x += 78
+
+## Hai khẩu súng đang mang và mức tải.
+func _arms(s: Vector2, y: float) -> void:
+	for k in 2:
+		var g: int = game.guns[k]
+		if g < 0:
+			continue
+		var on := k == game.gi
+		var p := Vector2(s.x - 236 + k * 108, y - 86)
+		_c.draw_rect(Rect2(p, Vector2(102, 34)), Color(UI.BG, 0.8))
+		_c.draw_rect(Rect2(p, Vector2(102, 34)), UI.HOT if on else UI.LINE, false, 2.0)
+		_c.draw_texture_rect_region(_guns, Rect2(p + Vector2(20, 5), Vector2(80, 24)), Rect2(g * 30, 0, 30, 9), Color(1, 1, 1, 1.0 if on else 0.45))
+		_txt(p + Vector2(5, 15), Settings.key_name("gun%d" % (k + 1)), 13, UI.TEXT if on else UI.DIM)
+	var b := game.burden()
+	if b > 0:
+		_c.draw_texture_rect_region(_bagi, Rect2(s.x - 330, y - 34, 26, 26), Rect2(13 * 16, 0, 16, 16))
+		_txt(Vector2(s.x - 392, y - 40), ["", "Hơi nặng", "Nặng", "QUÁ TẢI"][b], 15, [UI.DIM, Color("f0c04a"), UI.HOT, UI.RED][b], HORIZONTAL_ALIGNMENT_CENTER, 150)
+
 func _good(i: int, at: Vector2, size: float, a := 1.0) -> void:
 	_c.draw_texture_rect_region(_goods, Rect2(at, Vector2(size, size)), Rect2(i * 16, 0, 16, 16), Color(1, 1, 1, a))
 
@@ -404,18 +438,21 @@ func _prompts(me: Actor, s: Vector2) -> void:
 				"wires":
 					t = "Bấm %s để nối dây" % Settings.key_name("use")
 					c = UI.HOT
+				"crate":
+					t = "Bấm %s để mở thùng đồ" % Settings.key_name("use")
+					c = Color("f0c04a")
 				"shop":
-					t = "Bấm %s để mua đồ và nâng cấp" % Settings.key_name("use")
+					t = "Bấm %s để mua đồ, chế tạo và nâng cấp" % Settings.key_name("use")
 					c = UI.HOT
 		if game.puzzle:
 			t = ""
 			prog = 0.0
-	if t == "" and game.phase == Sim.PLAY and me.state == Sim.NORMAL and game.mag + game.reserve <= Tuning.LOW_AMMO:
+	if t == "" and game.phase == Sim.PLAY and me.state == Sim.NORMAL and game.low_ammo():
 		t = "Sắp hết đạn. Đi theo mũi tên Đạn để lấy đạn tiếp tế"
 		c = UI.HOT
 		_pointer(game.arena.supply, s, Color("f0c04a"), "Đạn")
 	if t == "" and game.phase == Sim.REST and shop == null:
-		t = "Tới bàn chế tạo hoặc bấm %s để mua đồ, nâng cấp đội" % Settings.key_name("shop")
+		t = "Tới bàn chế tạo hoặc bấm %s để mua đồ, chế tạo, nâng cấp đội" % Settings.key_name("shop")
 		c = UI.HOT
 	if t != "":
 		_txt(Vector2(0, s.y - 130), t, 21, c, HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -676,7 +713,8 @@ func _open_panel(kind: int) -> void:
 		var k := func(a: String) -> String: return Settings.key_name(a)
 		for l: String in ["%s %s %s %s: di chuyển      %s: bắn" % [k.call("up"), k.call("left"), k.call("down"), k.call("right"), k.call("shoot")],
 				"%s: né      %s: nạp đạn      %s: %s" % [k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
-				"%s: cứu, sửa, dùng đồ      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("nade"), k.call("shop")]]:
+				"%s: cứu, sửa, dùng đồ      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("nade"), k.call("shop")],
+				"%s, %s hoặc lăn chuột: đổi súng      %s: túi đồ      %s: bẫy gai      %s: mìn" % [k.call("gun1"), k.call("gun2"), k.call("bag"), k.call("spike"), k.call("mine")]]:
 			v.add_child(UI.label(l, 18, UI.DIM))
 		var back := UI.button("Tiếp tục", true)
 		back.pressed.connect(toggle_menu)

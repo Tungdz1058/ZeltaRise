@@ -101,7 +101,7 @@ func _show(msg := " ") -> void:
 			var g := GridContainer.new()
 			g.columns = 2
 			g.add_theme_constant_override("h_separation", 24)
-			g.add_theme_constant_override("v_separation", 8)
+			g.add_theme_constant_override("v_separation", 6)
 			_body.add_child(g)
 			for a: String in Settings.ACTIONS:
 				var h := HBoxContainer.new()
@@ -110,7 +110,7 @@ func _show(msg := " ") -> void:
 				l.size_flags_horizontal = SIZE_EXPAND_FILL
 				h.add_child(l)
 				var b := UI.button("Bấm phím..." if _wait == a else Settings.key_name(a), _wait == a)
-				b.custom_minimum_size.x = 160
+				b.custom_minimum_size = Vector2(160, 36)
 				b.pressed.connect(func() -> void:
 					_wait = a
 					_show("Bấm phím hoặc nút chuột cho \"%s\". Esc để hủy." % Settings.ACTIONS[a]))

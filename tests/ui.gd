@@ -111,6 +111,7 @@ func _ready() -> void:
 	await press(KEY_B)
 	await press(KEY_ESCAPE)
 	ok(g.hud.shop == null and not g.hud.menu_open, "Esc đóng xưởng, không mở menu")
+	await _gear(main)
 	await _boss_box(main)
 	g = main._view
 	Settings.put("hud", 140)
@@ -120,6 +121,76 @@ func _ready() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	print("%d/%d đạt" % [n - bad, n])
 	get_tree().quit(bad)
+
+func hits(g: Game, text: String) -> Array:
+	return g.hud.shop.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text.begins_with(text) and not b.disabled)
+
+## Bảng chế tạo, túi đồ, đổi súng bằng phím và con lăn.
+func _gear(main: Node) -> void:
+	var g: Game = main._view
+	var p := Net.sim.ps[0]
+	p.pc = 500.0
+	for k in 3:
+		p.bag[k] = 40
+	p.stir = true
+	Net.sim.bank.dirty = true
+	await get_tree().create_timer(0.3).timeout
+	await press(KEY_B)
+	g.hud.shop.show_tab(ShopPanel.CRAFT)
+	await wait(3)
+	var all: Array = hits(g, "Chế tạo").filter(func(b: Button) -> bool: return b.text == "Chế tạo" and b.custom_minimum_size.x == 92)
+	ok(all.size() == 10, "Đủ đồ thì mọi công thức còn chế được đều sáng (%d)" % all.size())
+	all[0].pressed.emit()
+	await wait(4)
+	ok(g.guns == [0, 1] and g.mags == [30, Tuning.G_MAG[1]], "Bấm nút chế tạo Shotgun thì cầm được ngay")
+	await press(KEY_TAB)
+	ok(g.hud.shop.tab == ShopPanel.BAG, "Tab chuyển sang túi đồ")
+	g.hud.shop.pick = Items.SCRAP
+	await wait(3)
+	var had: int = p.bag[0]
+	hits(g, "Cất 10")[0].pressed.emit()
+	await wait(3)
+	ok(p.bag[0] == had - 10 and Net.sim.bank.store[0] == 10, "Cất nguyên liệu vào kho từ bảng túi đồ")
+	g.hud.shop.show_tab(ShopPanel.STORE)
+	await wait(3)
+	ok(g.hud.shop._box.get_child_count() == 3, "Tab kho chung dựng được")
+	await press(KEY_TAB)
+	await press(KEY_TAB)
+	ok(g.hud.shop == null, "Tab lần nữa thì đóng")
+	await press(KEY_2)
+	ok(g.gi == 1 and g.mine().gun == Items.SHOTGUN, "Phím 2 cầm khẩu thứ hai")
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	e.pressed = true
+	get_viewport().push_input(e)
+	await wait(3)
+	ok(g.gi == 0, "Lăn chuột đổi súng")
+	g.mags[0] = 10
+	var bullets: int = p.bag[Items.AMMO] + 10
+	await press(KEY_R)
+	await get_tree().create_timer(2.0).timeout
+	ok(g.mag == 30 and g.reserve == bullets - 30 and p.bag[Items.AMMO] == bullets - 30 and g.pend.is_empty(), "Nạp đạn: máy khách và host khớp số viên")
+	p.bag[Items.SPIKE] = 1
+	p.stir = true
+	Net.start_game(Net.sim.snapshot_for(1), true)
+	await wait(6)
+	g = main._view
+	p = Net.sim.ps[0]
+	ok(g.guns == [0, 1] and g.my_bag().bag[Items.SPIKE] == 1, "Sang tầng mới vẫn còn súng và bẫy")
+	await get_tree().create_timer(0.5).timeout
+	await press(KEY_3)
+	ok(g.gadgets.size() == 1 and p.bag[Items.SPIKE] == 0, "Phím 3 đặt bẫy gai")
+	await press(KEY_TAB)
+	ok(g.hud.shop != null and g.hud.shop.tab == ShopPanel.BAG and hits(g, "Chế tạo").is_empty(), "Trong trận chỉ mở được túi đồ")
+	await press(KEY_TAB)
+	p.bag[Items.SCRAP] = 200
+	p.stir = true
+	await wait(3)
+	ok(g.burden() == 3, "Mang quá nhiều thì quá tải")
+	await get_tree().create_timer(0.3).timeout
+	var st := g.stamina
+	await press(KEY_SPACE)
+	ok(g.roll_t <= 0.0 and g.stamina >= st, "Quá tải thì không lăn được, không mất thể lực")
 
 ## Chơi canh kim bằng phím thật ở hộp điện của Boss.
 func _boss_box(main: Node) -> void:

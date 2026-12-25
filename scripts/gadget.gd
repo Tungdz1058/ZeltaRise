@@ -20,7 +20,7 @@ func setup(d: Array) -> void:
 	if kind != Skills.SHIELD:
 		_spr = Sprite2D.new()
 		_spr.texture = load("res://assets/img/devices.png")
-		_spr.hframes = 4
+		_spr.hframes = 7
 		_spr.offset = Vector2(0, -7)
 		add_child(_spr)
 
@@ -31,13 +31,14 @@ func hit(f: float) -> void:
 func fire() -> void:
 	fired = true
 	_wave = 0.0
+	_shake = 1.0 if kind == Skills.SPIKES else _shake
 
 func _process(dt: float) -> void:
 	_t += dt
 	_wave = minf(1.0, _wave + dt * 2.6)
 	_shake = maxf(0.0, _shake - dt * 6.0)
 	if _spr:
-		_spr.frame = [0, 0, 2, 3][kind] + (1 if kind == Skills.SNARE and fired else 0)
+		_spr.frame = [0, 0, 2, 3, 4, 6][kind] + (1 if kind == Skills.SNARE and fired or kind == Skills.SPIKES and _shake > 0.0 else 0)
 		_spr.position.x = randf_range(-1, 1) * _shake
 	if kind == Skills.DECOY:
 		_beep -= dt
@@ -69,6 +70,12 @@ func _draw() -> void:
 		Skills.DECOY:
 			_ring(12.0 + _wave * 40.0, Color(0.95, 0.82, 0.3, 0.7 * (1.0 - _wave)), 2.0)
 			_bar(-20.0)
+		Skills.SPIKES:
+			_ring(Tuning.SPIKE_RADIUS, Color(0.85, 0.87, 0.9, 0.22))
+		Skills.MINE:
+			if _t > Tuning.MINE_ARM and fmod(_t, 1.2) < 0.2:
+				draw_circle(Vector2(0, -7), 3.0, Color(1, 0.35, 0.3, 0.7))
+			_ring(Tuning.MINE_TRIGGER, Color(0.95, 0.35, 0.3, 0.25))
 		Skills.PULSE:
 			if _wave < 1.0:
 				_ring(Tuning.PULSE_RADIUS * _wave, Color(0.6, 0.92, 1.0, 1.0 - _wave), 3.0)

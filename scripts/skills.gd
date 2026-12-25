@@ -1,7 +1,7 @@
 class_name Skills
 ## Luật kỹ năng của 4 nhân vật (GDD mục 4). Chỉ chạy trên host, dữ liệu nằm trong Sim.
 enum { FORT, KENZA, BUCKER, RENNA }
-enum { SHIELD, SNARE, DECOY, PULSE }
+enum { SHIELD, SNARE, DECOY, PULSE, SPIKES, MINE }
 const M_BOOST := 1
 const M_AFTER := 2
 const M_GUARD := 4
@@ -53,7 +53,7 @@ static func _shield(s: Sim, p: Sim.P, pos: Vector2, aim: float) -> void:
 static func _device(s: Sim, p: Sim.P, pos: Vector2) -> void:
 	var mine: Array[Sim.G] = []
 	for g in s.gs:
-		if g.slot == p.slot and g.kind != SHIELD:
+		if g.slot == p.slot and g.kind in [SNARE, DECOY, PULSE]:
 			mine.append(g)
 	if mine.size() >= Tuning.RIG_ACTIVE:
 		remove(s, mine[0])
@@ -63,6 +63,10 @@ static func _device(s: Sim, p: Sim.P, pos: Vector2) -> void:
 		g.fired = true
 		g.flow = s.arena.flow([pos])
 	Net.send_event(["gad"] + describe(g))
+
+## Bẫy chế tạo, nhân vật nào cũng đặt được.
+static func trap(s: Sim, p: Sim.P, kind: int, at: Vector2) -> void:
+	Net.send_event(["gad"] + describe(_add(s, kind, at, p.slot, Tuning.TRAP_LIFE, 1.0)))
 
 static func _add(s: Sim, kind: int, pos: Vector2, slot: int, life: float, hp: float) -> Sim.G:
 	var g := Sim.G.new()
@@ -86,7 +90,7 @@ static func remove(s: Sim, g: Sim.G) -> void:
 	Net.send_event(["gadx", g.id])
 
 static func damage(s: Sim, g: Sim.G, dmg: float) -> void:
-	if g.kind == SNARE or g.kind == PULSE:  # bẫy nằm sát đất, không bị đánh
+	if g.kind in [SNARE, PULSE, SPIKES, MINE]:  # bẫy nằm sát đất, không bị đánh
 		return
 	g.hp -= dmg
 	var own := s.get_p(g.slot)
@@ -109,6 +113,12 @@ static func step(s: Sim, dt: float) -> void:
 			_snare(s, g)
 		elif g.kind == PULSE:
 			_pulse(s, g)
+		elif g.kind == SPIKES:
+			_spikes(s, g)
+		elif g.kind == MINE and g.t > Tuning.MINE_ARM and _touched(s, g, Tuning.MINE_TRIGGER):
+			_credit(s, g)
+			s.booms.append([0.0, g.pos, g.slot, true])
+			remove(s, g)
 
 static func _player(p: Sim.P, dt: float) -> void:
 	p.guard = maxf(0.0, p.guard - dt)
@@ -163,6 +173,28 @@ static func _pulse(s: Sim, g: Sim.G) -> void:
 			z.stun = Tuning.PULSE_STUN
 			s.harm(z, Tuning.PULSE_DMG, g.slot, (z.pos - g.pos).angle(), z.pos)
 	if g.count >= Tuning.PULSE_COUNT:
+		remove(s, g)
+
+static func _spikes(s: Sim, g: Sim.G) -> void:
+	if g.t < Tuning.RIG_ARM:
+		return
+	var bite := g.t >= g.next_at
+	var hit := 0
+	for z in s.zs:
+		if z.hp <= 0 or z.state == Sim.RISE or z.pos.distance_squared_to(g.pos) > Tuning.SPIKE_RADIUS * Tuning.SPIKE_RADIUS:
+			continue
+		z.prick = 0.2
+		if bite and g.count + hit < Tuning.SPIKE_HITS:
+			hit += 1
+			s.harm(z, Tuning.SPIKE_DMG, g.slot, -PI / 2, z.pos)
+	if hit == 0:
+		return
+	if g.count == 0:
+		_credit(s, g)
+	g.next_at = g.t + Tuning.SPIKE_GAP
+	g.count += hit
+	Net.send_event(["gadfire", g.id])
+	if g.count >= Tuning.SPIKE_HITS:
 		remove(s, g)
 
 static func _credit(s: Sim, g: Sim.G) -> void:

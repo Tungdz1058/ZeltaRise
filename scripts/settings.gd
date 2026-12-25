@@ -12,12 +12,14 @@ const ACTIONS := {
 	"up": "Đi lên", "down": "Đi xuống", "left": "Sang trái", "right": "Sang phải",
 	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "skill": "Kỹ năng", "use": "Cứu đồng đội",
 	"nade": "Ném lựu đạn", "shop": "Mở xưởng",
+	"gun1": "Súng thứ nhất", "gun2": "Súng thứ hai", "spike": "Đặt bẫy gai", "mine": "Đặt mìn", "bag": "Mở túi đồ",
 }
 const KEYS := {
 	"up": "k%d" % KEY_W, "down": "k%d" % KEY_S, "left": "k%d" % KEY_A, "right": "k%d" % KEY_D,
 	"shoot": "m%d" % MOUSE_BUTTON_LEFT, "reload": "k%d" % KEY_R, "dodge": "k%d" % KEY_SPACE,
 	"skill": "k%d" % KEY_Q, "use": "k%d" % KEY_E,
 	"nade": "k%d" % KEY_G, "shop": "k%d" % KEY_B,
+	"gun1": "k%d" % KEY_1, "gun2": "k%d" % KEY_2, "spike": "k%d" % KEY_3, "mine": "k%d" % KEY_4, "bag": "k%d" % KEY_TAB,
 }
 ## Phím phụ, chỉ có tác dụng khi chưa bị gán cho việc khác.
 const SPARE := {"up": "k%d" % KEY_UP, "down": "k%d" % KEY_DOWN, "left": "k%d" % KEY_LEFT, "right": "k%d" % KEY_RIGHT, "dodge": "k%d" % KEY_SHIFT}

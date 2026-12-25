@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bq0d33cjauank"
-path="res://.godot/imported/rifle.png-bf86835664941a48c6a0e1d06fe8d2bf.ctex"
+uid="uid://brob8vjbiyojj"
+path="res://.godot/imported/guns.png-a6ebe47b58a322d4ae7d8f60eac39b95.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/img/rifle.png"
-dest_files=["res://.godot/imported/rifle.png-bf86835664941a48c6a0e1d06fe8d2bf.ctex"]
+source_file="res://assets/img/guns.png"
+dest_files=["res://.godot/imported/guns.png-a6ebe47b58a322d4ae7d8f60eac39b95.ctex"]
 
 [params]
 
