@@ -1,5 +1,40 @@
 # Nhật ký thay đổi
 
+## 0.9.1 (2026-12-26): Tinh anh biết đón đầu, giảm lạm phát súng, MC tăng áp lực
+
+### Thêm
+- **Tinh anh ngắm theo hướng bạn chạy.** Vệt báo bám theo bạn rồi nháy trắng và khóa lại ở 0,3 giây cuối: lúc đó mới đổi hướng hoặc lăn. Có lúc nó đón đầu, có lúc nhắm thẳng.
+- **Ba chiêu mới của tinh anh:** đá hậu khi bạn bám sát lưng quá 1 giây, giả đòn rồi mới đập, đập xong quét luôn một vòng. Lúc giơ tay đập nó còn dấn tới.
+- **MC tăng áp lực.** Cứ 30 giây mà đội gần như không mất máu thì thêm zombie, tối đa 3 mức mỗi tầng, mỗi mức thưởng 6 TF. Đội gặp khó thì giữ nguyên, không giảm. MC xét máu đã mất nên giữ máu thấp không có tác dụng.
+- **Kẻ mặc giáp vụn:** mỗi viên đạn trúng nó bị trừ 8 sát thương, nên Shotgun và Tiểu liên rất yếu trước nó. Súng trường, súng ngắm, lựu đạn, bẫy và mìn vẫn tốt.
+- **Zombie quấy nhiễu** khi bạn gạt cầu dao, hàn, vặn van, nối dây. Có mũi tên vàng báo trước 1 giây. Bỏ dở thì tiến độ còn nguyên. Loại này không cho tiền.
+- Người chơi máy trình độ khá để đo độ khó (`--skilled`), 38 bài kiểm tra mới, bản thiết kế `design/0.9.1-ap-luc.md`.
+
+### Sửa
+- **Shotgun:** băng 5 viên (trước 8), dự trữ 25 (trước 48), nạp từng viên, càng xa càng yếu, chỉ gây 60% sát thương lên giáp.
+- **Súng ngắm:** dự trữ 15 (trước 30), yếu dần sau mỗi con xuyên qua.
+- Đổi súng mất 0,5 giây (trước 0,28).
+- **Chế tạo đắt hơn.** Phòng nghỉ đầu không còn đủ đồ chế súng. Mỗi phòng nghỉ chỉ chế được 2 gói đạn, mỗi gói ít viên hơn.
+- **Máu tinh anh** 2200, 4200, 7000, 10500 theo số người (trước 1500, 3200, 5000, 7000). Con ra cùng Boss khi chơi một mình có 1210 máu (trước 450). Nó xoay người nhanh hơn, khi chơi một mình thì gần gấp đôi.
+- **Lăn** ngắn hơn (55 px, trước 66), chỉ không trúng đòn ở 2/3 đầu, lăn liên tiếp tốn thêm 50% thể lực. Renna không bị tốn thêm.
+- **Chơi một mình:** cầu dao 4,5 giây (trước 2,6), hàn 5 giây (trước 3), van 4 giây (trước 3), nối 6 dây (trước 4).
+- **Đội 3 và 4 người** gặp nhiều zombie hơn, Boss nhiều máu hơn. Tiền mỗi con giảm tương ứng.
+- Máy phát điện khi chơi một mình chịu ít sát thương hơn, để bù cho zombie đông hơn.
+- Vệt báo đòn tự phát sáng, thấy rõ ở tầng hầm tối.
+
+### Xóa
+- Shotgun không còn xuyên zombie.
+
+### Cách sử dụng
+- Giải nén vào một thư mục mới. Mở game, góc phải dưới phải ghi "Phiên bản 0.9.1".
+- Gặp tinh anh: chờ vệt báo nháy trắng rồi mới né. Né sớm thì nó chỉnh hướng theo.
+- Đang làm nhiệm vụ mà thấy mũi tên vàng: bỏ tay ra, bắn hết rồi làm tiếp.
+- Góc trái trên có ô "Áp lực" cho biết MC đã tăng mấy mức.
+
+### Lưu ý
+- Cả nhóm cần cùng bản 0.9.1. File lưu cũ vẫn dùng được.
+- Chưa thử trên máy Windows thật, qua Radmin VPN thật, và ở mức Khó, Ác mộng.
+
 ## 0.9.0 (2026-12-25): Ba súng mới, nguyên liệu, túi đồ, chế tạo và kho chung
 
 ### Thêm

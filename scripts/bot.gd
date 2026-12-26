@@ -14,12 +14,20 @@ var _clumsy := maxf(1.0, Dev.num("human", 1.0))
 var _seen: Game.ZV
 var _lock := 0.0
 var _err := 0.0
+# --skilled: chơi như người khá. Có đón đầu, giữ khoảng cách, né theo phản xạ, vòng ra sau tinh anh, nhưng vẫn ngắm lệch và đôi khi né hụt.
+var _good := Dev.has("skilled")
+var _was := {}             # id zombie: [vị trí, vận tốc]
+var _went := Vector2.ZERO
+var _steer_t := 0.0
+var _clock := 0.0
+var _nerve := {}           # đòn đã thấy: có kịp né không
 
 func think() -> Dictionary:
 	_t += 1
 	var dt := g.get_process_delta_time()
 	_dodge -= dt * 120.0
 	_tap += dt
+	_clock += dt
 	var mash := _tap > 0.14  # người thật bấm khoảng 7 lần mỗi giây
 	if mash:
 		_tap = 0.0
@@ -39,6 +47,8 @@ func think() -> Dictionary:
 			return _solve(o)
 	if g.phase == Sim.REST and _t % 40 == 0:
 		_shop()
+	if _good:
+		_watch(dt)
 	var me := g.mine()
 	var near: Game.ZV = null
 	var bd := 1e9
@@ -47,15 +57,17 @@ func think() -> Dictionary:
 		var d := v.node.position.distance_to(g.pos)
 		if d < 60.0:
 			push += (g.pos - v.node.position) / maxf(d, 1) * (60.0 - d) / 30.0
+		if _good and d > 70.0:  # ưu tiên con nguy hiểm khi còn kịp
+			d -= {2: 45.0, 3: 35.0, 4: 60.0, 6: 30.0}.get(v.kind, 0.0)
 		if d < bd and g.arena.sees(g.pos, v.node.position):
 			bd = d
 			near = v
-	if _human:
+	if _human or _good:
 		if near != _seen:  # đang bị vây sát thì đổi mục tiêu ngay, không phải giật mình lại từ đầu
-			_lock = maxf(_lock, 0.0) if near and _seen and bd < 80.0 else 0.32
+			_lock = maxf(_lock, 0.0) if near and _seen and bd < 80.0 else 0.16 if _good else 0.32
 			_seen = near
 		_lock -= g.get_process_delta_time()
-		_err = lerpf(_err, randf_range(-0.5, 0.5) * _clumsy, 0.06)
+		_err = lerpf(_err, randf_range(-0.5, 0.5) * (0.75 if _good else _clumsy), 0.06)
 		if near and (_lock > 0.0 or bd > minf(205.0, _range() * 0.9)):
 			near = null
 	for w: EliteView in g.elites.values():
@@ -71,12 +83,15 @@ func think() -> Dictionary:
 				if g.my_bag().bag[i] > 0:
 					o.trap = i
 	if near and bd < minf(240.0, _range()) and not Dev.has("idle"):
-		o.aim = (near.node.position - g.pos).angle() + (_err if _human else randf_range(-0.06, 0.06))
+		o.aim = (_lead(near) - g.pos).angle() + (_err if _human or _good else randf_range(-0.06, 0.06))
 		o.shoot = true
 	elif not Dev.has("idle"):  # không có zombie gần thì bắn Kẻ bọc thép, cố nhắm lúc nó quay lưng
 		for w: EliteView in g.elites.values():
 			if w.position.distance_to(g.pos) < minf(230.0, _range()) and g.arena.sees(g.pos, w.position):
-				o.aim = (w.position - g.pos).angle()
+				if _good and not w.rage and absf(angle_difference((w.position - g.pos).angle(), w.face)) > Tuning.ELITE_ARC:
+					continue
+				o.gun = _best_gun(w.position.distance_to(g.pos), true)
+				o.aim = (w.position - g.pos).angle() + (_err * 0.5 if _good else 0.0)
 				o.shoot = true
 	if bd < 95.0 and me.ready_skill() and not Dev.has("idle") and _t % 30 == 0:
 		o.skill = true
@@ -117,7 +132,7 @@ func think() -> Dictionary:
 				var k := (i + Net.my_slot) % 3
 				if g.aux[k] < 255:
 					goal = _beside(at[k])
-			if g.use_target() == "switch":
+			if g.use_target() == "switch" and (not _good or _calm()):
 				o.use = true
 				return o
 		if g.phase == Sim.PLAY and g.round_no == 2:
@@ -141,7 +156,7 @@ func think() -> Dictionary:
 				continue
 			var v := g.arena.spots_of(Arena.VALVE)[g.aux[4 + k] - 1]
 			if _mine_to_do(v):
-				o.use = g.use_target() == "valve" and (g.mine().hp > 45 or not _danger())
+				o.use = g.use_target() == "valve" and _calm()
 				if o.use:
 					return o
 				goal = _beside(v)
@@ -153,7 +168,7 @@ func think() -> Dictionary:
 				return o
 	if goal == Vector2.INF or not _busy(goal):  # vòng ra sau lưng Kẻ bọc thép
 		for w: EliteView in g.elites.values():
-			var back := w.position - Vector2.from_angle(w.face) * 80.0
+			var back := w.position - Vector2.from_angle(w.face) * (minf(78.0, _range() * 0.7) if _good else 80.0)
 			if w.position.distance_to(g.pos) < 260.0 and not g.arena.is_solid(back.x, back.y) and (bd > 60.0 or w.state == Elite.DAZED):
 				goal = back
 	if goal == Vector2.INF:
@@ -168,8 +183,133 @@ func think() -> Dictionary:
 		if bd < 20.0 and _dodge <= 0:
 			o.dodge = true
 			_dodge = 80
+	if _good:
+		return _finish(o, bd)
 	_avoid(o)
 	return o
+
+## Người khá thì bỏ tay ra bắn khi zombie tới gần. Người vụng chỉ bỏ khi sắp gục.
+func _calm() -> bool:
+	if not _good:
+		return g.mine().hp > 45 or not _danger()
+	return not _danger() and not g.zv.values().any(func(v: Game.ZV) -> bool: return v.node.position.distance_to(g.pos) < 58.0)
+
+func _watch(dt: float) -> void:
+	for id: int in g.zv:
+		var at: Vector2 = g.zv[id].node.position
+		var o: Array = _was.get(id, [at, Vector2.ZERO])
+		_was[id] = [at, o[1].lerp(((at - o[0]) / maxf(dt, 0.001)).limit_length(130.0), 0.12)]
+	if _t % 300 == 0:
+		_was = _was.duplicate()
+		for id: int in _was.keys():
+			if not g.zv.has(id):
+				_was.erase(id)
+
+## Ngắm đón đầu zombie đang chạy.
+func _lead(v: Game.ZV) -> Vector2:
+	if not _good:
+		return v.node.position
+	var id: Variant = g.zv.find_key(v)
+	var mv: Vector2 = _was[id][1] if _was.has(id) else Vector2.ZERO
+	return v.node.position + mv * (g.pos.distance_to(v.node.position) / Tuning.G_SPEED[g.guns[g.gi]] + 0.03)
+
+## Đứng ở p sau t giây thì nguy hiểm cỡ nào.
+func _risk(p: Vector2, t: float) -> float:
+	var n := 0.0
+	for id: int in g.zv:
+		var v: Game.ZV = g.zv[id]
+		var r := 85.0 if v.kind == 2 else 62.0
+		var mv: Vector2 = _was[id][1] if _was.has(id) else Vector2.ZERO
+		var d := p.distance_to(v.node.position + mv * t * 0.7)
+		if d < r and v.kind != 5:
+			n += 1.4 * pow((r - d) / r, 2.0) + (0.6 if d < 20.0 else 0.0)
+	for w: EliteView in g.elites.values():
+		n += 2.0 * maxf(0.0, 62.0 - p.distance_to(w.position)) / 62.0
+	if g.boss and not g.boss.open:
+		n += 2.5 * maxf(0.0, 90.0 - p.distance_to(g.boss.position)) / 90.0
+	for w: Array in g.warns.list:
+		if w[4] > 0.2 and _hits(w, p, 7.0):
+			n += 2.6
+	for x: Array in g.pools:
+		if p.distance_to(x[0]) < (Tuning.FIRE_RADIUS if x[2] else Tuning.ACID_RADIUS) + 5.0:
+			n += 1.6
+	return n
+
+func _hits(w: Array, p: Vector2, pad: float) -> bool:
+	if w[0] == 1 or w[0] == 6:
+		var u: Vector2 = w[2].normalized()
+		var a := u.dot(p - w[1])
+		return a > -14.0 and a < w[2].length() + 14.0 and absf(u.orthogonal().dot(p - w[1])) < (21.0 if w[0] == 1 else 13.0) + pad
+	return p.distance_to(w[1]) < w[2].x + pad
+
+## Chọn hướng đi ít nguy hiểm nhất mà vẫn hướng về chỗ cần tới.
+func _steer(want: Vector2, far: float) -> Vector2:
+	var best := Vector2.ZERO
+	var top := (_risk(g.pos, 0.3) * 1.7 + 0.1) if want.length() < 0.2 else 99.0
+	for i in 16:
+		var d := Vector2.from_angle(TAU * i / 16.0)
+		var a := g.pos + d * far * 0.5
+		var b := g.pos + d * far
+		if g.arena.blocked(a.x, a.y, 5.0):
+			continue
+		var c := _risk(a, 0.25) + (_risk(b, 0.5) * 0.7 if not g.arena.blocked(b.x, b.y, 5.0) else 0.6) - want.dot(d) * 0.75 - _went.dot(d) * 0.12
+		if c < top:
+			top = c
+			best = d
+	return best
+
+func _finish(o: Dictionary, near_d: float) -> Dictionary:
+	_steer_t -= g.get_process_delta_time()
+	if _steer_t <= 0.0:
+		_steer_t = 0.06
+		_went = _steer(o.move, 44.0)
+	o.move = _went
+	o.dodge = false
+	if _dodge <= 0 and _must_roll():
+		_dodge = 70
+		var d := _steer(Vector2.ZERO, 58.0)
+		o.move = d if d != Vector2.ZERO else o.move
+		o.dodge = true
+	_hop(o)
+	var crowd := 0
+	for v: Game.ZV in g.zv.values():
+		if v.node.position.distance_to(g.pos) < 130.0:
+			crowd += 1
+	if crowd > 6 and g.my_bank()[2] > 0 and near_d > 45.0 and _t % 40 == 0:
+		o.nade = true
+	if near_d > 140.0 and g.reload_t <= 0.0 and g.mag < Tuning.G_MAG[g.guns[g.gi]] * 0.5 and not o.shoot:
+		o.reload = true
+	return o
+
+## Có đòn nào sắp trúng không. Mỗi đòn có một xác suất nhỏ là phản xạ không kịp.
+func _must_roll() -> bool:
+	if _nerve.size() > 200:
+		_nerve.clear()
+	var close := 0
+	for id: int in g.zv:
+		var v: Game.ZV = g.zv[id]
+		var d := v.node.position.distance_to(g.pos)
+		close += 1 if d < 26.0 else 0
+		var key := "z%d" % id
+		if v.state != Sim.WINDUP or d > (135.0 if v.kind == 4 else 26.0) or v.kind in [2, 3, 5, 6]:
+			_nerve.erase(key)
+			continue
+		if not _nerve.has(key):
+			_nerve[key] = _clock + (randf_range(0.4, 0.62) if v.kind == 4 else randf_range(0.14, 0.24)) if randf() < 0.75 else INF
+		if _clock >= _nerve[key]:
+			_nerve[key] = INF
+			return true
+	for w: Array in g.warns.list:
+		var left: float = w[3] - w[4]
+		if left > 0.26 or not _hits(w, g.pos, 3.0):
+			continue
+		var key := "w%s%.1f" % [w[1], w[3]]
+		if not _nerve.has(key):
+			_nerve[key] = 0.0 if randf() < 0.82 else INF
+		if _nerve[key] == 0.0:
+			_nerve[key] = INF
+			return true
+	return close >= 3
 
 ## Mình đang có việc phải làm, không được bỏ đi đánh tinh anh.
 func _busy(goal: Vector2) -> bool:
@@ -218,7 +358,7 @@ func _avoid(o: Dictionary) -> void:
 func _hop(o: Dictionary) -> void:
 	for w: Array in g.warns.waves:
 		var gap: float = g.pos.distance_to(w[0]) - w[1]
-		if gap > 0.0 and gap < (24.0 if randf() < 0.5 or not _human else 6.0) and _dodge <= 0:
+		if gap > 0.0 and gap < (24.0 if randf() < 0.5 or _good or not _human else 6.0) and _dodge <= 0:
 			o.dodge = true
 			o.move = (w[0] - g.pos).normalized()
 			_dodge = 50
@@ -243,7 +383,7 @@ func _line_goal(o: Dictionary) -> Vector2:
 				if g.online() > 2 and _rank(at[0]) > 1 and _rank(at[1]) == 0:
 					mine_one = k == 1
 				if mine_one:
-					o.use = g.use_target() == "hold" and g.near_spot(Arena.HOLD) == k and (g.mine().hp > 45 or not _danger())
+					o.use = g.use_target() == "hold" and g.near_spot(Arena.HOLD) == k and _calm()
 					return _beside(at[k])
 		elif g.gear.visible:
 			var lead := Vector2(signf(g.arena.belt[g.arena.cell(g.gear.position)] * g.arena.belt_dir) * 30.0, 0)
@@ -261,7 +401,7 @@ func _line_goal(o: Dictionary) -> Vector2:
 		if not _mine_to_do(bench):
 			return Vector2.INF
 		if g.use_target() == "weld":
-			o.use = g.mine().hp > 45 or not _danger()
+			o.use = _calm()
 			return _beside(bench)
 		o.tap = g.use_target() == "fit" and _t % 15 == 0
 		return _beside(bench)
@@ -372,10 +512,20 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 		for v: Game.ZV in g.zv.values():
 			if v.node.position.distance_to(g.pos) <= near_d + 1.0:
 				tgt = v.node.position - g.pos
-	_err = lerpf(_err, randf_range(-0.4, 0.4) * _clumsy, 0.06)
+	var foe: EliteView = null  # Boss chưa lộ lõi thì lo Kẻ bọc thép trước
+	if _good and not g.boss.open and near_d >= 70.0:
+		for w: EliteView in g.elites.values():
+			foe = w
+			tgt = w.position - g.pos
+	_err = lerpf(_err, randf_range(-0.4, 0.4) * (0.75 if _good else _clumsy), 0.06)
 	o.gun = _best_gun(near_d, near_d >= 70.0)
-	o.aim = tgt.angle() + (_err * 0.6 if _human else 0.0)
+	o.aim = tgt.angle() + (_err * 0.6 if _human or _good else 0.0)
 	o.shoot = (d < minf(330.0, _range()) or near_d < 70.0) and (near_d < 70.0 or g.arena.sees(g.pos, g.boss.position))
+	if foe:
+		o.shoot = tgt.length() < minf(260.0, _range()) and g.arena.sees(g.pos, foe.position) \
+				and (foe.rage or absf(angle_difference(tgt.angle(), foe.face)) < Tuning.ELITE_ARC)
+	elif _good and near_d >= 70.0 and not g.boss.open:
+		o.shoot = false  # giáp còn nguyên, để dành đạn
 	o.nade = g.my_bank()[2] > 0 and d < 150.0 and d > 80.0 and _t % 50 == 0
 	o.skill = me.ready_skill() and d < 170.0 and _t % 30 == 0
 	for a: Actor in g.actors.values():
@@ -397,6 +547,8 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 			mv += _toward(spot) * 1.4
 	elif g.low_ammo():
 		mv += _toward(g.arena.supply) * 1.5
+	elif foe:
+		mv += _toward(foe.position - Vector2.from_angle(foe.face) * minf(80.0, _range() * 0.7))
 	elif d < 120.0:
 		mv -= to.normalized()
 	elif d > minf(210.0, _range() * 0.85) or not o.shoot:
@@ -421,6 +573,9 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 		if x[2] and g.pos.distance_to(x[0]) < Tuning.FIRE_RADIUS + 8.0:
 			mv = (g.pos - x[0]).normalized()
 	o.move = (mv + push * 0.8).limit_length(1.0)
+	if _good:
+		o.dodge = false
+		return _finish(o, near_d)
 	_hop(o)
 	return o
 
@@ -479,8 +634,8 @@ func _solve(o: Dictionary) -> Dictionary:
 	var m := g.puzzle
 	if m.kind == Mini.CODE or m.kind == Mini.WIRES:
 		if _t % 40 == 0 and m.wait <= 0.0:
-			var n := int(str(g.code)[m.digits.length() % 4]) if m.kind == Mini.CODE else m.order.find(m.linked % 4) + 1
-			m.key(n if not _human or randf() > 0.06 * _clumsy else randi_range(1, 4))
+			var n := int(str(g.code)[m.digits.length() % 4]) if m.kind == Mini.CODE else m.order.find(mini(m.linked, m.order.size() - 1)) + 1
+			m.key(n if not _human or randf() > 0.06 * _clumsy else randi_range(1, m.order.size() if m.kind == Mini.WIRES else 9))
 	elif m.kind == Mini.FIT:
 		o.tap = m.off() < Tuning.FIT_WIDTH * (1.5 if _human and randf() < 0.1 else 0.6)
 	elif m.kind == Mini.NEEDLE:

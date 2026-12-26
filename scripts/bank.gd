@@ -39,7 +39,8 @@ func earn(s: Sim, kind: int) -> void:
 
 ## Xong tầng: thưởng TF cho đội và PC thêm cho từng người theo đóng góp, có trần.
 func round_end(s: Sim) -> void:
-	var got := roundi(Tuning.TF_ROUND[s.round_no - 1] * Tuning.DIFF_PC[s.diff])
+	var extra := Tuning.HYPE_TF * s.hype  # khán giả càng khó chiều, thưởng càng nhiều
+	var got := roundi(Tuning.TF_ROUND[s.round_no - 1] * Tuning.DIFF_PC[s.diff]) + extra
 	tf += got
 	var list: Array = []
 	for p in s.ps:
@@ -49,7 +50,7 @@ func round_end(s: Sim) -> void:
 		list.append([p.slot, b])
 	votes = [[], [], [], []]
 	dirty = true
-	Net.send_event(["bonus", got, list])
+	Net.send_event(["bonus", got, list, extra])
 
 # ---------- Mua sắm, chỉ ở phòng nghỉ ----------
 static func cost(chr: int, item: int) -> int:

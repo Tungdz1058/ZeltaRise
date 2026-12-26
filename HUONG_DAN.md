@@ -1,6 +1,6 @@
-# ZeltaRise 0.9.0
+# ZeltaRise 0.9.1
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.9.0**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.9.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -23,7 +23,7 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 |---|---|
 | WASD hoặc mũi tên | Di chuyển |
 | Chuột | Ngắm, giữ chuột trái để bắn |
-| Space hoặc Shift | Né, không trúng đòn khi đang lăn |
+| Space hoặc Shift | Né. Không trúng đòn ở 2/3 đầu cú lăn, lăn liên tiếp tốn thêm thể lực |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, nhận Phoenix Core, sửa máy khi chơi một mình |
@@ -89,13 +89,15 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 
 | Nó làm gì | Cách đối phó |
 |---|---|
-| Đường vàng hẹp: sắp phóng xích | Lăn khỏi đường đó. Đồng đội bị móc thì bắn vào dây xích |
+| Đường vàng hẹp: sắp phóng xích | Chờ nháy trắng rồi lăn khỏi đường đó. Đồng đội bị móc thì bắn vào dây xích |
 | Đứng gầm | Bắn vào lưng để ngắt, nó sẽ choáng 2,6 giây |
 | Vòng đỏ khi bạn đang bắn lưng nó | Lùi ra, nó sắp quét ngược |
-| Dải đỏ dài | Lăn sang bên, rồi vòng ra sau lúc nó choáng |
+| Dải đỏ dài | Nó bám theo hướng bạn chạy. Chờ nháy trắng rồi đổi hướng hoặc lăn, sau đó vòng ra sau lúc nó choáng |
+| Vòng đỏ quanh nó, nó dấn tới | Chạy thẳng ra xa. Đừng lăn quá sớm vì có lúc nó giả đòn, và có lúc đập xong quét thêm một vòng rộng hơn |
+| Vòng đỏ nhỏ sau lưng nó | Bạn bám lưng quá lâu, nó sắp đá hậu. Lùi ra khoảng 3 ô rồi bắn |
 | Nổi điên khi còn 40% máu | Giáp đã vỡ, bắn chỗ nào cũng trúng. Nó lao hai lần liền |
 
-Máu theo số người: 1500, 3200, 5000, 7000. Đạn tiếp tế rơi ra khi nó tới.
+Máu theo số người: 2200, 4200, 7000, 10500. Con ra cùng Boss ít máu hơn. Đạn tiếp tế rơi ra khi nó tới.
 
 ## Boss Mutated Brute
 
@@ -131,6 +133,12 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 
 Trận đấu không dừng lại khi chơi mini game. Di chuyển để thoát.
 
+Khi gạt cầu dao, hàn, vặn van hay nối dây, zombie sẽ chui lên gần đó hai lần để quấy nhiễu. Mũi tên vàng quanh nhân vật chỉ hướng trước 1 giây. Cứ bỏ tay ra bắn: tiến độ hàn, vặn van và cầu dao còn nguyên.
+
+## Áp lực từ MC
+
+Cứ 30 giây mà cả đội gần như không mất máu thì Maestro Velvet thả thêm zombie, tối đa 3 mức mỗi tầng. Đã tăng thì giữ tới hết tầng. Mỗi mức thưởng thêm 6 TF khi xong tầng. Ô "Áp lực" ở góc trái trên cho biết đang ở mức mấy.
+
 ## Súng
 
 Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn, mỗi khẩu hợp một tình huống.
@@ -138,11 +146,11 @@ Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn,
 | Súng | Băng / dự trữ | Dùng khi |
 |---|---|---|
 | Súng trường | 30 / 180 | Mọi lúc |
-| Shotgun | 8 / 48 | Bị vây sát, hoặc có người bị Kẻ vồ đè. Xa quá 150 px (khoảng 9 ô sàn) thì đạn không tới |
+| Shotgun | 5 / 25 | Bị vây sát, hoặc có người bị Kẻ vồ đè. Nạp từng viên, càng xa càng yếu, quá 9 ô sàn thì đạn không tới. Yếu trước giáp |
 | Tiểu liên | 40 / 280 | Vừa chạy vừa bắn, hộ tống đồng đội. Yếu trước giáp |
-| Súng ngắm | 5 / 30 | Zombie xếp hàng, lưng Kẻ bọc thép, lõi Boss |
+| Súng ngắm | 5 / 15 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ bọc thép, lõi Boss |
 
-Hộp đạn trên sàn cho đủ khẩu đang cầm và một nửa khẩu còn lại, nên hãy cầm khẩu đang thiếu khi nhặt. Qua tầng được bù đạn tới 60%.
+Hộp đạn trên sàn cho đủ khẩu đang cầm và 60% cho khẩu còn lại, nên hãy cầm khẩu đang thiếu khi nhặt. Qua tầng được bù đạn tới 60%.
 
 ## Nguyên liệu, túi đồ và trọng lượng
 
@@ -170,18 +178,18 @@ Bấm B ở phòng nghỉ, hoặc tới bàn chế tạo bấm E.
 
 | Công thức | PC | Sắt vụn | Linh kiện điện | Hóa chất |
 |---|---|---|---|---|
-| Súng trường | 30 | 8 | | |
-| Shotgun | 60 | 16 | 4 | |
-| Tiểu liên | 60 | 10 | 10 | |
-| Súng ngắm | 80 | 14 | 12 | |
-| Đạn (60 súng trường, 14 shotgun, 80 tiểu liên) | 10 | 3 | | 1 |
-| 10 viên đạn súng ngắm | 12 | 3 | | 2 |
+| Súng trường | 40 | 10 | | |
+| Shotgun | 100 | 18 | 5 | |
+| Tiểu liên | 90 | 14 | 10 | |
+| Súng ngắm | 120 | 17 | 13 | |
+| Đạn (45 súng trường, 8 shotgun, 60 tiểu liên) | 14 | 4 | | 1 |
+| 5 viên đạn súng ngắm | 16 | 4 | | 2 |
 | Bẫy gai: đâm và làm chậm, hỏng sau 16 lượt đâm | 15 | 6 | | |
 | Mìn: nổ khi zombie tới gần | 20 | 3 | 2 | 4 |
 | Giáp nặng: đỡ 100 sát thương, nặng 7 kg | 70 | 18 | 4 | |
 | Balo cấp 1, 2, 3 | 40, 60, 90 | 10, 14, 18 | 0, 4, 8 | 4, 6, 8 |
 
-Kenza tốn ít hơn 20% và rã đồ được nhiều hơn. Kho chung cho cả đội lấy và cất, 20 ô lúc đầu.
+Mỗi phòng nghỉ, mỗi người chế được tối đa 2 gói đạn. Kenza tốn ít hơn 20% và rã đồ được nhiều hơn. Kho chung cho cả đội lấy và cất, 20 ô lúc đầu.
 
 ## Lưu và chơi tiếp
 
@@ -202,6 +210,7 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 | Nổ | 2 | Bắn từ xa để nổ lan cả bầy. Nó phồng lên và nhấp nháy là sắp nổ |
 | Tha đồ | 2 | Ôm bảng mạch chạy trốn, không đánh lại. Chặn hai đầu mà bắn |
 | Nhả tơ | 2 | Trúng tơ thì đi chậm và không lăn được 3 giây. Bắn nó trước khi đàn tới |
+| Mặc giáp vụn | 1 | Mỗi viên đạn bị trừ 8 sát thương. Dùng súng trường, súng ngắm, lựu đạn, bẫy. Shotgun và Tiểu liên rất yếu trước nó |
 | Bọc thép | 2 | Vòng cung sáng dưới chân là mặt giáp. Bắn vào phía vạch đỏ, nhất là lúc nó choáng sau cú lao |
 
 ## Độ khó
@@ -241,7 +250,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 

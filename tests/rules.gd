@@ -170,7 +170,7 @@ func _switches() -> void:
 	var p := s.ps[0]
 	p.pos = at[0] + Vector2(0, 14)
 	p.flags = Sim.F_USE
-	run(s, Tuning.SWITCH_TIME * 0.5)
+	run(s, s.by_team(Tuning.SWITCH_TIME) * 0.5)
 	p.flags = 0
 	run(s, 1)
 	ok(s.switches[0] > 0.4 and s.switches[0] < 0.6, "Bỏ giữa chừng: tiến độ cầu dao còn nguyên")
@@ -179,7 +179,7 @@ func _switches() -> void:
 	for k in 3:
 		p.pos = at[k] + Vector2(0, 14)
 		p.jolt = 0.0
-		run(s, Tuning.SWITCH_TIME + 0.2)
+		run(s, s.by_team(Tuning.SWITCH_TIME) + 0.2)
 	ok(s.phase == Sim.PLAY, "Bật đủ 3 cầu dao: phải chờ thang máy")
 	run(s, Tuning.CALL_TIME + Tuning.SIREN_LEAD + 0.2)
 	Dev.a.erase("god")

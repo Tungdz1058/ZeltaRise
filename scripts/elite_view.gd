@@ -42,7 +42,7 @@ func _process(dt: float) -> void:
 	_flash = maxf(0.0, _flash - dt * 9.0)
 	var f := int(_t * (7.5 if rage else 5.0)) % 4
 	match state:
-		Elite.SLAM, Elite.SPIN:
+		Elite.SLAM, Elite.SPIN, Elite.KICK:
 			f = 4
 		Elite.HOWL:
 			f = 4 if fmod(_t, 0.3) < 0.15 else 6
@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 			f = 6
 	_spr.frame = f
 	_spr.flip_h = cos(face) < 0.0
-	_spr.position.x = randf_range(-1, 1) if state in [Elite.SLAM, Elite.AIM, Elite.HOOK, Elite.HOWL, Elite.SPIN] else 0.0
+	_spr.position.x = randf_range(-1, 1) if state in [Elite.SLAM, Elite.AIM, Elite.HOOK, Elite.HOWL, Elite.SPIN, Elite.KICK] else 0.0
 	_spr.self_modulate = Color(1.5 + _flash, 0.62 + _flash, 0.5 + _flash) if red else Color(1.35 + _flash, 0.8 + _flash, 0.75 + _flash) if rage else Color(1 + _flash, 1 + _flash * 0.6, 1 + _flash * 0.6)
 	queue_redraw()
 

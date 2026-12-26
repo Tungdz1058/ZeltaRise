@@ -158,6 +158,17 @@ func _draw_hud() -> void:
 	_good(7, Vector2(s.x - 128, y - 122), 24)
 	_txt(Vector2(s.x - 100, y - 103), "%d TF" % game.bank.tf, 17, Color("6fb7e8"))
 	_txt(Vector2(28, 20), "v" + Door.version(), 13, UI.DIM)
+	if game.phase == Sim.PLAY:  # MC đã tăng áp lực tới đâu
+		_txt(Vector2(98, 20), "Áp lực", 14, UI.HOT if game.hype > 0 else UI.DIM)
+		for i in Tuning.HYPE_MAX:
+			var r := Rect2(150 + i * 16, 9, 12, 11)
+			_c.draw_rect(r, UI.RED if i < game.hype else Color("20262e"))
+			_c.draw_rect(r, UI.LINE, false, 1.0)
+		for x: Array in game.nags:
+			var body: Vector2 = game.get_global_transform_with_canvas() * (game.pos + Vector2(0, -10)) / _c.scale
+			var way: Vector2 = (x[0] - game.pos).normalized()
+			var tip: Vector2 = body + way * (74.0 + 5.0 * sin(Time.get_ticks_msec() / 60.0))
+			_c.draw_colored_polygon(PackedVector2Array([tip + way * 20, tip + way.orthogonal() * 11, tip - way.orthogonal() * 11]), Color("ffcf4a"))
 	# Góc phải dưới: đạn
 	if game.reload_t > 0.0:
 		_txt(Vector2(s.x - 260, y - 24), "Đang nạp đạn", 20, UI.DIM, HORIZONTAL_ALIGNMENT_RIGHT, 230)
@@ -582,20 +593,21 @@ func _keys_panel(m: Mini, o: Vector2) -> void:
 				_txt(r.position + Vector2(0, 35), m.digits[i], 30, Color("8dff9f"), HORIZONTAL_ALIGNMENT_CENTER, 42)
 		_txt(o + Vector2(0, 116), "Sai mã!" if m.flash < 0.0 else "Di chuyển để thoát", 15, UI.RED if m.flash < 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
 		return
-	const SIGN := ["Tròn", "Vuông", "Tam giác", "Chéo"]
-	var turn := m.linked if m.linked < 4 else 3
-	_txt(o + Vector2(0, 26), "Nối dây %s: bấm số của đầu cùng màu, cùng hình" % SIGN[turn].to_lower(), 16, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
-	for i in 4:
+	const SIGN := ["Tròn", "Vuông", "Tam giác", "Chéo", "Thoi", "Vòng"]
+	var n := m.order.size()
+	var turn := mini(m.linked, n - 1)
+	_txt(o + Vector2(0, 26), "Nối dây %s: bấm số cùng màu, cùng hình" % SIGN[turn].to_lower(), 16, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	for i in n:
 		var y := o.y + 48 + i * 24.0
 		var l := Vector2(o.x + 96, y)
 		var r := Vector2(o.x + 306, y)
-		_plug(l, i, i == turn and m.linked < 4)
+		_plug(l, i, i == turn and m.linked < n)
 		_plug(r, m.order[i], false)
 		_txt(r + Vector2(22, 7), str(i + 1), 19, UI.TEXT)
 		if i < m.linked:
 			_c.draw_line(l + Vector2(10, 0), Vector2(o.x + 296, o.y + 48 + m.picks[i] * 24.0), Mini.WIRE_COLORS[i], 4.0)
 	if m.flash < 0.0:
-		_txt(o + Vector2(0, 160), "Chập điện! Nối lại từ đầu", 15, UI.RED, HORIZONTAL_ALIGNMENT_CENTER, 420)
+		_txt(o + Vector2(0, 64 + n * 24), "Chập điện! Nối lại từ đầu", 15, UI.RED, HORIZONTAL_ALIGNMENT_CENTER, 420)
 
 ## Đầu dây có cả màu và hình, để không phải phân biệt bằng mỗi màu.
 func _plug(p: Vector2, k: int, hot: bool) -> void:
@@ -612,6 +624,10 @@ func _plug(p: Vector2, k: int, hot: bool) -> void:
 		3:
 			_c.draw_line(p - Vector2(7, 7), p + Vector2(7, 7), c, 5.0)
 			_c.draw_line(p + Vector2(-7, 7), p + Vector2(7, -7), c, 5.0)
+		4:
+			_c.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -10), p + Vector2(8, 0), p + Vector2(0, 10), p + Vector2(-8, 0)]), c)
+		5:
+			_c.draw_arc(p, 7.0, 0, TAU, 20, c, 4.0)
 
 ## Ghép linh kiện: bánh răng xoay, bấm khi mấu trùng với khe.
 func _fit_panel(m: Mini, o: Vector2, key: String) -> void:
@@ -637,7 +653,7 @@ func _puzzle(m: Mini, s: Vector2) -> void:
 	var key := Settings.key_name("use")
 	var needle := m.kind == Mini.NEEDLE
 	var o := Vector2(s.x * 0.5 - 210, s.y * 0.5 + 92)
-	var tall: float = {Mini.FIT: 168.0, Mini.CODE: 128.0, Mini.WIRES: 168.0}.get(m.kind, 112.0)
+	var tall: float = {Mini.FIT: 168.0, Mini.CODE: 128.0, Mini.WIRES: 72.0 + m.order.size() * 24.0}.get(m.kind, 112.0)
 	o.y -= tall - 112.0 - 10.0
 	_c.draw_rect(Rect2(o, Vector2(420, tall)), Color(UI.BG, 0.94))
 	_c.draw_rect(Rect2(o, Vector2(420, tall)), UI.GREEN if m.flash > 0.0 else UI.RED if m.flash < 0.0 else UI.LINE, false, 2.0)

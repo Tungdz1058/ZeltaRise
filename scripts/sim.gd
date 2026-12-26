@@ -87,6 +87,9 @@ class P:
 	var steady := -9999   # lần cuối được thưởng giữ áp suất
 	var lost := 0         # tổng máu và giáp đã mất ở tầng này, để đo độ khó
 	var shocked := -9999      # lần cuối bấm ở hộp điện
+	var going := Vector2.ZERO # vận tốc trung bình gần đây, để tinh anh đón đầu
+	var was := Vector2.ZERO
+	var packs := 0            # đã chế mấy gói đạn ở phòng nghỉ này
 
 	func vest_max() -> int:
 		return Tuning.VEST_HEAVY if heavy else Tuning.VEST_MAX
@@ -114,6 +117,7 @@ class Z:
 	var leap := Vector2.ZERO
 	var prey: P           # người đang bị đè
 	var held := 0.0
+	var free := false     # zombie quấy nhiễu: hạ không được tiền và nguyên liệu
 
 class B:
 	var pos := Vector2.ZERO
@@ -164,6 +168,11 @@ var _work_flow := PackedInt32Array()
 var _acid_t := 0.0
 var bank := Bank.new()
 var drops := {}              # id: [loại, vị trí]; 0 = đạn, 1 = medkit, 2 = Phoenix Core, 3 = lựu đạn, 4 = áo giáp, 5 = linh kiện, 6 = thẻ thang máy, 7 tới 9 = nguyên liệu, 10 = thùng đồ
+var hype := 0                # MC đã tăng áp lực mấy mức ở tầng này
+var _hype_t := 0.0
+var _hype_was := 0           # tổng máu đã mất và số lần gục ở lần xét trước
+var _hype_downs := 0
+var _hype_gen := -1.0        # máu máy phát điện ở lần xét trước
 var loot_left := 0           # zombie còn rơi được mấy đống nguyên liệu ở tầng này
 var phase := PLAY
 var round_no := 1
@@ -251,6 +260,7 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	p.slot = s
 	p.on = on
 	p.pos = arena.starts[s]
+	p.was = p.pos
 	p.epoch = (session * 37) % 256  # gói vị trí gửi từ tầng trước sẽ bị bỏ qua
 	p.pc = Dev.num("pc", Tuning.START_PC)
 	p.id = r.get("id", "slot%d" % s)
@@ -328,6 +338,9 @@ func act(slot: int, a: Array) -> void:
 	elif a.size() == 2 and a[0] == "fit" and a[1] is bool:
 		if job:
 			job.fit(self, p, a[1])
+	elif a[0] == "wires":
+		if job:
+			job.wire_open(self, p)
 	elif a.size() == 2 and a[0] == "wire" and a[1] is bool:
 		if job:
 			job.wire(self, p, a[1])
@@ -381,7 +394,40 @@ func _by(p: P, kind: int) -> int:
 
 ## Hệ số số lượng zombie: theo số người và độ khó.
 func crowd() -> float:
-	return by_team(Tuning.PLAYER_FACTOR) * Tuning.DIFF_COUNT[diff]
+	return by_team(Tuning.PLAYER_FACTOR) * Tuning.DIFF_COUNT[diff] * mood()
+
+## MC tăng áp lực thì zombie đông hơn bấy nhiêu lần.
+func mood() -> float:
+	return 1.0 + Tuning.HYPE_K[clampi(round_no - 1, 0, 4)] * hype
+
+## Khán giả chán khi đội gần như không mất máu. Xét máu đã mất, không xét máu còn lại, nên giữ máu thấp không giúp gì.
+func _audience(dt: float) -> void:
+	if hype >= Tuning.HYPE_MAX or job and (job.plain or job.lull > 0.0):
+		return
+	_hype_t += dt
+	if _hype_t < Tuning.HYPE_EVERY:
+		return
+	_hype_t = 0.0
+	var lost := 0
+	var downs := 0
+	var full := 0
+	var weak := false
+	for p in ps:
+		lost += p.lost
+		downs += p.times_down
+		if p.on:
+			full += p.max_hp
+			weak = weak or p.state != NORMAL
+	var hurt_gen := gen_on and gen.hp < (_hype_gen if _hype_gen >= 0.0 else gen.hp_max) - gen.hp_max * Tuning.HYPE_CALM  # máy đang bị phá thì cũng là đội gặp khó
+	if not weak and not hurt_gen and downs == _hype_downs and lost - _hype_was < full * Tuning.HYPE_CALM:
+		hype += 1
+		surge += maxi(1, roundi(Tuning.HYPE_BURST * crowd()))
+		to_spawn += roundi(to_spawn * Tuning.HYPE_K[clampi(round_no - 1, 0, 4)])
+		Net.send_event(["hype", hype])
+		mc("hype%d" % hype)
+	_hype_was = lost
+	_hype_downs = downs
+	_hype_gen = gen.hp
 
 ## Chặn việc gửi dồn dập kết quả mini game.
 func tap_ok(p: P) -> bool:
@@ -659,6 +705,8 @@ func _players(dt: float) -> void:
 		p.jolt = maxf(0.0, p.jolt - dt)
 		p.duty = maxf(0.0, p.duty - dt)
 		p.web = maxf(0.0, p.web - dt)
+		p.going = p.going.lerp(((p.pos - p.was) / dt).limit_length(130.0), 0.1)
+		p.was = p.pos
 	for p in ps:
 		if p.state != DOWNED or not p.on:
 			continue
@@ -804,7 +852,7 @@ func _bullets(dt: float) -> void:
 				Net.send_fx(["bhit", b.pos, b.vel.angle(), boss.open <= 0.0])
 				if boss.open > 0.0:
 					Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
-				boss.hit(self, b.dmg * Tuning.G_ARMOR[b.gun])
+				boss.hit(self, _power(b) * Tuning.G_ARMOR[b.gun])
 				break
 			for e: Elite in elites:
 				if e.touch(b.pos):
@@ -813,10 +861,10 @@ func _bullets(dt: float) -> void:
 					Net.send_fx(["ehit", e.id, b.pos, b.vel.angle(), back])
 					if back:
 						Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
-					e.hit(self, b.dmg * Tuning.G_ARMOR[b.gun] * (1.0 if back else Tuning.ELITE_FRONT))
+					e.hit(self, _power(b) * Tuning.G_ARMOR[b.gun] * (1.0 if back else Tuning.ELITE_FRONT))
 					break
 			for e: Elite in elites:
-				if not gone and e.prey and e.prey.slot != b.slot and e.cut(self, b.pos, b.dmg):
+				if not gone and e.prey and e.prey.slot != b.slot and e.cut(self, b.pos, _power(b)):
 					gone = true
 			if gone:
 				break
@@ -826,10 +874,18 @@ func _bullets(dt: float) -> void:
 					b.struck.append(z)
 					gone = b.pierce <= 0
 					_hit(z, b)
+					b.dmg = int(b.dmg * Tuning.G_FADE[b.gun])
 					break
 		if not gone:
 			keep.append(b)
 	bs = keep
+
+## Sát thương của viên đạn ở chỗ nó đang bay. Shotgun càng xa càng yếu.
+func _power(b: B) -> int:
+	if b.gun != Items.SHOTGUN:
+		return b.dmg
+	var far: float = (Tuning.G_LIFE[b.gun] - b.life) * Tuning.G_SPEED[b.gun]
+	return int(b.dmg * clampf(remap(far, Tuning.FALL[0], Tuning.FALL[1], 1.0, Tuning.FALL[2]), Tuning.FALL[2], 1.0))
 
 func _near(p: Vector2) -> Array[Z]:
 	var o: Array[Z] = []
@@ -847,7 +903,7 @@ func _hit(z: Z, b: B) -> void:
 	if b.gun == Items.SHOTGUN and z.prey:  # hất Kẻ vồ khỏi người đang bị đè
 		_release(z, true)
 	Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
-	harm(z, b.dmg, b.slot, b.vel.angle(), b.pos)
+	harm(z, maxi(1, _power(b) - Tuning.PLATE) if z.kind == 7 else _power(b), b.slot, b.vel.angle(), b.pos)
 
 ## Mọi sát thương lên zombie đi qua đây. slot = -1 nghĩa là không ai được tính.
 func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
@@ -870,7 +926,8 @@ func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
 		p.kills += 1
 		p.work += Tuning.WORK_KILL
 		Skills.rage(p, Tuning.RAGE_KILL)
-		bank.earn(self, z.kind)
+		if not z.free:
+			bank.earn(self, z.kind)
 	Net.send_event(["kill", z.id, z.pos, ang, slot])
 	if z.kind == 2:
 		booms.append([Tuning.BOOM_CHAIN, z.pos, slot])
@@ -880,7 +937,7 @@ func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
 		drop(1, z.pos)
 	elif r < Tuning.DROP_MEDKIT + Tuning.DROP_AMMO:
 		drop(0, z.pos)
-	elif p and loot_left > 0 and randf() < Tuning.LOOT_CHANCE:
+	elif p and not z.free and loot_left > 0 and randf() < Tuning.LOOT_CHANCE:
 		loot_left -= 1
 		drop(Gear.pick(), z.pos)
 
@@ -1169,7 +1226,7 @@ func _walk(z: Z, dt: float) -> void:
 		if job:
 			job.flee(self, z, dt)
 		return
-	if z.kind >= 3 and _hunt(z, dt):
+	if z.kind >= 3 and z.kind != 7 and _hunt(z, dt):
 		return
 	var near := 676.0 if z.kind == 2 else 196.0
 	if z.lure and not _real(z.lure):
@@ -1287,12 +1344,13 @@ func _think(z: Z, foes: Array[P]) -> void:
 
 func _pick_kind() -> int:
 	var m: Array = Tuning.Z_MIX[clampi(round_no - 1, 0, Tuning.Z_MIX.size() - 1)]
-	var x: float = Tuning.DIFF_SPECIAL[diff] * by_team(Tuning.SPECIAL_K)
+	var more := 1.0 + 0.25 * maxi(0, hype - 1)  # khán giả chán thì có nhiều con đặc biệt hơn
+	var x: float = Tuning.DIFF_SPECIAL[diff] * by_team(Tuning.SPECIAL_K) * more
 	var r := randf()
-	for i: Array in [[1, m[0]], [2, m[1] * by_team(Tuning.BOOM_K)], [3, m[2] * x], [4, m[3] * x], [6, m[4] * x]]:
+	for i: Array in [[1, m[0]], [2, m[1] * by_team(Tuning.BOOM_K)], [3, m[2] * x], [4, m[3] * x], [6, m[4] * x], [7, m[5] * Tuning.DIFF_SPECIAL[diff] * (1.0 + 0.4 * hype)]]:
 		r -= i[1]
 		if r < 0.0:
-			var cap: float = by_team({3: Tuning.SPIT_CAP, 4: Tuning.LEAP_CAP, 6: Tuning.WEB_CAP}[i[0]]) * x if i[0] >= 3 else 999.0
+			var cap: float = by_team({3: Tuning.SPIT_CAP, 4: Tuning.LEAP_CAP, 6: Tuning.WEB_CAP, 7: Tuning.PLATE_CAP}[i[0]]) * (more if i[0] == 7 else x) if i[0] >= 3 else 999.0
 			return i[0] if zs.reduce(func(n: int, z: Z) -> int: return n + (1 if z.kind == i[0] else 0), 0) < maxi(1, roundi(cap)) else 0
 	return 0
 
@@ -1325,6 +1383,26 @@ func _spawn_at_gate(kind := -1, near := false) -> void:
 		ok.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _to_player(a) < _to_player(b))
 		ok = ok.slice(0, 4)
 	spawn(ok.pick_random(), kind)
+
+## Chỗ zombie quấy nhiễu chui lên: một cửa vừa tầm, không thì một chỗ trống quanh đó. Khác hướng với nhịp trước.
+func hole(at: Vector2, avoid: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var top := -1e9
+	var all: Array[Vector2] = []
+	for g in _open_gates():
+		if g.distance_to(at) < 175.0:
+			all.append(g)
+	for i in 40:
+		all.append(at + Vector2.from_angle(randf() * TAU) * randf_range(92.0, 128.0))
+	for v in all:
+		var c := arena.cell(v) if Rect2(20, 20, Arena.W * Arena.T - 40, Arena.H * Arena.T - 40).has_point(v) else -1
+		if c < 0 or arena.blocked(v.x, v.y, 5.0) or _to_player(v) < 78.0 or not _flow.is_empty() and _flow[c] > 24:
+			continue
+		var k := randf() + (0.0 if avoid == Vector2.INF else absf(angle_difference((v - at).angle(), (avoid - at).angle()))) + (0.5 if v in arena.gates else 0.0)
+		if k > top:
+			top = k
+			best = v
+	return best
 
 ## Cửa gần đội nhất ở một phía, trái hoặc phải.
 func gate_side(side: int) -> Vector2:
@@ -1405,6 +1483,7 @@ func _rounds(dt: float) -> void:
 	if phase != PLAY:
 		_lift(dt)
 		return
+	_audience(dt)
 	_pour(dt)
 	if boss or job == null:
 		return
@@ -1426,13 +1505,13 @@ func _pour(dt: float) -> void:
 	if _spawn_t > 0.0:
 		return
 	if to_spawn > 0:
-		if zs.size() < alive_cap:
-			_spawn_t = Tuning.SPAWN_GAP[round_no - 1] / by_team(Tuning.PLAYER_FACTOR)
+		if zs.size() < alive_cap * mood():
+			_spawn_t = Tuning.SPAWN_GAP[round_no - 1] / by_team(Tuning.PLAYER_FACTOR) / mood()
 			to_spawn -= 1
 			_spawn_at_gate()
 	elif not job.plain and not (job.wiring[0] and job.wiring[1]):
 		_spawn_t = Tuning.LAZY_GAP / crowd() * (1.8 if job.job == 2 else 1.0)  # lúc đấu Kẻ bọc thép đỏ thì thưa hơn
-		if zs.size() < alive_cap * 0.6:
+		if zs.size() < alive_cap * 0.6 * mood():
 			_spawn_at_gate()
 
 ## Cầu dao: đứng yên giữ phím dùng. Bỏ giữa chừng thì tiến độ còn nguyên.
@@ -1443,7 +1522,8 @@ func _flip(dt: float) -> void:
 		var i := _by(p, Arena.SWITCH)
 		if i >= 0 and switches[i] < 1.0:
 			p.duty = 0.4
-			switches[i] = minf(1.0, switches[i] + dt / Tuning.SWITCH_TIME)
+			switches[i] = minf(1.0, switches[i] + dt / by_team(Tuning.SWITCH_TIME))
+			job.nag(self, "switch", i, switches[i], arena.spots_of(Arena.SWITCH)[i])
 			if switches[i] >= 1.0:
 				p.work += Tuning.WORK_SWITCH
 				Net.send_event(["switch", i, p.slot])
@@ -1525,7 +1605,7 @@ func _send() -> void:
 	b.encode_u16(8, remaining())
 	b[10] = clock()
 	b[12] = int(gen.hp / gen.hp_max * 255.0)
-	b[11] = ps.size()
+	b[11] = ps.size() | hype << 4
 	var x := aux()
 	for k in 8:
 		b[13 + k] = x[k]

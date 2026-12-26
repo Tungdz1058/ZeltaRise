@@ -470,3 +470,15 @@ def dev2(k):
     else: s.r(4,13,12,4,"4d5566"); s.r(3,15,14,3,"4d5566"); s.r(4,13,12,1,"7c879c"); s.r(8,10,4,3,"353b48"); s.r(9,10,2,2,"e04a52"); s.r(5,16,10,1,"f0c04a")
     return s.outline().im
 a=Image.new("RGBA",(140,20)); a.paste(Image.open(OUT+"/devices.png"),(0,0)); [a.paste(dev2(k),((4+k)*20,0)) for k in range(3)]; a.save(OUT+"/devices.png")
+# 0.9.1: hàng Kẻ mặc giáp vụn (9): zombie khoác tôn, đội mũ hàn
+def plated(bob,l,mode):
+    s=S(FW,FH); sk,ss="8d9a78","667256"; by=13+bob
+    s.r(7+l[0],21,4,5-l[1],"3b3f4a"); s.r(13+l[2],21,4,5-l[3],"3b3f4a"); s.r(7+l[0],22,4,2,"7c879c"); s.r(13+l[2],22,4,2,"7c879c")
+    s.r(5,by,13,9,"59626f"); s.r(5,by,13,2,"98a2b0"); s.r(6,by+3,5,5,"7c879c"); s.r(12,by+4,5,4,"6e5a4c"); s.r(12,by+4,5,1,"a4552f"); s.r(8,by+5,1,1,"353b48"); s.r(15,by+6,1,1,"353b48"); s.r(5,by+8,13,1,"353b48")
+    ax=2 if mode==2 else -2 if mode==1 else 0
+    s.r(16+ax,by+1,6,3,"7c879c"); s.r(21+ax,by+1,2,3,sk); s.r(3,by+2,3,6,"7c879c"); s.r(3,by+7,3,2,ss)
+    hx=8+(2 if mode==2 else -1 if mode==1 else 0); hy=2+bob; s.r(hx,hy+3,10,8,sk); s.r(hx,hy+9,8,2,ss); s.r(hx-1,hy,11,6,"59626f"); s.r(hx-1,hy,11,2,"98a2b0"); s.r(hx+3,hy+3,7,2,"15131c"); s.r(hx+5,hy+3,2,1,"ffb03c"); s.r(hx+8,hy+3,1,1,"ffb03c"); s.r(hx-1,hy+6,2,4,"59626f"); s.r(hx+5,hy+8,4,2 if mode else 1,"3a1420")
+    return s.outline().im
+z10=Image.new("RGBA",(FW*6,FH*10)); z10.paste(z9,(0,0))
+for i,x in enumerate([plated(-(i%2),RUN[i],0) for i in range(4)]+[plated(1,(0,0,0,0),1),plated(0,(1,0,-1,1),2)]): z10.paste(x,(i*FW,9*FH))
+z10.save(OUT+"/zombies.png")

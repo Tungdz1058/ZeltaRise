@@ -19,7 +19,7 @@ static func _no(p: Sim.P, why: String) -> void:
 
 ## Những gì máy khách cần biết về túi của một người.
 static func describe(p: Sim.P) -> Dictionary:
-	return {"guns": p.guns.duplicate(), "mags": p.mags.duplicate(), "gv": p.gv, "loads": p.loads, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy}
+	return {"guns": p.guns.duplicate(), "mags": p.mags.duplicate(), "gv": p.gv, "loads": p.loads, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "packs": p.packs}
 
 static func step(s: Sim) -> void:
 	for p in s.ps:
@@ -180,7 +180,11 @@ static func craft(s: Sim, p: Sim.P, r: int) -> void:
 	if r < 4:
 		ok = _new_gun(s, p, r)
 	elif r < 8:
+		if p.packs >= Tuning.AMMO_PACKS:
+			p.bag = old
+			return _no(p, "Mỗi phòng nghỉ chỉ chế được %d gói đạn" % Tuning.AMMO_PACKS)
 		ok = give(p, r - 4 + Items.AMMO, Tuning.AMMO_CRAFT[r - 4]) > 0
+		p.packs += 1 if ok else 0
 	elif r < 10:
 		ok = give(p, r - 8 + Items.SPIKE, 1) > 0
 	elif r == 10:

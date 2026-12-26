@@ -67,6 +67,9 @@ var papers: Array[int] = []  # chỗ của từng mảnh giấy, theo arena.note
 var found := 0            # bit: mảnh nào đã có người đọc
 var hint := false
 var _look_t := 0.0
+# Zombie quấy nhiễu người đang làm nhiệm vụ
+var _beats := {}          # việc: [đã gọi mấy nhịp, chỗ chui lên của nhịp trước]
+var _nags: Array = []     # đang chờ: [thời gian, việc, chỗ làm, số con, chỗ chui lên hoặc INF nếu chưa báo]
 
 func _init(s: Sim) -> void:
 	loud = randi() % 3
@@ -89,7 +92,54 @@ func _init(s: Sim) -> void:
 			if ambush.size() < Tuning.AMBUSHES and at.distance_to(s.arena.entry.get_center()) > 190.0 and not s.arena.blocked(at.x, at.y, 5.0):
 				ambush.append(at)
 
+## Việc `what` thứ i đã làm được bao nhiêu phần. Qua mỗi mốc thì gọi một nhịp, mỗi việc chỉ có 2 nhịp.
+func nag(s: Sim, what: String, i: int, frac: float, at: Vector2) -> void:
+	if plain:
+		return
+	var key := "%s%d" % [what, i]
+	var b: Array = _beats.get(key, [0, Vector2.INF])
+	if b[0] < Tuning.NAG_AT.size() and frac >= Tuning.NAG_AT[b[0]]:
+		_call(s, key, at, _half(s, what, b[0]), 0.0)
+
+func _half(s: Sim, what: String, beat: int) -> int:
+	var n: int = roundi(s.by_team(Tuning.NAG[what]) * Tuning.DIFF_COUNT[s.diff])
+	return n / 2 if beat == 0 else n - n / 2
+
+func _call(_s: Sim, key: String, at: Vector2, n: int, wait: float) -> void:
+	var b: Array = _beats.get(key, [0, Vector2.INF])
+	_beats[key] = [b[0] + 1, b[1]]
+	_nags.append([wait, key, at, n, Vector2.INF])
+
+func _pester(s: Sim, dt: float) -> void:
+	for x: Array in _nags.duplicate():
+		x[0] -= dt
+		if x[0] > 0.0:
+			continue
+		if x[4] == Vector2.INF:  # báo trước, để kịp bỏ tay ra bắn
+			x[4] = s.hole(x[2], _beats[x[1]][1])
+			if x[4] == Vector2.INF:
+				_nags.erase(x)
+				continue
+			_beats[x[1]][1] = x[4]
+			x[0] = Tuning.NAG_WARN
+			Net.send_event(["nag", x[4]])
+			continue
+		_nags.erase(x)
+		for i: int in x[3]:
+			s.spawn(x[4], 1 if randf() < 0.4 else 0)
+			s.zs[-1].free = true
+
+## Người chơi vừa mở bảng nối dây ở một trạm điện.
+func wire_open(s: Sim, p: Sim.P) -> void:
+	var i := s._by(p, Arena.STATION)
+	if i < 0 or wiring[i] or not opened or _beats.has("wires%d" % i):
+		return
+	var at := s.arena.spots_of(Arena.STATION)[i]
+	for k in 2:
+		_call(s, "wires%d" % i, at, _half(s, "wires", k), k * Tuning.NAG_GAP)
+
 func step(s: Sim, dt: float) -> void:
+	_pester(s, dt)
 	if plain:
 		if s.to_spawn == 0 and s.zs.is_empty() and s.booms.is_empty():
 			s._round_cleared()
@@ -433,6 +483,7 @@ func _weld(s: Sim, dt: float) -> void:
 			p.duty = 0.4
 			p.work += dt * 0.8
 			weld -= dt
+			nag(s, "weld", fits, 1.0 - weld / s.by_team(Tuning.WELD_TIME), s.arena.spots_of(Arena.BENCH)[0])
 			break
 	if weld <= 0.0:
 		weld = 0.0
@@ -545,8 +596,8 @@ func _engine(s: Sim, dt: float) -> void:
 	var done := 1.0 - s.hold / length
 	s._spawn_t -= dt
 	var k: Array = Tuning.WAVES[wave]
-	if s._spawn_t <= 0.0 and s.zs.size() < int(s.alive_cap * k[0]):
-		s._spawn_t = Tuning.HOLD_GAP[2] / s.by_team(Tuning.HOLD_K) / Tuning.DIFF_COUNT[s.diff] * k[1]
+	if s._spawn_t <= 0.0 and s.zs.size() < int(s.alive_cap * k[0] * s.mood()):
+		s._spawn_t = Tuning.HOLD_GAP[2] / s.by_team(Tuning.HOLD_K) / Tuning.DIFF_COUNT[s.diff] * k[1] / s.mood()
 		s._spawn_at_gate()
 	var plan: Array = Tuning.OVERLOAD_AT[clampi(s.online() - 1, 0, 3)][wave]
 	if over <= 0.0 and _overs < plan.size() and done >= plan[_overs]:
@@ -604,6 +655,9 @@ func _vent(s: Sim, dt: float) -> void:
 	var need := s.by_team(Tuning.VENT_NEED)
 	vent += _turning(s, valve, dt)
 	vent2 += _turning(s, valve2, dt)
+	for v: Array in [[valve, vent], [valve2, vent2]]:
+		if v[0] >= 0:
+			nag(s, "valve", wave * 100 + _overs * 10 + v[0], v[1] / need, s.arena.spots_of(Arena.VALVE)[v[0]])
 	if valve >= 0 and vent >= need:
 		valve = -1
 	if valve2 >= 0 and vent2 >= need:

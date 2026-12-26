@@ -222,6 +222,8 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 		why = "Tối đa"
 	elif r >= 4 and r < 8 and d.bag[r - 1] >= Items.limit(r - 1):
 		why = "Đã đầy"
+	elif r >= 4 and r < 8 and d.packs >= Tuning.AMMO_PACKS:
+		why = "Hết lượt"
 	var ok: bool = why == "" and pc >= c[0]
 	for k in 3:
 		ok = ok and d.bag[k] >= c[k + 1]

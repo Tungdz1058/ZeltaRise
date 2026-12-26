@@ -335,6 +335,8 @@ func _engine() -> void:
 	run(s, Tuning.VENT_NEED[3])
 	ok(s.job.over < 0.0 and heard("vented") == 1, "Vặn đủ lâu thì xả được áp")
 	p.flags = 0
+	s.gen.hp = s.gen.hp_max  # để bài dài không bị máy hỏng chen ngang
+	s.zs.clear()
 	s.job.overload(s, true)
 	ok(s.job.valve2 >= 0 and s.job.valve2 != s.job.valve, "Lần cuối của đội đông: hai van khác nhau cùng sáng")
 	for i in 2:
@@ -523,7 +525,7 @@ func _elite_skills() -> void:
 	var s := tough(4)
 	var e := s.elites[0]
 	var p := s.ps[0]
-	ok(e.hp_max == 7000.0 and tough(1).elites[0].hp_max == 1500.0, "Máu theo số người: 1500 khi một mình, 7000 khi 4 người")
+	ok(e.hp_max == Tuning.ELITE_HP[3] and tough(1).elites[0].hp_max == Tuning.ELITE_HP[0], "Máu theo số người")
 	p.pos = Vector2(660, 300)
 	e._hook_cd = 0.0
 	run(s, 0.1)
@@ -635,7 +637,7 @@ func _diff() -> void:
 
 func _mc() -> void:
 	var need := ["rest0", "rest1", "rest2", "rest3", "rest4", "go1", "go2", "go3", "go4", "go5", "siren", "call", "cage", "gear", "board", "carry1", "carry2", "carry3", "fit", "elite2", "card",
-		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "over2", "hint4", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win"]
+		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "over2", "hint4", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win", "hype1", "hype2", "hype3"]
 	ok(need.all(func(k: String) -> bool: return MC.LINES.has(k)) and MC.LINES.size() == need.size(), "Mọi lời MC được gọi đều có thoại")
 	var fine := true
 	for k: String in MC.LINES:

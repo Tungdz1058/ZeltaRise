@@ -430,12 +430,12 @@ func _money() -> void:
 	var s := make(4)
 	var z := zed(s, Vector2(700, 305))
 	s.harm(z, 999, 0, 0.0, z.pos)
-	ok(s.ps.all(func(p: Sim.P) -> bool: return is_equal_approx(p.pc, 5 * 0.4)), "Hạ zombie: cả đội nhận PC như nhau")
+	ok(s.ps.all(func(p: Sim.P) -> bool: return is_equal_approx(p.pc, 5 * Tuning.PC_SHARE[3])), "Hạ zombie: cả đội nhận PC như nhau")
 	s.ps[1].work = 12.0
 	s.ps[2].work = 500.0
 	clear(s)
 	ok(s.bank.tf == Tuning.TF_ROUND[0], "Xong tầng: quỹ đội nhận TF")
-	ok(int(s.ps[1].pc) == 14 and int(s.ps[2].pc) == 2 + Tuning.BONUS_MAX, "Thưởng đóng góp cộng riêng từng người, có trần")
+	ok(int(s.ps[1].pc) == int(12 + 5 * Tuning.PC_SHARE[3]) and int(s.ps[2].pc) == int(5 * Tuning.PC_SHARE[3]) + Tuning.BONUS_MAX, "Thưởng đóng góp cộng riêng từng người, có trần")
 	ok(s.ps[1].work == 0.0, "Điểm đóng góp tính lại từ đầu mỗi tầng")
 	s = make(1)
 	z = zed(s, Vector2(700, 305))

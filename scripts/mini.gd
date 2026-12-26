@@ -4,7 +4,7 @@ extends RefCounted
 ## NEEDLE canh kim, PRESS giữ áp suất, FIT xoay linh kiện cho khớp, CODE nhập mã, WIRES nối dây bằng phím số.
 enum { NEEDLE, PRESS, FIT, CODE, WIRES }
 const TARGETS := ["power", "fix", "fit", "pad", "wires"]
-const WIRE_COLORS := [Color("ff5a5a"), Color("5ab4ff"), Color("ffd84a"), Color("7bd88f")]
+const WIRE_COLORS := [Color("ff5a5a"), Color("5ab4ff"), Color("ffd84a"), Color("7bd88f"), Color("d68bff"), Color("ff9f45")]
 var kind := NEEDLE
 var target := ""       # việc đang làm, rời khỏi chỗ đó thì mini game tắt
 var x := 0.0           # vị trí kim, hoặc góc xoay, 0..1
@@ -48,8 +48,11 @@ func _aim() -> void:
 	mid = randf_range(0.25, 0.85)
 	width = Tuning.NEEDLE_WIDTH[mini(hits(), 2)]
 
+func wires() -> int:
+	return Tuning.WIRES[clampi(_g.online() - 1, 0, 3)]
+
 func _shuffle() -> void:
-	order = [0, 1, 2, 3]
+	order = range(wires())
 	order.shuffle()
 	linked = 0
 	picks.clear()
@@ -95,12 +98,12 @@ func key(n: int) -> void:
 		if digits.length() == 4:
 			wait = 0.6
 			Net.act(["code", int(digits)])
-	elif kind == WIRES and n <= 4 and linked < 4:
+	elif kind == WIRES and n <= order.size() and linked < order.size():
 		if order[n - 1] == linked:
 			picks.append(n - 1)
 			linked += 1
 			Sfx.play("beep", Vector2.INF, -6.0)
-			if linked == 4:
+			if linked == order.size():
 				wait = 0.6
 				Net.act(["wire", true])
 		else:

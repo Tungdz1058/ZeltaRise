@@ -30,6 +30,9 @@ var pools: Array = []      # vũng axit để vẽ: [vị trí, thời gian còn
 var code := 0              # tầng hầm: mã hiện ở màn hình
 var diff := 0
 var warns := BruteView.Warns.new()
+var nags: Array = []       # chỗ zombie quấy nhiễu sắp chui lên: [vị trí, thời gian còn lại]
+var hype := 0              # MC đã tăng áp lực mấy mức
+var _rolled := 9.0         # lăn xong được bao lâu
 var crane := Fixture.Crane.new()
 var stamps: Fixture.Stamps
 var bank := {"tf": 0, "upg": [0, 0, 0, 0], "votes": [[], [], [], []], "ps": {}, "need": 1, "store": Items.empty()}
@@ -120,6 +123,9 @@ func _ready() -> void:
 	decals.z_index = -5
 	add_child(decals)
 	warns.z_index = -4
+	var glow := CanvasItemMaterial.new()  # vệt báo phải thấy rõ cả ở tầng hầm tối
+	glow.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	warns.material = glow
 	add_child(warns)
 	bank = boot.bank
 	world.y_sort_enabled = true
@@ -279,6 +285,10 @@ func _process(dt: float) -> void:
 		for b: Actor in actors.values():
 			if a != b and b.visible and a.position.distance_to(b.position) < 120.0:
 				a.crowd += 1
+	warns.follow(elites)
+	for x: Array in nags:
+		x[1] -= dt
+	nags = nags.filter(func(x: Array) -> bool: return x[1] > 0.0)
 	gen.on = defending()
 	gen.broken = phase == Sim.LOST
 	_control(dt)
@@ -299,7 +309,7 @@ func _process(dt: float) -> void:
 	if _send_t >= 1.0 / 30.0:
 		_send_t = 0.0
 		var f := 0
-		if roll_t > 0.0:
+		if roll_t > Tuning.DODGE_TIME * (1.0 - Tuning.DODGE_SAFE):  # chỉ phần đầu cú lăn là không trúng đòn
 			f |= Sim.F_ROLL
 		if using:
 			f |= Sim.F_USE
@@ -309,7 +319,7 @@ func _process(dt: float) -> void:
 			f |= Sim.F_SHOOT
 		if reload_t > 0.0:
 			f |= Sim.F_RELOAD
-		mine().flags = f | (Sim.F_DUTY if _on_duty() else 0)
+		mine().flags = f | (Sim.F_DUTY if _on_duty() else 0) | (Sim.F_ROLL if roll_t > 0.0 else 0)
 		Net.send_state(Sim.pack_state(pos, aim, f, epoch, mags, gi, gv))
 	_perf(dt)
 	_groan -= dt
@@ -364,6 +374,7 @@ func _control(dt: float) -> void:
 	web_t = maxf(0.0, web_t - dt)
 	_empty_t -= dt
 	skill_lock -= dt
+	_rolled = 0.0 if roll_t > 0.0 else _rolled + dt
 	kick = maxf(0.0, kick - dt * 0.35)
 	if a.state == Sim.OUT:
 		vel = Vector2.ZERO
@@ -395,7 +406,8 @@ func _control(dt: float) -> void:
 		var rush: bool = a.chr == Skills.RENNA and a.marks & Skills.M_BOOST
 		stamina = minf(Tuning.CHAR_STAMINA[a.chr], stamina + Tuning.STAMINA_REGEN * dt * (Tuning.TIRED_REGEN if tired else 1.0))
 		var load := burden()
-		var cost: float = Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0) * Tuning.LOAD_DODGE[load]
+		var cost: float = Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0) * Tuning.LOAD_DODGE[load] \
+				* (Tuning.DODGE_CHAIN_COST if _rolled < Tuning.DODGE_CHAIN and a.chr != Skills.RENNA else 1.0)
 		var busy: bool = puzzle != null or using and use_target() in ["help", "core", "fix", "switch", "hold", "weld", "valve"]
 		_fix_t -= dt
 		if using and use_target() in ["hold", "weld", "valve"] and _fix_t <= 0.0:
@@ -570,14 +582,19 @@ func _gun(i: Dictionary, dt: float) -> void:
 	if swap_t > 0.0 and not i.reload:
 		swap_t -= dt
 		return
+	if reload_t > 0.0 and Tuning.G_SHELL[g] and i.shoot and mag > 0:
+		reload_t = 0.0  # đang nạp từng viên thì bắn được ngay
 	if reload_t > 0.0:
 		reload_t -= dt
 		if reload_t <= 0.0:
-			var n := mini(Tuning.G_MAG[g] - mag, reserve)
+			var n := mini(1 if Tuning.G_SHELL[g] else Tuning.G_MAG[g] - mag, reserve)
 			mag += n
 			loads += 1
 			pend.append([loads, g, n])
 			Net.act(["load", g, n])
+			if Tuning.G_SHELL[g] and mag < Tuning.G_MAG[g] and reserve > 0:
+				reload_t = Tuning.G_RELOAD[g]
+				Sfx.play("swap", pos, -6.0)
 		return
 	if (i.reload and mag < Tuning.G_MAG[g] or mag == 0) and reserve > 0:
 		reload_t = Tuning.G_RELOAD[g]
@@ -620,6 +637,7 @@ func _play(i: Dictionary, dt: float) -> void:
 			puzzle = Mini.new(self, Mini.CODE)
 		"wires":
 			puzzle = Mini.new(self, Mini.WIRES)
+			Net.act(["wires"])
 		"part", "putdown":
 			_tap_lock = 0.3
 			Net.act(["grab"])
@@ -781,6 +799,7 @@ func _read_sim() -> void:
 	rest = s.clock()
 	gen.frac = s.gen.hp / s.gen.hp_max
 	aux = s.aux()
+	hype = s.hype
 	for p in s.ps:
 		var a: Actor = actors.get(p.slot)
 		if a == null:
@@ -842,7 +861,8 @@ func _on_snapshot(b: PackedByteArray) -> void:
 		rest = b[10]
 		gen.frac = b[12] / 255.0
 		aux = b.slice(13, 21)
-		for k in b[11]:
+		hype = b[11] >> 4
+		for k in b[11] & 15:
 			var o := 21 + k * 16
 			var a: Actor = actors.get(b[o])
 			if a == null:
@@ -947,7 +967,7 @@ func _zv(id: int, kind: int, p: Vector2) -> ZV:
 	v.node = Sprite2D.new()
 	v.node.texture = load("res://assets/img/zombies.png")
 	v.node.hframes = 6
-	v.node.vframes = 9
+	v.node.vframes = 10
 	v.node.offset = Vector2(0, -12)
 	v.node.position = p
 	var sh := Sprite2D.new()
@@ -957,7 +977,7 @@ func _zv(id: int, kind: int, p: Vector2) -> ZV:
 	if kind == 5:  # zombie tha đồ: món đồ sáng trên lưng để cả đội thấy
 		var it := Sprite2D.new()
 		it.texture = load("res://assets/img/items.png")
-		it.hframes = 7
+		it.hframes = 11
 		it.frame = 5
 		it.position = Vector2(0, -28)
 		v.node.add_child(it)
@@ -978,7 +998,7 @@ func _draw_zombies(dt: float) -> void:
 	for v: ZV in zv.values():
 		if not v.stun:
 			v.haste = maxf(0.0, v.haste - dt)
-			v.phase += dt * (1.45 if v.haste > 0.0 else 1.0) * (11.0 if v.kind == 1 or v.kind == 4 else 4.5 if v.kind == 2 else 6.5) * (0.3 if v.slow else 1.0)
+			v.phase += dt * (1.45 if v.haste > 0.0 else 1.0) * (11.0 if v.kind == 1 or v.kind == 4 else 4.5 if v.kind == 2 or v.kind == 7 else 6.5) * (0.3 if v.slow else 1.0)
 		v.flash = maxf(0.0, v.flash - dt * 9.0)
 		var f := int(v.phase) % 4
 		if v.state == Sim.WINDUP:
@@ -1099,7 +1119,7 @@ func _clear_zombies(c: Color) -> void:
 		_drop_zv(id)
 
 func _on_event(e: Array) -> void:
-	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush"]:
+	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush", "nag", "hype", "elock"]:
 		Dev.say("%s %s hp=%.2f" % [e[0], str(e.slice(1)), boss.hp if boss else 0.0])
 	match e[0]:
 		"shot":
@@ -1193,7 +1213,7 @@ func _on_event(e: Array) -> void:
 			if phase == Sim.REST and my_bank()[0] < old[0]:
 				Sfx.play("buy")
 		"bonus":
-			hud.feed("Cả đội nhận %d TF" % e[1], Color("6fb7e8"))
+			hud.feed("Cả đội nhận %d TF%s" % [e[1], ", trong đó %d là khán giả thưởng" % e[3] if e[3] > 0 else ""], Color("6fb7e8"))
 			for x: Array in e[2]:
 				if x[0] == Net.my_slot and x[1] > 0:
 					hud.feed("Thưởng đóng góp: +%d PC" % x[1], Color("f0c04a"))
@@ -1473,7 +1493,19 @@ func _on_event(e: Array) -> void:
 		"bfire":
 			pools.append([e[1], Tuning.FIRE_TIME, true])
 		"btel":
-			warns.add(e[1], e[2], e[3], e[4])
+			warns.add(e[1], e[2], e[3], e[4], e[5] if e.size() > 5 else -1)
+		"elock":
+			warns.lock(e[1])
+			if elites.has(e[1]):
+				Sfx.play("tink", elites[e[1]].position, 2.0)
+		"hype":
+			hud.banner("KHÁN GIẢ CHÊ CHÁN", "Áp lực mức %d/%d: thêm zombie, thêm thưởng TF" % [e[1], Tuning.HYPE_MAX])
+			Sfx.play("siren", Vector2.INF, -6.0)
+		"nag":
+			nags.append([e[1], Tuning.NAG_WARN + 0.8])
+			warns.add(7, e[1], Vector2(17, 0), Tuning.NAG_WARN)
+			fx.burst(e[1], -PI / 2, 8, Color("7b838d"), 80.0)
+			Sfx.play("break", e[1], -3.0)
 		"bclear":
 			warns.clear_body()
 		"bcharge":

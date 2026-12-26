@@ -503,7 +503,7 @@ func _reinforce(s: Sim, dt: float) -> void:
 	_trickle -= dt
 	if _trickle <= 0.0:
 		_trickle = Tuning.BOSS_TRICKLE[stage - 1]
-		_call(s, Tuning.BOSS_TRICKLE_N)
+		_call(s, roundi(Tuning.BOSS_TRICKLE_N * s.mood()))
 
 func _call(s: Sim, n: int) -> void:
 	var k: float = Tuning.BOSS_ADD_K[_team]

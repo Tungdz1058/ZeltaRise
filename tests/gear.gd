@@ -10,7 +10,7 @@ func rest_room(k: int) -> Sim:
 	for p in s.ps:
 		p.pc = 1000.0
 		for m in 3:
-			p.bag[m] = 40
+			p.bag[m] = 60
 	return s
 
 func total(s: Sim, i: int) -> int:
@@ -72,7 +72,7 @@ func _guns() -> void:
 				z.knock = Vector2.ZERO
 			s.step(1.0 / 60.0)
 		if g == Items.SNIPER:
-			ok(a.hp == 4890 and b.hp == 4890, "Súng ngắm xuyên qua, mỗi con trúng một lần")
+			ok(a.hp == 4890 and b.hp == 5000 - int(110 * 0.65), "Súng ngắm xuyên qua, con sau ăn ít hơn")
 		elif g == Items.SHOTGUN:
 			ok(5000 - a.hp >= 60, "Shotgun: nhiều viên trúng ở gần (%d)" % (5000 - a.hp))
 		else:
@@ -104,11 +104,13 @@ func _swap_guns() -> void:
 	var s := rest_room(2)
 	var p := s.ps[0]
 	s.act(0, ["craft", 1])
-	ok(p.guns == [0, 1] and p.mags[1] == Tuning.G_MAG[1] and p.bag[Items.AMMO + 1] == 12 and p.gv == 1, "Súng mới vào tay trống, đầy băng, kèm một hộp đạn")
+	ok(p.guns == [0, 1] and p.mags[1] == Tuning.G_MAG[1] and p.bag[Items.AMMO + 1] == Tuning.G_BOX[1] and p.gv == 1, "Súng mới vào tay trống, đầy băng, kèm một hộp đạn")
 	s.act(0, ["craft", 1])
-	ok(p.pc == 940.0, "Đã có thì không chế thêm, không mất tiền")
+	ok(p.pc == 1000.0 - Tuning.RECIPES[1][0], "Đã có thì không chế thêm, không mất tiền")
 	s.act(0, ["craft", 3])
 	ok(p.bag[Items.GUN + 3] == 1, "Hai tay đã đầy thì súng vào túi")
+	for m in 3:  # chừa chỗ cho súng
+		p.bag[m] = 0
 	p.mags = [7, 3]
 	var rifle: int = p.bag[Items.AMMO] + 7
 	s.act(0, ["item", Items.HOLD_A, Items.GUN + 3])
@@ -139,7 +141,7 @@ func _ammo() -> void:
 	p.bag[Items.AMMO] = 0
 	p.bag[Items.AMMO + 2] = 0
 	Gear.ammo_box(p)
-	ok(p.bag[Items.AMMO] == 60 and p.bag[Items.AMMO + 2] == 40, "Hộp đạn: đủ cho khẩu đang cầm, một nửa cho khẩu kia")
+	ok(p.bag[Items.AMMO] == 60 and p.bag[Items.AMMO + 2] == 48, "Hộp đạn: đủ cho khẩu đang cầm, 60% cho khẩu kia")
 	Gear.refill(p)
 	ok(p.bag[Items.AMMO] == 108 and p.bag[Items.AMMO + 2] == 168, "Qua tầng: bù tới 60% dự trữ")
 	p.bag[Items.AMMO] = 170
@@ -162,8 +164,8 @@ func _craft() -> void:
 	s.phase = Sim.REST
 	s.act(0, ["craft", 8])
 	s.act(1, ["craft", 8])
-	ok(p.bag[Items.SPIKE] == 1 and p.pc == 985.0 and p.bag[0] == 34, "Bẫy gai: trừ PC và sắt vụn")
-	ok(k.pc == 988.0 and k.bag[0] == 35, "Kenza tốn ít hơn 20%")
+	ok(p.bag[Items.SPIKE] == 1 and p.pc == 985.0 and p.bag[0] == 54, "Bẫy gai: trừ PC và sắt vụn")
+	ok(k.pc == 988.0 and k.bag[0] == 55, "Kenza tốn ít hơn 20%")
 	for i in 5:
 		s.act(0, ["craft", 9])
 	ok(p.bag[Items.MINE] == 3 and p.pc == 925.0, "Mang tối đa 3 mìn, bấm thừa không mất tiền")
@@ -198,14 +200,14 @@ func _moves() -> void:
 	var p := s.ps[0]
 	var q := s.ps[1]
 	s.act(0, ["item", Items.STORE, Items.SCRAP])
-	ok(s.bank.store[0] == 10 and p.bag[0] == 30, "Cất một chồng vào kho")
+	ok(s.bank.store[0] == 10 and p.bag[0] == 50, "Cất một chồng vào kho")
 	s.act(1, ["item", Items.TAKE, Items.SCRAP])
-	ok(s.bank.store[0] == 0 and q.bag[0] == 50, "Đồng đội lấy từ kho")
+	ok(s.bank.store[0] == 0 and q.bag[0] == 70, "Đồng đội lấy từ kho")
 	p.bag[Items.CHEM] = 200
 	for i in 40:
 		s.act(1, ["item", Items.STORE, i % 3])
 		s.act(0, ["item", Items.STORE, Items.CHEM])
-	ok(Items.cells(s.bank.store) == 20 and total(s, 0) + total(s, 1) + total(s, 2) == 400, "Kho đầy thì dừng ở 20 ô, không mất món nào")
+	ok(Items.cells(s.bank.store) == 20 and total(s, 0) + total(s, 1) + total(s, 2) == 500, "Kho đầy thì dừng ở 20 ô, không mất món nào")
 	s.bank.upg[Bank.CHEST] = 1
 	ok(Gear.store_cap(s) == 30, "Nâng cấp kho: 30 ô")
 	s.act(0, ["item", Items.GIVE + 1, Items.MEDKIT])
@@ -233,7 +235,7 @@ func _moves() -> void:
 	var before := [p.bag[0], q.bag[0]]
 	s.act(0, ["item", Items.BREAK, Items.GUN + 1])
 	s.act(1, ["item", Items.BREAK, Items.GUN + 1])
-	ok(p.bag[0] - before[0] == 6 and q.bag[0] - before[1] == 9, "Rã Shotgun: 6 sắt vụn, Kenza được 9")
+	ok(p.bag[0] - before[0] == 7 and q.bag[0] - before[1] == 10, "Rã Shotgun: 7 sắt vụn, Kenza được 10")
 	p.bag[Items.MINE] = 1
 	var pc := p.pc
 	s.act(0, ["item", Items.SELL, Items.MINE])

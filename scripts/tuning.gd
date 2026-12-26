@@ -8,7 +8,10 @@ const SPEED_CRAWL := 16.0      # tốc độ bò khi Downed
 const STAMINA_REGEN := 24.0
 const DODGE_COST := 34.0
 const DODGE_TIME := 0.34
-const DODGE_SPEED := 235.0
+const DODGE_SPEED := 195.0
+const DODGE_SAFE := 0.66        # phần đầu cú lăn không trúng đòn
+const DODGE_CHAIN := 0.9        # lăn tiếp trong bấy nhiêu giây thì tốn thêm thể lực, trừ Renna
+const DODGE_CHAIN_COST := 1.5
 const HURT_GRACE := 0.3        # thời gian miễn đòn sau khi trúng đòn
 
 # --- Súng ---
@@ -22,23 +25,26 @@ const GUNS := ["Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
 const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm"]
 const G_DMG := [24, 20, 15, 110]
 const G_PELLETS := [1, 8, 1, 1]
-const G_DELAY := [0.115, 0.62, 0.07, 0.8]
-const G_MAG := [30, 8, 40, 5]
-const G_RESERVE := [180, 48, 280, 30]
-const G_RELOAD := [1.45, 1.8, 1.3, 1.9]
+const G_DELAY := [0.115, 0.75, 0.07, 0.8]
+const G_MAG := [30, 5, 40, 5]
+const G_RESERVE := [180, 25, 280, 15]
+const G_RELOAD := [1.45, 0.45, 1.3, 1.9]
+const G_SHELL := [false, true, false, false]   # nạp từng viên, bắn thì ngừng nạp
 const G_SPREAD := [0.035, 0.2, 0.06, 0.004]    # với shotgun là nửa góc xòe
 const G_KICK := [0.012, 0.0, 0.009, 0.0]
 const G_SHAKE := [0.9, 3.0, 0.6, 3.0]
 const G_SPEED := [620.0, 620.0, 620.0, 1100.0]
 const G_LIFE := [0.55, 0.24, 0.4, 0.56]
-const G_KNOCK := [1.0, 2.4, 0.6, 1.6]
-const G_PIERCE := [1, 2, 1, 3]                 # xuyên được mấy zombie
-const G_ARMOR := [1.0, 1.0, 0.75, 2.0]         # hệ số với Kẻ bọc thép và Boss
+const G_KNOCK := [1.0, 2.0, 0.6, 1.6]
+const G_PIERCE := [1, 1, 1, 3]                 # xuyên được mấy zombie
+const G_FADE := [1.0, 1.0, 1.0, 0.65]          # sát thương còn lại sau mỗi con xuyên qua
+const FALL := [55.0, 150.0, 0.4]               # Shotgun: gần hơn 55 px thì đủ lực, tới 150 px còn 40%
+const G_ARMOR := [1.0, 0.6, 0.75, 2.0]         # hệ số với Kẻ bọc thép và Boss
 const G_MOVE := [0.72, 0.72, 0.95, 0.6]        # tốc độ khi đang bắn
-const G_BOX := [60, 12, 80, 9]                 # một hộp đạn cho bấy nhiêu
-const G_BOX_SIDE := 0.5                        # khẩu không cầm trên tay được bấy nhiêu phần
+const G_BOX := [60, 10, 80, 6]                 # một hộp đạn cho bấy nhiêu
+const G_BOX_SIDE := 0.6                        # khẩu không cầm trên tay được bấy nhiêu phần
 const HEAT_MAX := 0.95                         # host cho bắn dồn tới mức này, vì gói tin tới không đều
-const G_SWAP := 0.28                           # đổi súng mất bao lâu
+const G_SWAP := 0.5                            # đổi súng mất bao lâu
 const REFILL := 0.6                            # qua tầng thì bù đạn tới bấy nhiêu phần
 
 # --- Túi đồ. Mã vật phẩm: xem Items ---
@@ -55,7 +61,7 @@ const LOAD_SPEED := [1.0, 0.95, 0.9, 0.72]
 const LOAD_DODGE := [1.0, 1.0, 1.3, 1.3]
 const TRAP_MAX := 3
 const GIVE_RANGE := 80.0                       # trong trận phải đứng gần mới đưa đồ được
-const START_MATS := [16, 10, 4]                # đủ chế một khẩu Shotgun hoặc Tiểu liên ngay phòng nghỉ đầu
+const START_MATS := [6, 4, 2]
 
 # --- Nguyên liệu trong trận ---
 const LOOT_CHANCE := 0.17
@@ -67,11 +73,12 @@ const CRATES := [2, 3, 3, 4]
 const CRATE_PILES := 3
 
 # --- Chế tạo: [PC, sắt vụn, linh kiện điện, hóa chất] ---
-const RECIPES := [[30, 8, 0, 0], [60, 16, 4, 0], [60, 10, 10, 0], [80, 14, 12, 0],
-	[10, 3, 0, 1], [10, 3, 0, 1], [10, 3, 0, 1], [12, 3, 0, 2],
+const RECIPES := [[40, 10, 0, 0], [100, 18, 5, 0], [90, 14, 10, 0], [120, 17, 13, 0],
+	[14, 4, 0, 1], [14, 4, 0, 1], [14, 4, 0, 1], [16, 4, 0, 2],
 	[15, 6, 0, 0], [20, 3, 2, 4], [70, 18, 4, 0]]
 const PACK_COST := [[40, 10, 0, 4], [60, 14, 4, 6], [90, 18, 8, 8]]
-const AMMO_CRAFT := [60, 14, 80, 10]
+const AMMO_CRAFT := [45, 8, 60, 5]
+const AMMO_PACKS := 2                          # mỗi người chế được mấy gói đạn ở một phòng nghỉ
 const SALVAGE := 0.4
 const SALVAGE_KENZA := 0.6
 const SELL := 0.4
@@ -96,16 +103,18 @@ const RETURN_HP := 30          # HP khi Eliminated trở lại ở Round sau
 const MEDKIT_START := 1
 const MEDKIT_MAX := 3
 
-# --- Zombie: [thường, nhanh, nổ, phun axit, vồ, tha đồ, nhả tơ] ---
-const Z_HP := [64, 38, 90, 58, 72, 100, 60]
-const Z_SPEED_MIN := [48.0, 96.0, 44.0, 50.0, 84.0, 90.0, 52.0]
-const Z_SPEED_MAX := [76.0, 112.0, 54.0, 60.0, 98.0, 90.0, 62.0]
-const Z_DMG := [13, 9, 0, 10, 6, 0, 4]
-const Z_WINDUP := [0.34, 0.26, 0.8, 0.65, 0.5, 0.3, 0.6]  # báo trước khi đánh, nổ, phun hoặc chồm, là lúc để né
-const Z_RECOVER := [0.5, 0.36, 0.1, 0.5, 0.9, 0.3, 0.5]
+# --- Zombie: [thường, nhanh, nổ, phun axit, vồ, tha đồ, nhả tơ, mặc giáp vụn] ---
+const Z_HP := [64, 38, 90, 58, 72, 100, 60, 100]
+const PLATE := 8                   # Kẻ mặc giáp vụn: mỗi viên đạn bị trừ bấy nhiêu sát thương
+const PLATE_CAP := [2, 4, 5, 6]    # số con cùng lúc, theo số người
+const Z_SPEED_MIN := [48.0, 96.0, 44.0, 50.0, 84.0, 90.0, 52.0, 50.0]
+const Z_SPEED_MAX := [76.0, 112.0, 54.0, 60.0, 98.0, 90.0, 62.0, 60.0]
+const Z_DMG := [13, 9, 0, 10, 6, 0, 4, 15]
+const Z_WINDUP := [0.34, 0.26, 0.8, 0.65, 0.5, 0.3, 0.6, 0.38]  # báo trước khi đánh, nổ, phun hoặc chồm, là lúc để né
+const Z_RECOVER := [0.5, 0.36, 0.1, 0.5, 0.9, 0.3, 0.5, 0.5]
 const Z_REACH := 21.0
-# tỷ lệ [nhanh, nổ, phun axit, vồ, nhả tơ] theo tầng, phần còn lại là zombie thường
-const Z_MIX := [[0.16, 0.0, 0.1, 0.08, 0.0], [0.2, 0.05, 0.1, 0.08, 0.025], [0.22, 0.09, 0.1, 0.07, 0.03], [0.2, 0.09, 0.1, 0.12, 0.11], [0.2, 0.08, 0.05, 0.06, 0.05]]
+# tỷ lệ [nhanh, nổ, phun axit, vồ, nhả tơ, mặc giáp vụn] theo tầng, phần còn lại là zombie thường
+const Z_MIX := [[0.16, 0.0, 0.1, 0.08, 0.0, 0.04], [0.2, 0.05, 0.1, 0.08, 0.025, 0.08], [0.22, 0.09, 0.1, 0.07, 0.03, 0.05], [0.2, 0.09, 0.1, 0.12, 0.11, 0.07], [0.2, 0.08, 0.05, 0.06, 0.05, 0.08]]
 const WEB_CAP := [1, 2, 3, 4]
 const WEB_CD := 4.2
 const WEB_RADIUS := 24.0
@@ -133,10 +142,23 @@ const PIN_MAX := 5.0
 const PIN_TAPS := [7, 14, 18, 18]  # bấm phím dùng bao nhiêu lần để tự thoát, theo số người
 
 # --- Kẻ bọc thép (tinh anh) ---
-const ELITE_HP := [1500.0, 3200.0, 5000.0, 7000.0]
-const ELITE_BOSS_K := [0.3, 0.5, 0.42, 0.6]          # con ra cùng Boss chỉ có bấy nhiêu phần máu
+const ELITE_HP := [2200.0, 4200.0, 7000.0, 10500.0]
+const ELITE_BOSS_K := [0.55, 0.5, 0.42, 0.6]         # con ra cùng Boss chỉ có bấy nhiêu phần máu
 const ELITE_SPEED := 40.0
-const ELITE_TURN := [1.0, 1.5, 1.8, 2.0]   # tốc độ xoay người (radian/giây), một mình thì chậm để kịp vòng ra sau
+const ELITE_TURN := [1.9, 2.2, 2.4, 2.5]   # tốc độ xoay người (radian/giây)
+const ELITE_LOCK := 0.3            # vệt báo bám theo người chơi, còn bấy nhiêu giây thì khóa lại
+const ELITE_AIM_TURN := 2.6        # vệt báo xoay nhanh nhất bấy nhiêu radian mỗi giây
+const ELITE_LEAD := [0.55, 0.25]   # tỷ lệ đón đầu hết cỡ và đón đầu một nửa, còn lại nhắm thẳng
+const ELITE_STEP := 80.0           # vừa giơ tay đập vừa dấn tới
+const ELITE_FEINT := 0.25          # giả đòn: giơ tay rồi mới đập ở nhịp sau
+const ELITE_FEINT_WARN := 0.5
+const ELITE_COMBO := 0.35          # đập xong quét luôn một vòng
+const KICK_AFTER := 1.0            # đứng sát lưng bấy nhiêu giây thì bị đá hậu
+const KICK_NEAR := 44.0
+const KICK_WARN := 0.38
+const KICK_RADIUS := 34.0
+const KICK_DMG := 18
+const KICK_CD := 3.5
 const ELITE_FRONT := 0.06          # phần sát thương lọt qua giáp trước
 const ELITE_ARC := 1.25            # lệch bao nhiêu radian so với lưng thì vẫn tính là bắn từ sau
 const ELITE_SLAM_AT := 44.0
@@ -152,7 +174,7 @@ const ELITE_RUSH_CD := 6.0
 const ELITE_DAZE := 1.8            # choáng sau mỗi cú lao, lúc để vòng ra sau
 const ELITE_GEN := 55.0            # mỗi cú đập vào máy phát điện
 const ELITE_PC := 30
-const ELITE_PACE := [1.35, 1.1, 1.0, 1.0]  # kỹ năng thưa hơn khi ít người
+const ELITE_PACE := [1.15, 1.05, 1.0, 1.0]  # kỹ năng thưa hơn khi ít người
 const HOOK_MIN := 105.0
 const HOOK_MAX := 235.0
 const HOOK_WARN := 0.75
@@ -192,7 +214,7 @@ const FLOORS := ["Phòng nghỉ", "Kho hàng", "Dây chuyền", "Phòng máy", "
 const ROUND_ZOMBIES := [42, 22, 0, 40, 0]      # số zombie rải đều khi đủ 4 người, chưa tính các đàn
 const SPAWN_GAP := [0.43, 0.8, 0.0, 0.75, 0.0] # giây giữa hai zombie khi đủ 4 người
 const ROUND_ALIVE := [28, 28, 0, 20, 0]        # số zombie cùng lúc khi đủ 4 người
-const PLAYER_FACTOR := [0.39, 0.77, 0.98, 1.15]  # 1, 2, 3, 4 người
+const PLAYER_FACTOR := [0.39, 0.8, 1.15, 1.5]  # 1, 2, 3, 4 người
 
 # --- Độ khó: [Thường, Khó, Ác mộng] ---
 const DIFFS := ["Thường", "Khó", "Ác mộng"]
@@ -212,6 +234,14 @@ const PULL_RANGE := 460.0
 const GUARD_RANGE := 150.0                 # hạ zombie gần người làm nhiệm vụ thì được cộng đóng góp
 const WORK_GUARD := 1.0
 const MAX_Z := 100                         # chặn trên số zombie cùng lúc, để máy yếu không giật
+
+# --- MC tăng áp lực: chỉ tăng trong một tầng, không giảm ---
+const HYPE_MAX := 3
+const HYPE_EVERY := 30.0                   # xét mỗi bấy nhiêu giây
+const HYPE_CALM := 0.15                    # cả đội mất ít hơn bấy nhiêu phần máu, không ai gục thì khán giả chán
+const HYPE_K := [0.2, 0.2, 0.08, 0.1, 0.1] # mỗi mức thêm bấy nhiêu phần zombie, theo tầng. Tầng 3 vốn đã khó nhất
+const HYPE_BURST := 5                      # và một đàn nhỏ tới ngay (4 người)
+const HYPE_TF := 6                         # thưởng TF mỗi mức khi xong tầng
 
 # --- Nhiệm vụ ---
 const SIREN_LEAD := 10.0                   # còi hú xong bao lâu thì thang máy mới bắt đầu đếm
@@ -262,12 +292,12 @@ const LULL := 10.0                         # nghỉ giữa hai đợt
 const OVERLOAD_AT := [[[0.35], [0.35], [0.12, 0.47]], [[0.35], [0.18, 0.58], [0.12, 0.47]], [[0.35], [0.18, 0.58], [0.12, 0.47]], [[0.35], [0.18, 0.58], [0.12, 0.47]]]
 const TWIN_FROM := 3                       # từ bấy nhiêu người thì lần quá tải cuối sáng 2 van
 const OVERLOAD_TIME := 18.0
-const VENT_NEED := [3.0, 5.0, 6.0, 6.0]    # đứng vặn van bao nhiêu giây
+const VENT_NEED := [4.0, 5.0, 6.0, 6.0]    # đứng vặn van bao nhiêu giây
 const OVERLOAD_HURT := 0.3
 const FINALE := 20.0                       # còn bấy nhiêu giây thì tinh anh và đàn nhỏ tới
 const FINALE_N := 7
 const NOISE := [30, 42]                    # tầng 4: đàn bị tiếng trạm điện kéo tới trong lúc khởi động
-const NOISE_K := [1.27, 1.02, 1.0, 1.07]   # 2 người thì một người phải đứng trong vòng, chỉ còn một tay súng tự do
+const NOISE_K := [0.82, 1.15, 1.0, 1.07]   # 2 người thì một người phải đứng trong vòng, chỉ còn một tay súng tự do
 const WARM_TIME := [15.0, 16.0, 20.0, 20.0] # trạm điện khởi động bao lâu
 const WARM_RING := 72.0
 const WARM_BURSTS := 3                     # đàn dồn tới mấy đợt, mỗi đợt một hướng
@@ -275,15 +305,20 @@ const BURST_PART := 0.7                    # phần đàn đi theo đợt, còn 
 const NOTE_HINT := 30.0                    # tìm giấy quá lâu thì có mũi tên chỉ phòng
 const FIT_HITS := 3
 const FIT_N := [6, 9, 12]                 # đàn kéo tới sau mỗi bước ghép
-const WELD_TIME := [3.0, 4.0, 5.5, 6.0]    # hàn sau mỗi lần khớp
+const WELD_TIME := [5.0, 4.0, 5.5, 6.0]    # hàn sau mỗi lần khớp
 const FIT_SPEED := [0.55, 0.7, 0.85]       # vòng mỗi giây
 const FIT_WIDTH := 0.055
+const WIRES := [6, 4, 4, 4]                # nối dây: số dây theo số người
+const NAG_AT := [0.1, 0.5]                 # đang làm nhiệm vụ: zombie quấy nhiễu tới ở hai mốc tiến độ này
+const NAG_WARN := 1.0                      # báo trước bấy nhiêu giây
+const NAG_GAP := 3.0                       # nối dây không có tiến độ, nhịp hai tới sau bấy nhiêu giây
+const NAG := {"switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "wires": [4, 6, 8, 10]}  # tổng hai nhịp, theo số người
 const MISTAKE_N := 3                       # làm sai mini game thì gây tiếng động
 const REST_HEAL := 50
 const START_PC := 60           # tiền có sẵn ở phòng nghỉ đầu tiên
 const LIFT_TIME := 2.5         # mọi người đứng đủ bao lâu thì thang máy chạy
 const USE_RANGE := 26.0        # tầm dùng cầu dao, hộp điện, cần cẩu, bàn chế tạo
-const SWITCH_TIME := 2.6       # giữ phím bao lâu để bật một cầu dao ở tầng 1
+const SWITCH_TIME := [4.5, 2.6, 2.6, 2.6]  # giữ phím bao lâu để bật một cầu dao ở tầng 1, theo số người
 const BELT_SPEED := 40.0       # băng chuyền đẩy người và zombie
 
 # --- Tầng phòng thủ máy phát điện ---
@@ -295,14 +330,14 @@ const HOLD_GAP := [0.0, 0.0, 0.33, 0.0, 0.0]        # giây giữa hai zombie kh
 const GEN_HP := 1000.0
 const GEN_TAKEN := 0.5         # hệ số sát thương zombie thường và nhanh gây cho máy
 const GEN_BOOM := 90.0         # mỗi vụ nổ cạnh máy
-const GEN_SIEGE := [0.65, 0.15, 1.0, 0.7, 0.0, 0.0, 0.0]  # tỷ lệ từng loại zombie nhắm vào máy
+const GEN_SIEGE := [0.65, 0.15, 1.0, 0.7, 0.0, 0.0, 0.0, 0.35]  # tỷ lệ từng loại zombie nhắm vào máy
 const GEN_DISTRACT := 46.0     # người chơi đứng gần hơn mức này thì zombie bỏ máy để đánh người
 # Theo số người chơi [1, 2, 3, 4]: ít người thì máy bị vây nhẹ hơn, dễ sửa hơn
-const HOLD_K := [0.35, 0.46, 0.57, 0.66]       # số zombie và tốc độ xuất hiện
+const HOLD_K := [0.35, 0.46, 0.62, 0.74]       # số zombie và tốc độ xuất hiện
 const HOLD_TIME_K := [0.85, 0.9, 1.0, 1.0]
 const BOOM_K := [0.6, 0.8, 0.9, 1.0]           # tỷ lệ zombie nổ, áp dụng cho mọi tầng
 const BOOM_SIEGE_K := [0.58, 0.85, 1.0, 1.0]   # tỷ lệ zombie nổ nhắm vào máy
-const GEN_TAKEN_K := [0.48, 0.5, 0.55, 0.55]     # sát thương máy phải nhận
+const GEN_TAKEN_K := [0.36, 0.5, 0.55, 0.55]     # sát thương máy phải nhận
 const FIX_K := [1.1, 1.0, 1.0, 1.0]
 const FIX_RATE := 24.0         # HP máy hồi mỗi giây khi có người sửa
 const FIX_KENZA := 1.4         # Kenza sửa nhanh hơn
@@ -323,7 +358,7 @@ const PRESS_GOAL := 4.0                        # giữ đủ bao nhiêu giây �
 const PRESS_BONUS := 30.0
 
 # --- Boss: Mutated Brute (số liệu cho 4 người, nhân với BOSS_FACTOR) ---
-const BOSS_FACTOR := [0.26, 0.52, 0.63, 0.93]
+const BOSS_FACTOR := [0.26, 0.55, 0.78, 1.2]
 const BOSS_HP := 20000.0
 const BOSS_OPEN := 12.0            # lộ lõi bao lâu
 const BOSS_FLOOR := [0.82, 0.64, 0.42]  # mức máu tối thiểu sau lộ lõi lần 1, lần 2 (giai đoạn 1) và lần 3 (giai đoạn 2)
@@ -334,7 +369,7 @@ const BOSS_SUMMON := [7, 8, 12]   # số zombie gọi thêm khi gầm, theo giai
 const BOSS_TRICKLE := [7.0, 6.0, 8.0]  # cứ bấy nhiêu giây lại có một nhóm nhỏ
 const BOSS_TRICKLE_N := 4
 const BOSS_CROWD := 26             # có từng này zombie thì ngừng gọi thêm
-const BOSS_ADD_K := [0.48, 0.6, 0.48, 0.58]  # số zombie phụ theo số người
+const BOSS_ADD_K := [0.48, 0.65, 0.65, 0.9]  # số zombie phụ theo số người
 const BOSS_ROAR := 1.4
 const BOSS_ROAR_LONG := [5.5, 2.6, 1.4, 1.4]  # gầm sau lần lộ lõi đầu: một mình thì đủ giờ chạy tới hộp điện
 const BOSS_SLAM_AT := 48.0
@@ -386,8 +421,8 @@ const CRANE_DAZE := 3.0
 const CRANE_DMG := 30              # người chơi đứng dưới container
 
 # --- Tiền và xưởng ---
-const PC_KILL := [5, 7, 9, 10, 10, 12, 10]                     # zombie thường, nhanh, nổ
-const PC_SHARE := [1.0, 0.67, 0.5, 0.4]        # theo số người, để thu nhập mỗi người như nhau
+const PC_KILL := [5, 7, 9, 10, 10, 12, 10, 11]                     # zombie thường, nhanh, nổ
+const PC_SHARE := [1.0, 0.65, 0.43, 0.31]        # theo số người, để thu nhập mỗi người như nhau
 const TF_ROUND := [50, 60, 80, 70, 0]
 const BONUS_MAX := 40
 const WORK_KILL := 0.4                         # điểm đóng góp, 1 điểm = 1 PC

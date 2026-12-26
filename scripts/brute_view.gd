@@ -91,11 +91,22 @@ class Cracks extends Node2D:
 ## Vùng báo trước đòn đánh, vẽ sát mặt đất.
 class Warns extends Node2D:
 	var list: Array = []   # [loại, vị trí, vector, tổng thời gian, đã qua]
-	func add(kind: int, at: Vector2, v: Vector2, time: float) -> void:
-		list.append([kind, at, v, time, 0.0])
+	## owner: Kẻ bọc thép đang ra đòn, vệt báo đi theo nó. -1 là đứng yên.
+	func add(kind: int, at: Vector2, v: Vector2, time: float, owner := -1) -> void:
+		list.append([kind, at, v, time, 0.0, owner, false])
 	var waves: Array = []  # sóng xung kích: [tâm, bán kính]
 	func wave(at: Vector2) -> void:
 		waves.append([at, 24.0])
+	func follow(elites: Dictionary) -> void:
+		for w: Array in list:
+			if w[5] >= 0 and elites.has(w[5]):
+				var e: EliteView = elites[w[5]]
+				w[1] = e.position
+				if w[0] == 1 or w[0] == 6:
+					w[2] = Vector2.from_angle(e.face) * w[2].length()
+	func lock(owner: int) -> void:
+		for w: Array in list:
+			w[6] = w[6] or w[5] == owner
 	func clear_body() -> void:  # Boss bị choáng: bỏ báo đòn của cơ thể, đá đang rơi thì vẫn rơi
 		list = list.filter(func(w: Array) -> bool: return w[0] >= 2 and w[0] != 6)
 	func _process(dt: float) -> void:
@@ -114,6 +125,8 @@ class Warns extends Node2D:
 		for w: Array in list:
 			var k: float = w[4] / w[3]
 			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0") if w[0] == 5 else Color("ffcf4a")  # axit xanh lá, tơ trắng
+			if w[6]:  # đã khóa hướng: nháy sáng, đây là lúc né
+				c = c.lerp(Color.WHITE, 0.65 if fmod(w[4], 0.12) < 0.06 else 0.2)
 			if w[0] == 1 or w[0] == 6:  # 6 là đường xích, hẹp hơn
 				var side: Vector2 = w[2].orthogonal().normalized() * (20.0 if w[0] == 1 else 8.0)
 				var a: Vector2 = w[1]
