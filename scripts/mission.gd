@@ -11,7 +11,7 @@ var siren_t := 0.0        # đợt đàn do còi hú còn kéo dài bao lâu
 var ambush: Array[Vector2] = []
 var _side := 0
 # Tầng 2
-var job := 0              # 0 mang linh kiện, 1 ghép, 2 Kẻ bọc thép, 3 lấy thẻ
+var job := 0              # 0 mang linh kiện, 1 ghép, 2 Kẻ Bọc Giáp, 3 lấy thẻ
 var parts_in := 0
 var order := [CAGE, GEAR, BOARD]  # thứ tự các món, xáo mỗi ván
 var offer := -1           # món đang phải lấy, -1 là đang nghỉ
@@ -24,7 +24,7 @@ var gear := Vector2.ZERO
 var gear_from := 0.0
 var grab := 0.0           # đã gỡ bánh răng được bao nhiêu giây
 var _grabber := -1
-var thief_hp := 1.0       # máu lúc đầu của Kẻ tha đồ
+var thief_hp := 1.0       # máu lúc đầu của Kẻ Tha Đồ
 var lives := 0            # còn bao nhiêu mạng, kể cả mạng này
 var dash := Vector2.INF   # đang lao vào miệng ống này
 var under := -1.0         # đang ở dưới ống
@@ -214,9 +214,8 @@ func _depot(s: Sim, dt: float) -> void:
 			call_t = Tuning.CALL_TIME
 			s._spawn_t = 1.2
 			Net.send_event(["call"])
-			s.mc("call")
 		return
-	for at: float in Tuning.DEPOT_LEAP:  # Kẻ vồ nhảy ra đúng lúc đội đang bị ép
+	for at: float in Tuning.DEPOT_LEAP:  # Kẻ Vồ nhảy ra đúng lúc đội đang bị ép
 		if call_t > at and call_t - dt <= at:
 			s.spawn(s.gate_side(0), 4)
 	call_t -= dt
@@ -235,7 +234,6 @@ func switched(s: Sim, i: int) -> void:
 		s.surge += roundi(Tuning.SIREN * s.crowd() * s.by_team(Tuning.DEPOT_K))
 		siren_t = Tuning.SIREN_LEAD  # thang máy chờ cho đợt này diễn ra trọn vẹn
 		Net.send_event(["siren", s.arena.spots_of(Arena.SWITCH)[i]])
-		s.mc("siren")
 
 # ---------- Tầng 2 ----------
 func _line(s: Sim, dt: float) -> void:
@@ -272,7 +270,6 @@ func _line(s: Sim, dt: float) -> void:
 				job = 1
 				s.drop(1, bench + Vector2(-34, 20))  # tiếp tế trước khâu ghép
 				s.drop(0, bench + Vector2(34, 20))
-				s.mc("fit")
 
 func drop_part(s: Sim, p: Sim.P) -> void:
 	if p.carry:
@@ -296,7 +293,6 @@ func _fetch(s: Sim, dt: float) -> void:
 			elif offer == BOARD:
 				_run_thief(s)
 			Net.send_event(["offer", offer])
-			s.mc(["cage", "gear", "board"][offer])
 		return
 	if out:
 		return
@@ -388,7 +384,6 @@ func carried(s: Sim, p: Sim.P) -> void:
 		return
 	fetched = true
 	s.surge += roundi(Tuning.FETCH_N[mini(parts_in, 2)] * s.crowd())
-	s.mc("carry%d" % (parts_in + 1))
 
 func _run_thief(s: Sim) -> void:
 	var all := s._open_gates().duplicate()
@@ -410,7 +405,7 @@ func _loose(s: Sim, at: Vector2, hp: int) -> void:
 	_thief_to = Vector2.INF
 	_thief_cd = 0.0
 
-## Sát thương thật sự lên Kẻ tha đồ. Hết mỗi phần máu thì nó lao vào ống gần nhất, lúc đó không bắn được.
+## Sát thương thật sự lên Kẻ Tha Đồ. Hết mỗi phần máu thì nó lao vào ống gần nhất, lúc đó không bắn được.
 func thief_hit(s: Sim, z: Sim.Z, dmg: int) -> int:
 	if dash != Vector2.INF:
 		return 0
@@ -446,7 +441,7 @@ func _dive(s: Sim, z: Sim.Z) -> void:
 	s.surge += maxi(2, roundi(Tuning.THIEF_CALL * s.crowd()))
 	Net.send_event(["dive", z.id, from, _exit, under])
 
-## Kẻ tha đồ chạy ngoằn ngoèo tới cửa xa người chơi nhất, đổi hướng khi bị chặn đầu.
+## Kẻ Tha Đồ chạy ngoằn ngoèo tới cửa xa người chơi nhất, đổi hướng khi bị chặn đầu.
 func flee(s: Sim, z: Sim.Z, dt: float) -> void:
 	_thief_t += dt
 	_thief_cd -= dt
@@ -498,7 +493,6 @@ func _weld(s: Sim, dt: float) -> void:
 		if s.diff == 2 and s.online() > 1:
 			s.spawn_elite()
 		s.surge += roundi(4 * s.crowd())
-		s.mc("elite2")
 
 ## Ghép linh kiện: máy người chơi báo khớp hay lệch.
 func fit(s: Sim, p: Sim.P, ok: bool) -> void:
@@ -572,7 +566,6 @@ func elite_dead(s: Sim, at: Vector2) -> void:
 	if s.round_no == 2 and job == 2 and not s.elites.any(func(e: Elite) -> bool: return e.red):
 		job = 3
 		s.drop(6, at)
-		s.mc("card")
 
 func card(s: Sim) -> void:
 	s.sweep(s.arena.lift.get_center())
@@ -589,7 +582,6 @@ func _engine(s: Sim, dt: float) -> void:
 		if lull <= 0.0:
 			lull = 0.0
 			Net.send_event(["wave", wave + 1])
-			s.mc("wave%d" % (wave + 1))
 		return
 	s.hold -= dt
 	var length := wave_time(s)
@@ -612,7 +604,6 @@ func _engine(s: Sim, dt: float) -> void:
 		for i in 2 if s.diff == 2 and s.online() > 1 else 1:
 			s.spawn_elite(true)
 		s.surge += roundi(Tuning.FINALE_N * s.crowd())
-		s.mc("elite3")
 	if s.hold > 0.0 or over > 0.0:  # đang quá tải thì phải xả áp xong mới hết đợt
 		return
 	if wave < 2:
@@ -625,7 +616,6 @@ func _engine(s: Sim, dt: float) -> void:
 			s.drop(1, Arena.GEN + Vector2(-60 + i * 120, 62))
 			s.drop(0, Arena.GEN + Vector2(60 - i * 120, -62))
 		Net.send_event(["lull", wave])
-		s.mc("lull%d" % wave)
 		return
 	s.sweep(Arena.GEN)  # máy nạp đủ điện, phóng sạch zombie
 	s._round_cleared()
@@ -640,7 +630,6 @@ func overload(s: Sim, twin := false) -> void:
 	_last_valve = valve
 	s.surge += roundi(Tuning.VALVE_N * s.crowd() * (1.5 if twin else 1.0))
 	Net.send_event(["over", valve, valve2])
-	s.mc("over2" if twin else "over")
 
 func _turning(s: Sim, i: int, dt: float) -> float:
 	for p in s.ps:
@@ -697,7 +686,6 @@ func _search(s: Sim, dt: float) -> void:
 				break
 	if not hint and _look_t > Tuning.NOTE_HINT and found != (1 << papers.size()) - 1:
 		hint = true
-		s.mc("hint4")
 
 func _cellar(s: Sim, dt: float) -> void:
 	if not opened:
@@ -720,7 +708,6 @@ func try_code(s: Sim, p: Sim.P, n: int) -> void:
 	p.work += Tuning.WORK_SWITCH
 	s.arena.open_bars()
 	Net.send_event(["code", p.slot, true])
-	s.mc("gate")
 
 func wire(s: Sim, p: Sim.P, ok: bool) -> void:
 	var i := s._by(p, Arena.STATION)
@@ -739,7 +726,6 @@ func wire(s: Sim, p: Sim.P, ok: bool) -> void:
 		if s.diff == 2 and s.online() > 1:
 			s.spawn_elite()
 	Net.send_event(["wire", p.slot, true, i])
-	s.mc("noise2" if second else "noise1")
 
 ## Trạm khởi động: chỉ chạy khi có người trong vòng sáng, và zombie kéo tới suốt lúc đó.
 func _warm(s: Sim, i: int, at: Vector2, dt: float) -> void:
@@ -763,4 +749,3 @@ func _warm(s: Sim, i: int, at: Vector2, dt: float) -> void:
 		warm[i] = 1.0
 		wired[i] = true
 		Net.send_event(["online", i])
-		s.mc("on2" if wired[0] and wired[1] else "on1")

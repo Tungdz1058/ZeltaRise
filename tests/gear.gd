@@ -359,6 +359,7 @@ func _saves() -> void:
 			ok(false, "File hỏng: " + junk)
 	SaveGame.erase(true)
 	Net.saving = false
+	Net.tales = false
 	s = rest_room(1)
 	s.act(0, ["craft", 1])
 	s._checkpoint(2)

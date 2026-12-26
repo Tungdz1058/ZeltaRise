@@ -85,7 +85,7 @@ func think() -> Dictionary:
 	if near and bd < minf(240.0, _range()) and not Dev.has("idle"):
 		o.aim = (_lead(near) - g.pos).angle() + (_err if _human or _good else randf_range(-0.06, 0.06))
 		o.shoot = true
-	elif not Dev.has("idle"):  # không có zombie gần thì bắn Kẻ bọc thép, cố nhắm lúc nó quay lưng
+	elif not Dev.has("idle"):  # không có zombie gần thì bắn Kẻ Bọc Giáp, cố nhắm lúc nó quay lưng
 		for w: EliteView in g.elites.values():
 			if w.position.distance_to(g.pos) < minf(230.0, _range()) and g.arena.sees(g.pos, w.position):
 				if _good and not w.rage and absf(angle_difference((w.position - g.pos).angle(), w.face)) > Tuning.ELITE_ARC:
@@ -172,7 +172,7 @@ func think() -> Dictionary:
 				o.use = true
 				o.tap = _t % 30 == 0
 				return o
-	if goal == Vector2.INF or not _busy(goal):  # vòng ra sau lưng Kẻ bọc thép
+	if goal == Vector2.INF or not _busy(goal):  # vòng ra sau lưng Kẻ Bọc Giáp
 		for w: EliteView in g.elites.values():
 			var back := w.position - Vector2.from_angle(w.face) * (minf(78.0, _range() * 0.7) if _good else 80.0)
 			if w.position.distance_to(g.pos) < 260.0 and not g.arena.is_solid(back.x, back.y) and (bd > 60.0 or w.state == Elite.DAZED):
@@ -369,7 +369,7 @@ func _hop(o: Dictionary) -> void:
 			o.move = (w[0] - g.pos).normalized()
 			_dodge = 50
 
-## Tầng 2: mang linh kiện, ghép, rồi dụ Kẻ bọc thép qua máy dập.
+## Tầng 2: mang linh kiện, ghép, rồi dụ Kẻ Bọc Giáp qua máy dập.
 func _line_goal(o: Dictionary) -> Vector2:
 	var bench := g.arena.spots_of(Arena.BENCH)[0]
 	if g.mine().marks & Skills.M_CARRY:
@@ -531,7 +531,7 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 		for v: Game.ZV in g.zv.values():
 			if v.node.position.distance_to(g.pos) <= near_d + 1.0:
 				tgt = v.node.position - g.pos
-	var foe: EliteView = null  # Boss chưa lộ lõi thì lo Kẻ bọc thép trước
+	var foe: EliteView = null  # Boss chưa lộ lõi thì lo Kẻ Bọc Giáp trước
 	if _good and not g.boss.open and near_d >= 70.0:
 		for w: EliteView in g.elites.values():
 			foe = w

@@ -154,6 +154,12 @@ func _home() -> void:
 		p.closed.connect(_home)
 		add_child(p))
 	row0.add_child(se)
+	var st := UI.button("Cốt truyện")
+	st.custom_minimum_size.x = 170
+	st.pressed.connect(func() -> void:
+		_keep()
+		add_child(StoryList.new()))
+	row0.add_child(st)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	_root.add_child(row)

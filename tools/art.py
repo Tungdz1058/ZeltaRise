@@ -210,18 +210,20 @@ for r in ((8,1,1,4),(8,12,1,4),(1,8,4,1),(12,8,4,1),(8,8,1,1)): s.r(*r,"fff4d0")
 s.outline().im.resize((34,34),0).save(OUT+"/crosshair.png")
 # icon
 im=sheet.crop((FW*0,0,FW,FH)); z=zs.crop((FW*4,0,FW*5,FH)).transpose(0); ic=Image.new("RGBA",(48,48),C("20303a")); ic.paste(z,(24,14),z); ic.paste(im,(2,16),im); ic.resize((256,256),0).save(OUT+"/icon.png")
-# 0.4: Boss Mutated Brute, khung 80x72, 8 cột: đi x4, giơ tay, đập, lao, choáng; 2 hàng: còn giáp, lộ lõi
+# Boss The Furnace Warden (trước 1.1 là Mutated Brute), khung 80x72, 8 cột: đi x4, giơ tay, đập, lao, choáng; 2 hàng: còn giáp, lộ lõi
 BW,BH=80,72
 def brute(open_,bob,l,mode):
-    s=S(BW,BH); sk,ss,sl="8c6a63","6a4c4a","a8857b"; pl,pd,ph="6f7780","4a5058","98a1aa"
+    s=S(BW,BH); sk,ss,sl="b23a22","741f18","e8702c"; pl,pd,ph="565b66","343841","8b929d"
     cx=40; by=24+bob
     if mode=="dazed": by+=5
     s.r(cx-15+l[0],54,11,14-l[1],ss); s.r(cx+4+l[2],54,11,14-l[3],ss); s.r(cx-16+l[0],66-l[1],13,3,"3a2b2c"); s.r(cx+4+l[2],66-l[3],13,3,"3a2b2c")
+    for x,y,h in ((cx-27,by-14,20),(cx-21,by-19,24),(cx+16,by-19,24),(cx+22,by-14,20)):   # ống dẫn chất lỏng đen mọc trên lưng
+        s.r(x,y,5,h,"17161d"); s.r(x+1,y+1,1,h-2,"4d4a5c"); s.r(x-1,y,7,2,"6b6f7a"); s.r(x+2,y+(5 if l[0]>=0 else 9),2,4,"2f2c3c")
     s.r(cx-20,by+4,40,26,sk); s.r(cx-22,by+8,44,16,sk); s.r(cx-17,by+28,34,6,"3d3a44"); s.r(cx-20,by+4,40,3,sl); s.r(cx-20,by+22,40,6,ss)
-    for i in (0,1,2): s.r(cx-8+i*6,by+25,4,2,ss)
+    for a,b,w,h in ((cx-18,by+25,7,1),(cx-12,by+26,1,3),(cx+6,by+24,9,1),(cx+13,by+25,1,3),(cx-3,by+27,5,1),(cx-19,by+9,1,6),(cx+19,by+10,1,7)): s.r(a,b,w,h,"ffb84a")   # da nứt, bên trong đỏ như than
     # tay: thường buông, giơ lên, đập xuống, chĩa tới
     def arm(x,y,h,fx=0):
-        s.r(x,y,12,h,sk); s.r(x,y,3,h,ss if x<cx else sl); s.r(x-2+fx,y+h-4,16,12,sk); s.r(x-2+fx,y+h+4,16,4,ss); [s.r(x-1+fx+i*4,y+h+6,2,3,"d8ccb4") for i in range(4)]
+        s.r(x,y,12,h,sk); s.r(x,y,3,h,ss if x<cx else sl); s.r(x-2+fx,y+h-4,16,12,sk); s.r(x-2+fx,y+h+4,16,4,ss); [s.r(x-1+fx+i*4,y+h+6,2,3,"2a1a1a") for i in range(4)]; s.r(x+4,y+5,1,h-6,"ffb84a"); s.r(x+5,y+h-5,4,1,"ffb84a")
     if mode=="up": 
         for x in (cx-31,cx+19): s.r(x,by-14,12,24,sk); s.r(x-2,by-22,16,12,sk); s.r(x-2,by-22,16,3,sl); s.r(x-2,by-12,16,2,ss)
     elif mode=="slam": arm(cx-28,by+10,26,2); arm(cx+16,by+10,26,-2)
@@ -230,11 +232,10 @@ def brute(open_,bob,l,mode):
     # đầu nhỏ, lệch
     hx=cx-6+(8 if mode=="charge" else 0); hy=by-9+(4 if mode in("dazed","charge") else 0)
     s.r(hx,hy,14,13,sk); s.r(hx+1,hy-1,12,2,sl); s.r(hx,hy+10,14,3,ss); s.r(hx+4,hy+9,9,3,"2a1216"); [s.r(hx+5+i*3,hy+9,1,2,"e8dcc4") for i in range(3)]
-    e="5a4a4a" if mode=="dazed" else "ff5a3a"; s.r(hx+6,hy+4,3,2,e); s.r(hx+11,hy+4,2,2,e)
+    e="6a2a22" if mode=="dazed" else "ffe07a"; s.r(hx+6,hy+4,3,2,e); s.r(hx+11,hy+4,2,2,e)
     if not open_:   # giáp bê tông và thép hàn vào người
         s.r(cx-17,by+7,34,17,pl); s.r(cx-17,by+7,34,2,ph); s.r(cx-17,by+21,34,3,pd); s.r(cx-1,by+7,2,17,pd); [s.r(x,by+10,2,2,ph) for x in (cx-14,cx-5,cx+4,cx+12)]
-        s.r(cx-13,by+15,10,3,"c29a35"); s.r(cx-10,by+15,3,3,"2f2d31"); s.r(cx-25,by+1,14,9,pl); s.r(cx-25,by+1,14,2,ph); s.r(cx+11,by+1,14,9,pl); s.r(cx+11,by+1,14,2,ph); s.r(hx-1,hy-3,16,5,pl); s.r(hx-1,hy-3,16,1,ph)
-        for x,h in ((cx-23,7),(cx-17,5),(cx+15,6),(cx+21,8)): s.r(x,by+1-h,2,h,"8a5a3a")
+        s.r(cx-13,by+15,10,5,"1b1a20"); [s.r(cx-12+i*3,by+16,2,3,"ff8a2a") for i in range(3)]; s.r(cx+3,by+14,9,1,"ff8a2a"); s.r(cx+8,by+15,1,4,"ff8a2a"); s.r(cx-25,by+1,14,9,pl); s.r(cx-25,by+1,14,2,ph); s.r(cx+11,by+1,14,9,pl); s.r(cx+11,by+1,14,2,ph); s.r(hx-1,hy-3,16,5,pl); s.r(hx-1,hy-3,16,1,ph)
     else:           # lõi phát sáng
         s.r(cx-9,by+8,18,15,"4a1a22"); s.r(cx-7,by+9,14,13,"c8501e"); s.r(cx-5,by+11,10,9,"ffb03c"); s.r(cx-2,by+13,5,5,"fff3c0")
         for a,b,w,h in ((cx-16,by+11,7,1),(cx+9,by+13,8,1),(cx-13,by+19,4,1),(cx+9,by+20,5,1),(cx-1,by+3,1,5)): s.r(a,b,w,h,"ff7a3c")
@@ -361,35 +362,6 @@ def fixt2(k):
         s.r(8,b-23,16,14,"2f3a46"); s.r(14,b-22,5,5,c); s.r(12,b-18,5,3,c); s.r(13,b-15,4,4,c); s.r(5,b-52,4,6,"cfe9f2"); s.r(23,b-52,4,6,"cfe9f2"); s.r(25,b-24,2,2,"7dffa8" if k==5 else "e04a52")
     return s.outline().im
 a=Image.new("RGBA",(32*15,72)); a.paste(Image.open(OUT+"/fixtures.png"),(0,0)); [a.paste(fixt2(k),((9+k)*32,0)) for k in range(6)]; a.save(OUT+"/fixtures.png")
-# Maestro Velvet 48x48, 4 khung: nói (ngậm), nói (mở), cười, cau mày
-def velvet(k):
-    s=S(48,48); bg="1d1430"; s.r(0,0,48,48,bg)
-    for y in range(0,48,2): s.r(0,y,48,1,"241a3a")
-    for i,x in enumerate((2,8,38,44)): s.r(x,0,3,48,"4a1f3f"); s.r(x,0,1,48,"6a2c55")     # rèm sân khấu
-    s.r(8,40,32,8,"5a2a78"); s.r(6,43,36,5,"5a2a78"); s.r(8,40,32,1,"8a4ab0"); s.r(6,43,3,5,"3f1c56"); s.r(20,37,9,11,"efe6da"); s.r(22,40,5,3,"d8323a"); s.r(19,40,3,4,"d8323a"); s.r(27,40,3,4,"d8323a"); s.r(24,43,1,5,"b9ac9c")
-    s.r(12,41,3,7,"c9a23a"); s.r(34,41,3,7,"c9a23a")
-    sk,ss,sl="e9d3c4","c4a294","f8eae0"
-    s.r(14,18,20,18,sk); s.r(16,36,16,3,sk); s.r(14,30,4,6,ss); s.r(16,37,15,2,ss); s.r(13,22,2,7,ss); s.r(33,22,2,7,sk); s.r(28,28,5,4,sl)
-    s.r(12,14,3,14,"2a1a24"); s.r(33,14,3,12,"2a1a24"); s.r(12,26,2,5,"2a1a24")
-    s.r(8,13,32,3,"15101c"); s.r(13,1,22,13,"241a30"); s.r(13,1,22,2,"3d2c50"); s.r(13,10,22,3,"b03a78"); s.r(29,3,3,8,"3d2c50"); s.r(30,6,2,6,"5fe3f0"); s.r(31,2,1,5,"5fe3f0")
-    # nửa mặt nạ vàng bên trái
-    s.r(14,18,11,10,"d9b04a"); s.r(14,18,11,1,"f6dc8a"); s.r(14,27,9,2,"a87c26"); s.r(12,17,3,4,"d9b04a"); s.r(16,21,7,4,"15101c"); s.r(19,22,2,2,"ff4a6a" if k!=2 else "ffb0c0"); s.r(16,19,1,1,"fff3c0"); s.r(21,26,1,1,"a87c26")
-    # mắt phải, lông mày
-    if k==2: s.r(27,23,6,1,"2a1a24"); s.r(27,22,1,1,"2a1a24"); s.r(32,22,1,1,"2a1a24"); s.r(27,19,6,1,"2a1a24")
-    else: s.r(27,21,6,4,"ffffff"); s.r(29,21,3,4,"6a3aa0"); s.r(30,22,1,2,"15101c"); s.r(27,20,6,1,"2a1a24")
-    if k==3: s.r(26,18,3,1,"2a1a24"); s.r(28,19,5,1,"2a1a24"); s.r(27,21,6,1,sk)
-    elif k!=2: s.r(27,17,6,1,"2a1a24"); s.r(32,18,1,1,"2a1a24")
-    s.r(24,24,2,5,ss); s.r(25,28,2,1,ss)
-    # ria và miệng
-    s.r(18,30,5,1,"2a1a24"); s.r(26,30,5,1,"2a1a24"); s.r(17,29,1,1,"2a1a24"); s.r(31,29,1,1,"2a1a24"); s.r(16,28,1,1,"2a1a24"); s.r(32,28,1,1,"2a1a24")
-    if k==0: s.r(20,33,9,1,"7a2a3a"); s.r(29,32,1,1,"7a2a3a")
-    if k==1: s.r(20,32,9,4,"4a1220"); s.r(21,32,7,1,"ffffff"); s.r(22,35,5,1,"c84a5a")
-    if k==2: s.r(18,31,13,4,"4a1220"); s.r(19,31,11,2,"ffffff"); s.r(20,35,9,1,"4a1220"); s.r(22,34,5,1,"c84a5a")
-    if k==3: s.r(20,34,9,1,"7a2a3a"); s.r(19,35,1,1,"7a2a3a"); s.r(29,35,1,1,"7a2a3a")
-    # micro vàng
-    s.r(36,30,7,7,"6a6f78"); s.r(37,29,5,9,"6a6f78"); s.r(37,30,2,3,"c8ced8"); s.r(36,34,7,1,"d9b04a"); s.r(38,38,4,10,"2a2430"); s.r(35,41,9,5,sk); s.r(35,43,9,1,ss)
-    return s.im
-a=Image.new("RGBA",(192,48)); [a.paste(velvet(k),(k*48,0)) for k in range(4)]; a.save(OUT+"/velvet.png")
 # 0.7: hàng zombie tha đồ (7) và Kẻ nhả tơ (8); đồ dùng: lồng khóa/mở, cần gạt tự do/đang giữ, van nghỉ/sáng
 def thief(bob,l,mode):
     s=S(FW,FH); sk,ss="9aaa7c","6f8058"; by=14+bob

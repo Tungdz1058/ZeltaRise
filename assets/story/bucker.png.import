@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8jmhp1e7genn"
-path="res://.godot/imported/velvet.png-f06989e786057602e1a2b83feb004772.ctex"
+uid="uid://c36l12n5r2qqn"
+path="res://.godot/imported/bucker.png-d0fad2a4b4d0373d30c6c569ffa413f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/img/velvet.png"
-dest_files=["res://.godot/imported/velvet.png-f06989e786057602e1a2b83feb004772.ctex"]
+source_file="res://assets/story/bucker.png"
+dest_files=["res://.godot/imported/bucker.png-d0fad2a4b4d0373d30c6c569ffa413f3.ctex"]
 
 [params]
 

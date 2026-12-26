@@ -1,5 +1,32 @@
 # Nhật ký thay đổi
 
+## 1.1.0 (2026-12-26): Cốt truyện Region 1: mở đầu năm 3067, hồi ức bốn nhân vật, thoại trong trận, Mister V và The Furnace Warden
+
+### Thêm
+- **Cảnh mở đầu** 4 đoạn: thế giới năm 3067, phòng tập kết, Mister V, viên thuốc. 25 tranh nền pixel.
+- **Cảnh phòng nghỉ** trước mỗi tầng, mỗi phòng một hồi ức: Fort, Bucker, Renna, Kenza.
+- **Nói chuyện trong thang máy** sau tầng 1 tới 4, hai lời dẫn trước trận Boss và đoạn kết sau Boss.
+- **Thoại trong trận** không dừng trò chơi: bong bóng cho nhân vật có mặt, bộ đàm cho người ở lối bên kia, khung riêng cho Mister V. 102 câu theo từng tình huống: còi hú, linh kiện, van, móc xích, gục, cứu nhau, sắp hết đạn.
+- **4 tài liệu** nhặt ở tầng 1 tới 4 giờ có nội dung, đọc ở phòng nghỉ kế tiếp.
+- **Chân dung** mới cho 5 nhân vật, mỗi người 3 vẻ mặt.
+- Nút **Cốt truyện** ở menu để xem lại cảnh đã gặp.
+- Cài đặt **Cảnh truyện**: chỉ lần đầu, hoặc mỗi lần chơi.
+- 50 bài kiểm tra mới (`tests/story.tscn`), kịch bản `design/1.1-kich-ban-region-1.docx`, công cụ sinh lời thoại và tranh trong `tools/story/`.
+
+### Sửa
+- **MC là Mister V** thay cho Maestro Velvet. Mister V không còn chỉ cách làm: **Kenza suy luận**, và dòng mục tiêu chỉ ghi rõ cách làm sau khi anh nói.
+- **Boss tên The Furnace Warden**, thân đỏ như than, ống dẫn chất lỏng đen trên lưng. Cơ chế và chỉ số giữ nguyên.
+- Tên quái theo kịch bản: Kẻ Bọc Giáp (trước là Kẻ bọc thép), Kẻ Vồ, Kẻ Tha Đồ, Kẻ Nhả Tơ.
+- File tiến trình ghi thêm cảnh đã xem. File của bản 1.0 vẫn đọc được, lần chơi mới đầu tiên sẽ chiếu mở đầu.
+
+### Xóa
+- Toàn bộ lời thoại cũ của Maestro Velvet, `scripts/mc.gd` và `velvet.png`.
+
+### Cách sử dụng
+- Enter, Space hoặc chuột trái: sang câu. Giữ Enter: bỏ qua. Chơi nhóm cần quá nửa đội.
+- Cả nhóm phải cùng bản 1.1.0.
+- Muốn sửa lời: sửa file Word trong `design`, rồi chạy `python3 tools/story/lines.py design/1.1-kich-ban-region-1.docx`.
+
 ## 1.0.0 (2026-12-26): Tiến trình lâu dài: bản vẽ, nghiên cứu, nâng cấp nhân vật, phần thưởng sau Boss
 
 ### Thêm

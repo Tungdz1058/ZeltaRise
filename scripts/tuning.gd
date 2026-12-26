@@ -22,7 +22,7 @@ const KNOCKBACK := 95.0
 
 # --- Bốn loại súng: [súng trường, shotgun, tiểu liên, súng ngắm] ---
 const GUNS := ["Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
-const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm"]
+const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ Vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm"]
 const G_DMG := [24, 20, 15, 110]
 const G_PELLETS := [1, 8, 1, 1]
 const G_DELAY := [0.115, 0.75, 0.07, 0.8]
@@ -39,7 +39,7 @@ const G_KNOCK := [1.0, 2.0, 0.6, 1.6]
 const G_PIERCE := [1, 1, 1, 3]                 # xuyên được mấy zombie
 const G_FADE := [1.0, 1.0, 1.0, 0.65]          # sát thương còn lại sau mỗi con xuyên qua
 const FALL := [55.0, 150.0, 0.4]               # Shotgun: gần hơn 55 px thì đủ lực, tới 150 px còn 40%
-const G_ARMOR := [1.0, 0.6, 0.75, 2.0]         # hệ số với Kẻ bọc thép và Boss
+const G_ARMOR := [1.0, 0.6, 0.75, 2.0]         # hệ số với Kẻ Bọc Giáp và Boss
 const G_MOVE := [0.72, 0.72, 0.95, 0.6]        # tốc độ khi đang bắn
 const G_BOX := [60, 10, 80, 6]                 # một hộp đạn cho bấy nhiêu
 const G_BOX_SIDE := 0.6                        # khẩu không cầm trên tay được bấy nhiêu phần
@@ -141,7 +141,7 @@ const PIN_GAP := 0.7               # bị đè: mất máu mỗi bấy nhiêu gi
 const PIN_MAX := 5.0
 const PIN_TAPS := [7, 14, 18, 18]  # bấm phím dùng bao nhiêu lần để tự thoát, theo số người
 
-# --- Kẻ bọc thép (tinh anh) ---
+# --- Kẻ Bọc Giáp (tinh anh) ---
 const ELITE_HP := [2200.0, 4200.0, 7000.0, 10500.0]
 const ELITE_BOSS_K := [0.55, 0.5, 0.42, 0.6]         # con ra cùng Boss chỉ có bấy nhiêu phần máu
 const ELITE_SPEED := 40.0
@@ -253,7 +253,7 @@ const GEAR_SPEED := 75.0
 const THIEF_HP := [240, 480, 660, 840]
 const THIEF_SPEED := [84.0, 94.0, 98.0, 100.0]
 const THIEF_TIRED := 40.0                  # chạy lâu quá thì đuối sức
-const KNEEL_NEED := [310.0, 520.0, 680.0, 800.0]  # sát thương vào lưng để Kẻ bọc thép đỏ khuỵu
+const KNEEL_NEED := [310.0, 520.0, 680.0, 800.0]  # sát thương vào lưng để Kẻ Bọc Giáp đỏ khuỵu
 const KNEEL_TIME := 2.4
 const KNEEL_CD := 4.0
 const RED_HITS := [2, 2, 2, 3]             # máy dập phải nghiền mấy lần
@@ -272,7 +272,7 @@ const TOSS := 86.0                         # ném linh kiện xa bao nhiêu
 const TOSS_CATCH := 28.0
 const PARTS := 3
 const DEPOT_K := [1.35, 1.05, 1.0, 1.0]    # tầng 1 đông hơn hệ số chung
-const DEPOT_LEAP := [20.0, 10.0]           # chờ thang máy: Kẻ vồ ra khi còn bấy nhiêu giây
+const DEPOT_LEAP := [20.0, 10.0]           # chờ thang máy: Kẻ Vồ ra khi còn bấy nhiêu giây
 const GRAB_TIME := [0.9, 1.2, 1.2, 1.2]    # giữ phím bao lâu thì gỡ được bánh răng
 const THIEF_LIVES := 3                     # chui ống THIEF_LIVES - 1 lần rồi mới chết
 const THIEF_DASH := 190.0                  # tốc độ khi lao vào ống
@@ -357,7 +357,7 @@ const PRESS_FIX := 1.3                         # sửa nhanh hơn giữ phím th
 const PRESS_GOAL := 4.0                        # giữ đủ bao nhiêu giây ở vùng xanh thì được thưởng
 const PRESS_BONUS := 30.0
 
-# --- Boss: Mutated Brute (số liệu cho 4 người, nhân với BOSS_FACTOR) ---
+# --- Boss: The Furnace Warden (số liệu cho 4 người, nhân với BOSS_FACTOR) ---
 const BOSS_FACTOR := [0.26, 0.55, 0.72, 1.05]
 const BOSS_HP := 20000.0
 const BOSS_OPEN := 12.0            # lộ lõi bao lâu

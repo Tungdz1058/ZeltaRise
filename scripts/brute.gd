@@ -1,6 +1,6 @@
 class_name Brute
 extends RefCounted
-## Boss Mutated Brute. Chỉ chạy trên host. Giai đoạn: design/0.5-tang-va-boss.md. Đòn mới: design/0.8-ky-nang-va-ap-luc.md
+## Boss The Furnace Warden. Chỉ chạy trên host. Giai đoạn: design/0.5-tang-va-boss.md. Đòn mới: design/0.8-ky-nang-va-ap-luc.md
 ## Súng không phá được giáp. Giai đoạn 1: dụ lao vào cột điện. Giai đoạn 2: thả container.
 ## Giai đoạn 3: hóa điên, mất giáp hoàn toàn.
 enum { WALK, SLAM, AIM, CHARGE, DAZED, ROAR, CROUCH, AIR }
@@ -111,7 +111,7 @@ func step(s: Sim, dt: float) -> void:
 func quick() -> float:
 	return [1.0, 0.92, 0.84 - 0.16 * fury][stage - 1] * lerpf(1.0, Tuning.DIFF_QUICK[_diff], 0.6)
 
-## Đang ra đòn lớn thì Kẻ bọc thép đợi.
+## Đang ra đòn lớn thì Kẻ Bọc Giáp đợi.
 func busy() -> bool:
 	return state in [AIM, CHARGE, CROUCH, AIR] or _chain > 0
 
@@ -198,7 +198,7 @@ func _fenced(s: Sim, to: Vector2) -> bool:
 			return true
 	return false
 
-## Kẻ bọc thép đang lao thì Boss đợi, để không ai phải né hai cú lao một lúc.
+## Kẻ Bọc Giáp đang lao thì Boss đợi, để không ai phải né hai cú lao một lúc.
 func _elite_calm(s: Sim) -> bool:
 	return not s.elites.any(func(e: Elite) -> bool: return e.busy())
 
@@ -305,7 +305,7 @@ func _ripple(s: Sim, dt: float) -> void:
 	waves = waves.filter(func(w: Array) -> bool: return w[1] < Tuning.BOSS_WAVE_MAX)
 
 # ---------- Lao bám hướng và vệt lửa ----------
-## Giai đoạn 1 luôn lao thẳng, để người chơi dụ vào cột điện. Từ giai đoạn 2 thì ngắm như Kẻ bọc thép:
+## Giai đoạn 1 luôn lao thẳng, để người chơi dụ vào cột điện. Từ giai đoạn 2 thì ngắm như Kẻ Bọc Giáp:
 ## vệt báo bám theo hướng chạy, khóa lại BOSS_LOCK giây trước khi lao.
 func _take_aim(s: Sim, to: Vector2) -> void:
 	_mark = null

@@ -87,10 +87,10 @@ class P:
 	var heat := 0.0
 	var kills := 0
 	var saves := 0
-	var pin: Z            # đang bị Kẻ vồ đè
+	var pin: Z            # đang bị Kẻ Vồ đè
 	var taps := 0         # đã bấm bao nhiêu lần để thoát
 	var carry := false    # đang mang linh kiện
-	var hook: Elite       # đang bị Kẻ bọc thép móc xích
+	var hook: Elite       # đang bị Kẻ Bọc Giáp móc xích
 	var web := 0.0        # đang dính tơ hoặc còn miễn nhiễm
 	var duty := 0.0       # vừa làm nhiệm vụ: zombie sẽ nhắm tới
 	var steady := -9999   # lần cuối được thưởng giữ áp suất
@@ -121,7 +121,7 @@ class Z:
 	var stun := 0.0
 	var slow := 0.0
 	var prick := 0.0      # đang dẫm bẫy gai
-	var haste := 0.0      # được Kẻ bọc thép thúc
+	var haste := 0.0      # được Kẻ Bọc Giáp thúc
 	var cool := 1.5       # chờ tới lần phun hoặc vồ tiếp theo
 	var leap := Vector2.ZERO
 	var prey: P           # người đang bị đè
@@ -177,6 +177,8 @@ var _work_flow := PackedInt32Array()
 var _acid_t := 0.0
 var bank := Bank.new()
 var drops := {}              # id: [loại, vị trí]; 0 = đạn, 1 = medkit, 2 = Phoenix Core, 3 = lựu đạn, 4 = áo giáp, 5 = linh kiện, 6 = thẻ thang máy, 7 tới 9 = nguyên liệu, 10 = thùng đồ
+var tale := Tale.new()       # cảnh truyện đang chiếu, lúc đó trận đấu đứng yên
+var voice := Voice.new()     # ai nói gì lúc nào trong trận
 var hype := 0                # MC đã tăng áp lực mấy mức ở tầng này
 var _hype_t := 0.0
 var _hype_was := 0           # tổng máu đã mất và số lần gục ở lần xét trước
@@ -189,6 +191,7 @@ var to_spawn := 0
 var alive_cap := 0
 var rest := 0.0              # LOST: còn bao lâu thì về phòng nghỉ
 var lift_t := 0.0            # mọi người đã đứng trong thang máy bao lâu
+var _told_lift := false
 var riding := false          # thang máy đang chạy, sắp dựng tầng mới
 var fresh := false           # vừa qua tầng: phòng nghỉ sắp tới còn quà chưa đặt
 var switches: Array[float] = []  # tầng 1: tiến độ từng cầu dao, 1 là đã bật
@@ -248,6 +251,9 @@ func setup(roster: Array, from := {}, go := false, keep := {}) -> void:
 		check = keep
 	if go:
 		_begin_round(next)
+		if Net.tales and next == Tuning.ROUNDS and _unseen("T5"):
+			tale.start(["T5"], 0, true)
+		voice.enter(self)
 		return
 	phase = REST
 	for d: Array in from.get("drops", []):
@@ -260,6 +266,20 @@ func setup(roster: Array, from := {}, go := false, keep := {}) -> void:
 		for i in Tuning.DIFF_GIFT[diff]:
 			_place([3, 4][(round_no + i) % 2], arena.supply + Vector2(-34 + i * 68, 0))
 	_checkpoint(next)
+	if Net.tales:
+		tale.start(Tale.for_rest(round_no, tale_flags(), Net.legacy.seen, Settings.v.replay), tale_flags(), true)
+	voice.enter(self)
+
+func _unseen(scene: String) -> bool:
+	return Settings.v.replay or not scene in Net.legacy.seen
+
+## Điều kiện của các câu trong cảnh truyện: đã nhặt tài liệu tầng nào, Bucker có vừa được cứu không.
+func tale_flags() -> int:
+	var f := Tale.BUCKER if voice.bucker_saved else 0
+	for k in 4:
+		if looted & L_DOC << k:
+			f |= 1 << k
+	return f
 
 ## Đặt đồ sẵn trong phòng nghỉ, trước khi máy khách dựng hình.
 func _place(kind: int, at: Vector2) -> void:
@@ -348,7 +368,11 @@ func act(slot: int, a: Array) -> void:
 	var p := get_p(slot)
 	if p == null or a.is_empty():
 		return
-	if a[0] == "press":
+	if a.size() == 2 and a[0] in ["next", "skip"] and a[1] is int:
+		tale.act(self, p, a[0], a[1])
+	elif tale.on():
+		return
+	elif a[0] == "press":
 		_steady(p)
 	elif a[0] == "struggle":
 		_struggle(p)
@@ -452,7 +476,6 @@ func _audience(dt: float) -> void:
 		surge += maxi(1, roundi(Tuning.HYPE_BURST * crowd()))
 		to_spawn += roundi(to_spawn * Tuning.HYPE_K[clampi(round_no - 1, 0, 4)])
 		Net.send_event(["hype", hype])
-		mc("hype%d" % hype)
 	_hype_was = lost
 	_hype_downs = downs
 	_hype_gen = gen.hp
@@ -463,10 +486,6 @@ func tap_ok(p: P) -> bool:
 		return false
 	p.shocked = _tick
 	return true
-
-## MC lên tiếng ở mọi máy. Lời thoại nằm ở mc.gd.
-func mc(key: String) -> void:
-	Net.send_event(["mc", key])
 
 ## Nhặt linh kiện, hoặc đặt xuống nếu đang mang.
 func _grab(p: P) -> void:
@@ -508,7 +527,7 @@ func _struggle(p: P) -> void:
 		if p.taps >= by_team(Tuning.PIN_TAPS):
 			_release(p.pin, true)
 
-## Kẻ vồ buông người đang bị đè.
+## Kẻ Vồ buông người đang bị đè.
 func _release(z: Z, stunned: bool) -> void:
 	var p := z.prey
 	z.prey = null
@@ -576,8 +595,6 @@ func _crack(dt: float) -> void:
 					or drops[id][1].distance_to(p.pos) > Tuning.USE_RANGE + 8.0:
 				continue
 			p.duty = 0.4
-			if safe_k == 0.0:
-				mc("safe")
 			safe_k = minf(1.0, safe_k + dt / by_team(Tuning.SAFE_TIME))
 			if job:
 				job.nag(self, "safe", 0, safe_k, drops[id][1])
@@ -668,7 +685,7 @@ func full_state(s: int) -> Dictionary:
 	var bags := {}
 	for q in ps:
 		bags[q.slot] = Gear.describe(q)
-	return {"legacy": Net.legacy.view(), "safe": safe_k, "bank": bank.describe(self), "bags": bags, "gi": p.gi, "gadgets": gl, "floor": arena.floor_no, "diff": diff, "code": job.code if job else 0, "open": job != null and job.opened, "belt": arena.belt_dir, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
+	return {"tale": tale.view(), "told": voice.said.keys(), "legacy": Net.legacy.view(), "safe": safe_k, "bank": bank.describe(self), "bags": bags, "gi": p.gi, "gadgets": gl, "floor": arena.floor_no, "diff": diff, "code": job.code if job else 0, "open": job != null and job.opened, "belt": arena.belt_dir, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
 		"pos": p.pos, "epoch": p.epoch}
 
 func toll() -> String:
@@ -739,6 +756,12 @@ func step(dt: float) -> void:
 		_spawn_at_gate()
 	if riding:
 		return
+	if tale.on():
+		tale.step(self, dt)
+		if _tick % 3 == 0 and not Net.solo:
+			_send()
+		return
+	voice.step(self, dt)
 	if phase <= CLEAR:
 		clock_s += dt
 	if phase <= REST:
@@ -971,7 +994,7 @@ func _near(p: Vector2) -> Array[Z]:
 
 func _hit(z: Z, b: B) -> void:
 	z.knock = b.vel.normalized() * Tuning.KNOCKBACK * (0.4 if z.kind == 2 else 1.0) * Tuning.G_KNOCK[b.gun]
-	if b.gun == Items.SHOTGUN and z.prey:  # hất Kẻ vồ khỏi người đang bị đè
+	if b.gun == Items.SHOTGUN and z.prey:  # hất Kẻ Vồ khỏi người đang bị đè
 		_release(z, true)
 	Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
 	harm(z, maxi(1, _power(b) - Tuning.PLATE) if z.kind == 7 else _power(b), b.slot, b.vel.angle(), b.pos)
@@ -1230,7 +1253,7 @@ func _zombies(dt: float) -> void:
 				_think(z, foes)  # chọn lại mục tiêu sau mỗi đòn
 		_push(z, dt)
 
-## Kẻ vồ đang bay, hoặc đang đè lên một người.
+## Kẻ Vồ đang bay, hoặc đang đè lên một người.
 func _pounce(z: Z, dt: float) -> void:
 	z.held += dt
 	if z.prey:
@@ -1272,7 +1295,7 @@ func _pounce(z: Z, dt: float) -> void:
 		z.state = RECOVER
 		z.t = Tuning.Z_RECOVER[4]
 
-## Kẻ phun axit giữ khoảng cách, Kẻ vồ rình tầm nhảy. Trả về true nếu đã xử lý xong bước này.
+## Kẻ phun axit giữ khoảng cách, Kẻ Vồ rình tầm nhảy. Trả về true nếu đã xử lý xong bước này.
 func _hunt(z: Z, dt: float) -> bool:
 	if z.kind == 3 and z.lure == gen and gen_on:
 		if z.pos.distance_to(gen.pos) > Tuning.SPIT_RANGE * 0.8:
@@ -1386,7 +1409,7 @@ func _think(z: Z, foes: Array[P]) -> void:
 			bd = d
 			z.foe = p
 	var way := _flow
-	# Một phần zombie bỏ người gần nhất để nhắm người làm nhiệm vụ. Kẻ vồ thì không, vì họ không né được.
+	# Một phần zombie bỏ người gần nhất để nhắm người làm nhiệm vụ. Kẻ Vồ thì không, vì họ không né được.
 	if _worker and _worker.state == NORMAL and z.foe != _worker and z.kind != 4 and z.id * 37 % 100 < Tuning.PULL * 100.0 \
 			and bd > 26.0 * 26.0 and z.pos.distance_to(_worker.pos) < Tuning.PULL_RANGE:
 		z.foe = _worker
@@ -1595,7 +1618,7 @@ func _pour(dt: float) -> void:
 			to_spawn -= 1
 			_spawn_at_gate()
 	elif not job.plain and not (job.wiring[0] and job.wiring[1]):
-		_spawn_t = Tuning.LAZY_GAP / crowd() * (1.8 if job.job == 2 else 1.0)  # lúc đấu Kẻ bọc thép đỏ thì thưa hơn
+		_spawn_t = Tuning.LAZY_GAP / crowd() * (1.8 if job.job == 2 else 1.0)  # lúc đấu Kẻ Bọc Giáp đỏ thì thưa hơn
 		if zs.size() < alive_cap * 0.6 * mood():
 			_spawn_at_gate()
 
@@ -1626,6 +1649,10 @@ func _lift(dt: float) -> void:
 	if not missing().is_empty():
 		lift_t = 0.0
 		return
+	var scene := "X%d" % round_no
+	if Net.tales and phase == CLEAR and lift_t == 0.0 and not _told_lift and Tale.NAMES.has(scene) and _unseen(scene):  # nói chuyện trong thang máy rồi mới chạy
+		_told_lift = true
+		return tale.start([scene], tale_flags())
 	if lift_t == 0.0:
 		Net.send_event(["lift"])
 	lift_t += dt
@@ -1656,6 +1683,8 @@ func boss_down() -> void:
 	Net.send_event(["bdead", at])
 	Net.legacy.win(self)
 	Net.send_event(["phase", phase, round_no, stats()])
+	if Net.tales and _unseen("KT"):
+		tale.start(["KT"], 0)
 
 ## Xong tầng: ai đang gục hoặc bị loại thì đứng dậy ở thang máy với ít HP, rồi mở thang máy.
 func _round_cleared() -> void:
@@ -1682,7 +1711,6 @@ func _round_cleared() -> void:
 	fresh = true
 	_checkpoint(round_no + 1)
 	Net.send_event(["phase", phase, round_no, stats()])
-	mc("clear%d" % round_no)
 
 # ---------- Gửi trạng thái ----------
 func _send() -> void:
@@ -1769,6 +1797,6 @@ func _send() -> void:
 		Net.send_snapshot(b)
 		i += n
 
-## Tư thế để vẽ: Kẻ vồ đang bay hoặc đang đè thì dùng khung chồm tới.
+## Tư thế để vẽ: Kẻ Vồ đang bay hoặc đang đè thì dùng khung chồm tới.
 static func _pose(z: Z) -> int:
 	return RECOVER if z.prey or z.leap != Vector2.ZERO else z.state

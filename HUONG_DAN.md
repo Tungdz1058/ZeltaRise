@@ -1,6 +1,6 @@
-# ZeltaRise 1.0.0
+# ZeltaRise 1.1.0
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.0.0**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.0**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -15,6 +15,19 @@ Lần đầu tạo phòng, Windows hỏi về tường lửa: hãy cho phép c�
 
 Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt game, mở lại và vào phòng bằng IP cũ: bạn nhận lại đúng nhân vật, máu, súng và túi đồ.
 
+## Cốt truyện
+
+Lần đầu chơi, game chiếu mở đầu (khoảng 5 tới 6 phút nếu đọc hết). Sau đó truyện nằm xen giữa lúc chơi:
+
+- **Phòng nghỉ:** bốn người nói chuyện, mỗi phòng có một hồi ức. Tài liệu nhặt được ở tầng trước cũng đọc ở đây, không nhặt thì không thấy.
+- **Trong trận:** bong bóng trên đầu nhân vật có mặt, bộ đàm cho người ở lối bên kia. Trận không dừng. Kenza là người chỉ cách làm: dòng mục tiêu phía trên chỉ ghi rõ sau khi anh nói.
+- **Thang máy:** đủ người vào thì có đoạn nói chuyện ngắn rồi thang mới chạy.
+- **Trước và sau Boss.**
+
+Chơi một mình thì câu thoại chờ bạn bấm. Chơi nhóm thì đủ người bấm là sang câu, không ai bấm thì tự chuyển. Quá nửa đội giữ Enter thì bỏ qua cả đoạn.
+
+Mỗi cảnh chỉ chiếu một lần cho mỗi tiến trình (một mình và nhóm tính riêng). Xem lại ở nút **Cốt truyện** ngoài menu. Trong **Cài đặt**, mục trợ giúp, có thể cho chiếu lại mỗi lần chơi hoặc tắt lời thoại trong trận.
+
 ## Điều khiển
 
 Đổi được trong **Cài đặt → Điều khiển**. Mặc định:
@@ -27,13 +40,14 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, mở két, nhận Phoenix Core, sửa máy khi chơi một mình |
-| Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo, mở thùng đồ. Bấm liên tục để thoát khi bị Kẻ vồ đè hoặc bị móc xích |
+| Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo, mở thùng đồ. Bấm liên tục để thoát khi bị Kẻ Vồ đè hoặc bị móc xích |
 | 1, 2 hoặc lăn chuột | Đổi súng |
 | 3 | Đặt bẫy gai |
 | 4 | Đặt mìn |
 | Tab | Mở túi đồ |
 | 1 đến 9 | Trong mini game: nhập mã và nối dây |
-| Enter | Qua câu thoại của MC |
+| Enter, Space hoặc chuột trái | Sang câu trong cảnh truyện. Giữ Enter để bỏ qua |
+| Enter | Tắt câu thoại đang hiện trong trận |
 | G | Ném lựu đạn tới chỗ con trỏ |
 | B | Mở xưởng từ bất kỳ đâu trong phòng nghỉ |
 | Esc | Menu, cài đặt (trận online không dừng) |
@@ -57,9 +71,9 @@ Phòng nghỉ (không tính giờ) → thang máy → tầng chiến đấu → 
 | Tầng | Nhiệm vụ | Mẹo |
 |---|---|---|
 | 1. Kho hàng | Bật 3 cầu dao, rồi cầm cự 30 giây chờ thang máy | Một cầu dao ngẫu nhiên sẽ hú còi. Giữ lựu đạn cho lúc đó. Khi chờ thang máy, zombie tới từ hai phía |
-| 2. Dây chuyền | Lấy 3 linh kiện, ghép và hàn, nghiền Kẻ bọc thép đỏ, nhặt thẻ | Xem phần Tầng 2 bên dưới |
+| 2. Dây chuyền | Lấy 3 linh kiện, ghép và hàn, nghiền Kẻ Bọc Giáp đỏ, nhặt thẻ | Xem phần Tầng 2 bên dưới |
 | 3. Phòng máy | Giữ máy phát điện qua 3 đợt | Máy quá tải thì van ở góc sáng lên: một người chạy tới giữ E, một người đi theo che. Từ 3 người, lần cuối có hai van cùng lúc. Máy không tự hồi: mỗi đợt nghỉ phải có một người ra sửa ngay |
-| 4. Tầng hầm | Tìm giấy ghi mã, mở cổng, nối dây và khởi động 2 trạm điện, diệt hết đàn | Quét đèn pin quanh phòng, giấy sẽ lóe sáng. Từ 2 người thì mã xé hai nửa, phải đọc cho nhau. Trạm chỉ chạy khi có người trong vòng sáng, zombie ùa ra 3 đợt từ 3 hướng. Trạm thứ hai gọi Kẻ bọc thép, nên dọn sạch rồi hãy bật |
+| 4. Tầng hầm | Tìm giấy ghi mã, mở cổng, nối dây và khởi động 2 trạm điện, diệt hết đàn | Quét đèn pin quanh phòng, giấy sẽ lóe sáng. Từ 2 người thì mã xé hai nửa, phải đọc cho nhau. Trạm chỉ chạy khi có người trong vòng sáng, zombie ùa ra 3 đợt từ 3 hướng. Trạm thứ hai gọi Kẻ Bọc Giáp, nên dọn sạch rồi hãy bật |
 | 5. Trạm biến áp | Hạ Boss | Xem phần Boss |
 
 - **Thang máy** chỉ chạy khi mọi người đều đứng vào, kể cả người đang mất kết nối. Nếu bạn đó không vào lại được nữa, host đóng phòng rồi **Chơi tiếp** từ file lưu với những người còn lại.
@@ -79,13 +93,13 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 |---|---|
 | Lõi điện | Hai người giữ E ở hai cần gạt cùng lúc 3 giây. Đội 1 hoặc 2 người: cần đã gạt tự gài 9 hoặc 7 giây, nên một người chạy qua lại được |
 | Bánh răng | Giữ E khoảng 1 giây và đi theo nó để gỡ ra. Nhả tay thì phải gỡ lại, chạm máy dập thì mất |
-| Bảng mạch | Hạ Kẻ tha đồ. Nó chui ống 2 lần, mỗi lần gọi thêm zombie. Chia nhau canh, ống nháy đèn là chỗ nó sắp ló ra |
+| Bảng mạch | Hạ Kẻ Tha Đồ. Nó chui ống 2 lần, mỗi lần gọi thêm zombie. Chia nhau canh, ống nháy đèn là chỗ nó sắp ló ra |
 
 - Người mang đi chậm, không bắn và không lăn được. Bấm E để ném cho đồng đội theo hướng chuột.
 - Ở bàn máy: bấm E để khớp, rồi giữ E để hàn. Làm 3 lần, mỗi lần kéo một đàn tới.
-- **Kẻ bọc thép đỏ** chỉ chết vì máy dập: 2 lần, đội 4 người thì 3 lần. Đứng ở nút phía xa để nó đi qua ô máy dập. Những người còn lại bắn vào lưng cho nó khuỵu xuống ngay trong ô.
+- **Kẻ Bọc Giáp đỏ** chỉ chết vì máy dập: 2 lần, đội 4 người thì 3 lần. Đứng ở nút phía xa để nó đi qua ô máy dập. Những người còn lại bắn vào lưng cho nó khuỵu xuống ngay trong ô.
 
-## Kẻ bọc thép
+## Kẻ Bọc Giáp
 
 | Nó làm gì | Cách đối phó |
 |---|---|
@@ -99,7 +113,7 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 
 Máu theo số người: 2200, 4200, 7000, 10500. Con ra cùng Boss ít máu hơn. Đạn tiếp tế rơi ra khi nó tới.
 
-## Boss Mutated Brute
+## Boss The Furnace Warden
 
 Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 
@@ -107,7 +121,7 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 2. **Container.** Cột điện hỏng hẳn. Đứng ở cần kéo phía xa để Boss đi ngang qua ô đánh dấu ở giữa sân. Ô chuyển xanh thì bấm E. Trúng 2 lần thì giáp bể hẳn, Boss choáng và lộ lõi 12 giây.
 3. **Hóa điên.** Boss mất giáp đến hết trận, nhanh hơn và lao tối đa 3 lần liên tiếp, đâm phải vật cản thì dừng chuỗi. Bắn được càng nhiều ở hai giai đoạn đầu thì giai đoạn này càng dễ.
 
-Đầu giai đoạn 2 có một **Kẻ bọc thép** ra cùng. Bắn vào lưng nó, hoặc dụ nó vào ô container: trúng thì mất nửa máu.
+Đầu giai đoạn 2 có một **Kẻ Bọc Giáp** ra cùng. Bắn vào lưng nó, hoặc dụ nó vào ô container: trúng thì mất nửa máu.
 
 Đòn đánh: vòng đỏ quanh Boss là đập đất, dải dài là cú lao, vòng nhỏ là đá rơi. Khiên của Fort chặn được cú lao.
 
@@ -137,7 +151,7 @@ Khi gạt cầu dao, hàn, vặn van hay nối dây, zombie sẽ chui lên gần
 
 ## Áp lực từ MC
 
-Cứ 30 giây mà cả đội gần như không mất máu thì Maestro Velvet thả thêm zombie, tối đa 3 mức mỗi tầng. Đã tăng thì giữ tới hết tầng. Mỗi mức thưởng thêm 6 TF khi xong tầng. Ô "Áp lực" ở góc trái trên cho biết đang ở mức mấy.
+Cứ 30 giây mà cả đội gần như không mất máu thì Mister V thả thêm zombie, tối đa 3 mức mỗi tầng. Đã tăng thì giữ tới hết tầng. Mỗi mức thưởng thêm 6 TF khi xong tầng. Ô "Áp lực" ở góc trái trên cho biết đang ở mức mấy.
 
 ## Súng
 
@@ -146,15 +160,15 @@ Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn,
 | Súng | Băng / dự trữ | Dùng khi |
 |---|---|---|
 | Súng trường | 30 / 180 | Mọi lúc |
-| Shotgun | 5 / 25 | Bị vây sát, hoặc có người bị Kẻ vồ đè. Nạp từng viên, càng xa càng yếu, quá 9 ô sàn thì đạn không tới. Yếu trước giáp |
+| Shotgun | 5 / 25 | Bị vây sát, hoặc có người bị Kẻ Vồ đè. Nạp từng viên, càng xa càng yếu, quá 9 ô sàn thì đạn không tới. Yếu trước giáp |
 | Tiểu liên | 40 / 280 | Vừa chạy vừa bắn, hộ tống đồng đội. Yếu trước giáp |
-| Súng ngắm | 5 / 15 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ bọc thép, lõi Boss |
+| Súng ngắm | 5 / 15 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ Bọc Giáp, lõi Boss |
 
 Hộp đạn trên sàn cho đủ khẩu đang cầm và 60% cho khẩu còn lại, nên hãy cầm khẩu đang thiếu khi nhặt. Qua tầng được bù đạn tới 60%.
 
 ## Nguyên liệu, túi đồ và trọng lượng
 
-- Nguyên liệu rơi từ zombie, Kẻ bọc thép và thùng đồ màu xanh. Đi ngang thì nhặt, thùng đồ thì bấm E. Ai nhặt thì thuộc về người đó.
+- Nguyên liệu rơi từ zombie, Kẻ Bọc Giáp và thùng đồ màu xanh. Đi ngang thì nhặt, thùng đồ thì bấm E. Ai nhặt thì thuộc về người đó.
 - Túi 25 ô. Món nhỏ xếp chồng, súng dự phòng chiếm 2 tới 3 ô. Đồ đang cầm và đang mặc không chiếm ô.
 - Sức mang: Fort 60 kg, Bucker 48, Kenza 46, Renna 40.
 
@@ -273,7 +287,7 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 | Tha đồ | 2 | Ôm bảng mạch chạy trốn, không đánh lại. Chặn hai đầu mà bắn |
 | Nhả tơ | 2 | Trúng tơ thì đi chậm và không lăn được 3 giây. Bắn nó trước khi đàn tới |
 | Mặc giáp vụn | 1 | Mỗi viên đạn bị trừ 8 sát thương. Dùng súng trường, súng ngắm, lựu đạn, bẫy. Shotgun và Tiểu liên rất yếu trước nó |
-| Bọc thép | 2 | Vòng cung sáng dưới chân là mặt giáp. Bắn vào phía vạch đỏ, nhất là lúc nó choáng sau cú lao |
+| Bọc giáp | 2 | Vòng cung sáng dưới chân là mặt giáp. Bắn vào phía vạch đỏ, nhất là lúc nó choáng sau cú lao |
 
 ## Độ khó
 
@@ -281,7 +295,7 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 |---|---|---|---|
 | Thường | Như thiết kế | x1 | Medkit chung |
 | Khó | Đông hơn 25%, đánh nhanh hơn | x1,2 | Thêm 1 món |
-| Ác mộng | Đông hơn 45%, nhiều zombie đặc biệt, thêm Kẻ bọc thép | x1,35 | Thêm 2 món |
+| Ác mộng | Đông hơn 45%, nhiều zombie đặc biệt, thêm Kẻ Bọc Giáp | x1,35 | Thêm 2 món |
 
 Độ khó giữ nguyên hết Region. Cả đội gục hết thì được bầu lại.
 
@@ -307,13 +321,16 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/arena.gd` | Bản đồ từng tầng, va chạm, tìm đường |
 | `scripts/mini.gd` | Các mini game |
 | `scripts/mission.gd` | Nhiệm vụ tầng 1 tới 4 |
-| `scripts/elite.gd` | Luật của Kẻ bọc thép |
-| `scripts/mc.gd` | Lời thoại của Maestro Velvet, sửa chữ ở đây |
+| `scripts/elite.gd` | Luật của Kẻ Bọc Giáp |
+| `scripts/lines.gd` | Toàn bộ lời thoại, sinh ra từ `design/1.1-kich-ban-region-1.docx` bằng `tools/story/lines.py` |
+| `scripts/tale.gd` | Cảnh truyện: thứ tự, điều kiện từng câu, bấm tiếp và bỏ qua |
+| `scripts/voice.gd` | Trong trận ai nói câu nào, lúc nào |
+| `scripts/talk.gd`, `story_view.gd`, `story_list.gd` | Bong bóng, bộ đàm, khung Mister V; khung thoại lớn; mục xem lại |
 | `scripts/fixture.gd` | Hình cầu dao, cột điện, cần cẩu, thang máy |
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 

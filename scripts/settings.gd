@@ -5,7 +5,7 @@ signal changed
 const DEFAULTS := {
 	"master": 80, "music": 55, "sfx": 90,
 	"fullscreen": false, "vsync": true, "fps": 165, "bright": 100, "hud": 100, "shake": 100,
-	"use_toggle": false, "mc": true, "cross_color": 0, "cross_size": 100,
+	"use_toggle": false, "mc": true, "replay": false, "cross_color": 0, "cross_size": 100,
 }
 const CROSS := [Color("fff4d0"), Color("7bff9b"), Color("5fe1ff"), Color("ff6bd6"), Color("ffe14a")]
 const ACTIONS := {

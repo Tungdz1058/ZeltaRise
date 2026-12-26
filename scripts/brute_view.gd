@@ -91,7 +91,7 @@ class Cracks extends Node2D:
 ## Vùng báo trước đòn đánh, vẽ sát mặt đất.
 class Warns extends Node2D:
 	var list: Array = []   # [loại, vị trí, vector, tổng thời gian, đã qua]
-	## owner: Kẻ bọc thép đang ra đòn, vệt báo đi theo nó. -1 là đứng yên.
+	## owner: Kẻ Bọc Giáp đang ra đòn, vệt báo đi theo nó. -1 là đứng yên.
 	func add(kind: int, at: Vector2, v: Vector2, time: float, owner := -1) -> void:
 		list.append([kind, at, v, time, 0.0, owner, false])
 	var waves: Array = []  # sóng xung kích: [tâm, bán kính]

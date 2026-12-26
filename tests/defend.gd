@@ -194,3 +194,4 @@ func _save() -> void:
 	ok(d.players[0].hp == 200 and d.players[0].bag[Items.MEDKIT] == 0 and d.players[0].guns == [0, -1] and d.drops.size() == 1 and d.drops[0][0] == 0, "File hỏng bị bỏ qua, số vô lý bị giới hạn")
 	SaveGame.erase(true)
 	Net.saving = false
+	Net.tales = false

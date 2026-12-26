@@ -13,6 +13,7 @@ func make(k: int) -> Sim:
 	Net.mode = Net.HOST
 	Net.solo = true  # không gửi mạng
 	Net.saving = false
+	Net.tales = false
 	Net.roster = [{}, {}, {}, {}]
 	for i in k:
 		Net.roster[i] = {"name": "P%d" % i, "char": i, "peer": i + 1}

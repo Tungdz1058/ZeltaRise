@@ -13,7 +13,6 @@ func _ready() -> void:
 	_leap()
 	_elite()
 	_diff()
-	_mc()
 	print("%d/%d đạt" % [n - bad, n])
 	get_tree().quit(bad)
 
@@ -384,7 +383,7 @@ func _cellar() -> void:
 	s = floor_at(4, 4)
 	p = s.ps[0]
 	run(s, Tuning.NOTE_HINT + 0.2)
-	ok(s.job.hint and heard("mc") >= 1, "Tìm lâu quá thì có gợi ý")
+	ok(s.job.hint and heard("say") >= 1, "Tìm lâu quá thì có gợi ý")
 	p.pos = s.arena.notes[s.job.papers[1]]
 	run(s, 0.1)
 	ok(s.job.found == 2 and heard("note") == 1 and not s.job.hint, "Tới gần thì đọc được nửa đó")
@@ -634,13 +633,3 @@ func _diff() -> void:
 	var r := Sim.new()
 	r.setup(Net.roster, {"next": 3, "fresh": true, "diff": 2, "players": []})
 	ok(r.drops.size() == 3 and r.check.diff == 2, "Ác mộng: phòng nghỉ thêm 2 món, độ khó được lưu")
-
-func _mc() -> void:
-	var need := ["rest0", "rest1", "rest2", "rest3", "rest4", "go1", "go2", "go3", "go4", "go5", "siren", "call", "cage", "gear", "board", "carry1", "carry2", "carry3", "fit", "elite2", "card",
-		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "over2", "hint4", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win", "hype1", "hype2", "hype3", "safe"]
-	ok(need.all(func(k: String) -> bool: return MC.LINES.has(k)) and MC.LINES.size() == need.size(), "Mọi lời MC được gọi đều có thoại")
-	var fine := true
-	for k: String in MC.LINES:
-		for l: String in MC.LINES[k]:
-			fine = fine and l.length() <= 120 and l.count("*") % 2 == 0
-	ok(fine, "Câu thoại không quá 120 ký tự, chữ tô màu đóng mở đủ")

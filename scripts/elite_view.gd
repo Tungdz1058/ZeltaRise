@@ -1,6 +1,6 @@
 class_name EliteView
 extends Node2D
-## Hình Kẻ bọc thép. Vòng cung sáng dưới đất chỉ hướng mặt giáp.
+## Hình Kẻ Bọc Giáp. Vòng cung sáng dưới đất chỉ hướng mặt giáp.
 var trail: Array = []
 var state := 0
 var red := false

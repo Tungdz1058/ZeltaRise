@@ -28,7 +28,7 @@ var _kbs := 0.0
 var _kb_t := 0.0
 var _dim := ColorRect.new()  # màn hình tối đi khi thang máy chạy
 var _fade := 1.0
-var mc := MC.new()
+var talk := Talk.new()
 
 func _ready() -> void:
 	show_debug = Dev.has("debug")
@@ -46,8 +46,8 @@ func _ready() -> void:
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_dim)
-	mc.game = game
-	_c.add_child(mc)
+	talk.game = game
+	_c.add_child(talk)
 	_big.offset_top = 120
 	_sub.offset_top = 196
 	Net.link_changed.connect(func(t: String) -> void: _link = t)
@@ -74,11 +74,12 @@ func _fit() -> void:
 func _process(dt: float) -> void:
 	_fit()
 	_ban_t -= dt
-	mc.size = _c.size
+	talk.size = _c.size
+	_c.visible = game.story == null
 	var dark := game.ride >= 0.0 and game.ride < 0.5
 	_fade = move_toward(_fade, 1.0 if dark else 0.0, dt * (2.2 if dark else 1.6))
 	_dim.color.a = _fade
-	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1) if not mc.busy() or game.phase == Sim.REST else 0.0  # MC đang nói thì chữ lớn nhường chỗ
+	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1) * (0.0 if talk.mc_busy() else 0.35 if talk.bubbling() else 1.0)  # đang có người nói thì chữ lớn nhường chỗ
 	_sub.modulate.a = _big.modulate.a
 	pain = maxf(0.0, pain - dt * 2.0)
 	_toast_t -= dt
@@ -90,13 +91,16 @@ func _process(dt: float) -> void:
 		_kbs = Net.bytes_out / 1024.0 / _kb_t
 		Net.bytes_out = 0
 		_kb_t = 0.0
-	var want := game.phase if game.phase in [Sim.WIPE, Sim.WIN] else (9 if menu_open else -1)
+	var want := game.phase if game.phase in [Sim.WIPE, Sim.WIN] and game.story == null else (9 if menu_open else -1)
 	if want != _shown:
 		_shown = want
 		_open_panel(want)
 	if want in [Sim.WIPE, Sim.WIN]:
 		_fill_kept()
 	_c.queue_redraw()
+
+func zoom() -> float:
+	return _c.scale.x
 
 func toggle_menu() -> void:
 	menu_open = not menu_open
@@ -209,7 +213,7 @@ func _draw_hud() -> void:
 		_bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), k, UI.RED if k < 0.35 else Color("6ff2d0"))
 		_pointer(Arena.GEN, s, UI.RED if k < 0.35 else Color("6ff2d0"), "%d%%" % int(k * 100))
 	elif game.boss and game.phase == Sim.PLAY:
-		head = "Mutated Brute, giai đoạn %d" % game.boss.stage
+		head = "The Furnace Warden, giai đoạn %d" % game.boss.stage
 		line = _boss_line(s)
 		_bar(Rect2(s.x * 0.5 - 220, 78, 440, 14), game.boss.hp, UI.RED)
 		for k: float in [Tuning.BOSS_FLOOR[1], Tuning.BOSS_FLOOR[2]]:
@@ -234,7 +238,7 @@ func _draw_hud() -> void:
 	elif game.phase == Sim.PLAY and game.round_no == 4:
 		line = _cellar_line(s)
 	for w: EliteView in game.elites.values():
-		_pointer(w.position, s, UI.RED, "Bọc thép")
+		_pointer(w.position, s, UI.RED, "Bọc Giáp")
 	for d: Sprite2D in game.drops.values():
 		if d.frame == Sim.D_SAFE and game.phase == Sim.PLAY and d.position.distance_to(game.pos) < 460.0:
 			_pointer(d.position, s, Color("7be0ff"), "Két")
@@ -498,11 +502,13 @@ func _boss_line(s: Vector2) -> String:
 	var a := game.aux[0]
 	var ar := game.arena
 	if game.boss.stage == 3:
-		return "Boss hóa điên, mất giáp hoàn toàn. Bắn vào lõi!"
+		return "Boss hóa điên, mất giáp hoàn toàn. Bắn vào lõi!" + (" Nó mệt sau ba cú đập" if game.told.has("T5-13") else "")
 	if a & 4:
 		_pointer(ar.spots_of(Arena.POWER)[0], s, Color("ffcf5a"), "Hộp điện")
 	if game.boss.open:
 		return "LỘ LÕI! Còn %d giây%s" % [game.aux[3], ". Hộp điện đã mở" if a & 4 else ""]
+	if not game.told.has("T5-09" if game.boss.stage == 2 else "T5-04"):
+		return "Đạn không xuyên được giáp. Tìm cách phá nó"
 	if game.boss.stage == 2:
 		_pointer(ar.zone, s, Color("ffcf4a"), "Ô thả")
 		return "Dụ Boss vào ô đánh dấu, rồi thả container (cần %d lần)" % (1 if game.boss.armor < 0.9 else 2)
@@ -528,6 +534,8 @@ func _line_line(s: Vector2) -> String:
 						_pointer(lev[k], s, Color("7be0ff"), "Cần gạt")
 				if a[6] > 0:
 					_bar(Rect2(s.x * 0.5 - 150, 78, 300, 8), a[6] / 255.0, Color("7be0ff"))
+				if not game.told.has("T2-02") and not game.told.has("T2-03"):
+					return "Lõi điện nằm trong lồng khóa"
 				return "Lõi điện: giữ 2 cần gạt cùng lúc" + (" (cần đã giữ sẽ tự gài vài giây)" if game.online() <= 2 else "")
 			if a[5] == Mission.GEAR + 1:
 				_pointer(game.gear.position, s, Color("7be0ff"), "Bánh răng")
@@ -538,6 +546,8 @@ func _line_line(s: Vector2) -> String:
 				for v: Game.ZV in game.zv.values():
 					if v.kind == 5:
 						_pointer(v.node.position, s, Color("7be0ff"), "Bảng mạch")
+				if not game.told.has("T2-07") and game.grates.size() == 0:
+					return "Bảng mạch: hạ con zombie đang tha nó"
 				return "Bảng mạch: canh ống đang nháy đèn, nó sắp ló ra" if game.grates.size() > 0 else "Bảng mạch: hạ con zombie đang tha nó. Mỗi người canh một ống"
 			var held := false
 			for t: Actor in game.actors.values():
@@ -555,8 +565,10 @@ func _line_line(s: Vector2) -> String:
 				return "Một người đứng hàn, những người khác bảo vệ (%d/%d)" % [a[2] & 15, a[2] >> 4]
 			return "Ghép linh kiện ở bàn máy (%d/%d)" % [a[2] & 15, a[2] >> 4]
 		2:
+			if not game.told.has("T2-15"):
+				return "Đạn không xuyên được Kẻ Bọc Giáp. Tìm cách hạ nó"
 			_pointer(ar.press, s, Color("ff7a4a"), "Máy dập")
-			return "Dụ Kẻ bọc thép vào máy dập. Bắn vào lưng để nó khuỵu lại trong ô"
+			return "Dụ Kẻ Bọc Giáp vào máy dập. Bắn vào lưng để nó khuỵu lại trong ô"
 	for d: Sprite2D in game.drops.values():
 		if d.frame == 6:
 			_pointer(d.position, s, UI.GREEN, "Thẻ")

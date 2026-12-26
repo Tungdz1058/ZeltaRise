@@ -3,7 +3,7 @@ extends Control
 ## Bảng cài đặt, dùng chung cho menu chính và trong trận.
 signal closed
 const TABS := ["Âm thanh", "Điều khiển", "Hình ảnh", "Trợ giúp"]
-const GROUPS := [["master", "music", "sfx"], ["keys"], ["fullscreen", "vsync", "fps", "bright", "hud", "shake"], ["use_toggle", "mc", "cross_color", "cross_size"]]
+const GROUPS := [["master", "music", "sfx"], ["keys"], ["fullscreen", "vsync", "fps", "bright", "hud", "shake"], ["use_toggle", "mc", "replay", "cross_color", "cross_size"]]
 var _tab := 0
 var _wait := ""      # việc đang chờ bấm phím
 var _body: VBoxContainer
@@ -126,7 +126,8 @@ func _show(msg := " ") -> void:
 			_slider("Rung màn hình", "shake", 0, 100, 10)
 		3:
 			_choice("Cứu đồng đội", "use_toggle", [["Giữ phím", false], ["Bấm một lần", true]])
-			_choice("Lời MC", "mc", [["Hiện", true], ["Tắt", false]])
+			_choice("Lời thoại trong trận", "mc", [["Hiện", true], ["Tắt", false]])
+			_choice("Cảnh truyện (host)", "replay", [["Chỉ lần đầu", false], ["Mỗi lần chơi", true]])
 			_choice("Màu tâm ngắm", "cross_color", [["Kem", 0], ["Lục", 1], ["Lam", 2], ["Hồng", 3], ["Vàng", 4]])
 			_choice("Cỡ tâm ngắm", "cross_size", [["Nhỏ", 70], ["Vừa", 100], ["Lớn", 150], ["Rất lớn", 200]])
 			_note("Bấm một lần: bấm để bắt đầu cứu, bấm lại hoặc di chuyển để dừng.")

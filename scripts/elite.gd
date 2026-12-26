@@ -1,6 +1,6 @@
 class_name Elite
 extends RefCounted
-## Kẻ bọc thép, zombie tinh anh. Chỉ chạy trên host. Bảng trạng thái: design/0.8-ky-nang-va-ap-luc.md
+## Kẻ Bọc Giáp, zombie tinh anh. Chỉ chạy trên host. Bảng trạng thái: design/0.8-ky-nang-va-ap-luc.md
 ## Mặt trước chặn đạn, phải bắn từ phía sau. Lao xong thì choáng, đó là lúc để vòng ra sau.
 enum { WALK, SLAM, AIM, RUSH, DAZED, HOOK, REEL, HOWL, SPIN, KICK }
 

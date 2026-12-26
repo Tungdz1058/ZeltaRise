@@ -6,7 +6,7 @@ const M_BOOST := 1
 const M_AFTER := 2
 const M_GUARD := 4
 const M_CORE := 8     # đang giữ Phoenix Core
-const M_PIN := 64     # bị Kẻ vồ đè (bit 4, 5 là số thiết bị)
+const M_PIN := 64     # bị Kẻ Vồ đè (bit 4, 5 là số thiết bị)
 const M_CARRY := 128  # đang mang linh kiện
 
 # ---------- Nâng cấp nhân vật ----------

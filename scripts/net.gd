@@ -28,6 +28,8 @@ var roster: Array = [{}, {}, {}, {}] # mỗi ô: {name, char, rig, peer}; host g
 var sim: Sim
 var legacy := Legacy.new()          # tiến trình lâu dài; máy khách giữ bản sao
 var open_all := false               # ván mới mở hết công thức để thử nghiệm
+var tales := true                   # chiếu cảnh truyện; bài kiểm tra luật tắt đi
+var watched: Array = []             # máy này đã xem những cảnh nào, để mở mục xem lại
 var saving := true                  # bài kiểm tra tắt đi để không đụng file lưu thật
 var resume := {}                    # file lưu của phòng, nếu có
 var bytes_out := 0
@@ -61,6 +63,7 @@ func _load_profile() -> void:
 	my_vote = clampi(int(Dev.a.get("diff", c.get_value("me", "vote", 0))), 0, 2)
 	open_all = Dev.has("open")
 	last_ip = c.get_value("me", "ip", "")
+	watched = Array(str(c.get_value("me", "watched", "")).split(",", false))
 	token = c.get_value("me", "token", "")
 	if token.length() != 32:
 		token = Crypto.new().generate_random_bytes(16).hex_encode()
@@ -73,6 +76,7 @@ func save_profile() -> void:
 	c.set_value("me", "rig", my_rig)
 	c.set_value("me", "vote", my_vote)
 	c.set_value("me", "ip", last_ip)
+	c.set_value("me", "watched", ",".join(watched))
 	c.set_value("me", "token", token)
 	c.save(_cfg_path())
 
@@ -426,11 +430,21 @@ func send_event(ev: Array) -> void:
 	for id in peers():
 		_event.rpc_id(id, ev)
 	event.emit(ev)
+	if mode == HOST and sim:
+		sim.voice.hear(sim, ev)
 
 @rpc("authority", "call_remote", "reliable", 2)
 func _event(ev: Array) -> void:
 	if in_game:
 		event.emit(ev)
+
+## Ghi nhớ cảnh truyện đã xem trên máy này.
+func watch(list: Array) -> void:
+	var more := list.filter(func(k: String) -> bool: return Tale.NAMES.has(k) and not k in watched)
+	if more.size() > 0:
+		watched.append_array(more)
+		if saving:
+			save_profile()
 
 ## Hiệu ứng (tia đạn, trúng đòn): mất vài gói cũng không sao.
 func send_fx(ev: Array, except := 0) -> void:
@@ -438,6 +452,8 @@ func send_fx(ev: Array, except := 0) -> void:
 		if id != except:
 			_fx.rpc_id(id, ev)
 	event.emit(ev)
+	if mode == HOST and sim:
+		sim.voice.hear(sim, ev)
 
 @rpc("authority", "call_remote", "unreliable", 3)
 func _fx(ev: Array) -> void:
