@@ -324,17 +324,28 @@ func _moves() -> void:
 	b = s.boss
 	p = s.ps[1]
 	b.pos = Vector2(400, 200)
-	b._going[1] = Vector2(0, 92)
-	p.pos = Vector2(620, 200)
-	var lead := 0
-	b.t = 1.0
-	for i in 200:
-		lead += 1 if b._ahead(s, p.pos).y > p.pos.y + 30.0 else 0
-	ok(lead == 0, "Giai đoạn 1 luôn lao thẳng, để dụ được vào cột")
-	b.stage = 2
-	for i in 200:
-		lead += 1 if b._ahead(s, p.pos).y > p.pos.y + 30.0 else 0
-	ok(lead > 80 and lead < 160, "Từ giai đoạn 2: hơn nửa số cú lao nhắm đón đầu")
+	for st in 2:
+		b.stage = st + 1
+		var turned := 0
+		var moved := 0
+		for i in 60:
+			p.pos = Vector2(620, 200)
+			b.dir = Vector2.RIGHT
+			b.t = 0.95
+			b._take_aim(s, p.pos)
+			while b.t > 0.0:
+				p.pos.y += 92.0 / 60.0
+				p.going = Vector2(0, 92)
+				var was := b.dir.angle()
+				b._follow(s, 1.0 / 60.0)
+				b.t -= 1.0 / 60.0
+				moved += 1 if b.t < Tuning.BOSS_LOCK[b._team] - 0.05 and not is_equal_approx(b.dir.angle(), was) else 0
+			turned += 1 if b.dir.angle() > (p.pos + Vector2(0, 25) - b.pos).angle() else 0
+		if st == 0:
+			ok(b.dir == Vector2.RIGHT, "Giai đoạn 1 luôn lao thẳng, để dụ được vào cột")
+		else:
+			ok(turned > 24 and turned < 58, "Từ giai đoạn 2: vệt báo bám theo và hơn nửa số cú lao đón đầu (%d/60)" % turned)
+			ok(moved == 0, "Sau khi nháy trắng thì hướng lao không đổi nữa")
 	s = fight()
 	far(s, 1)
 	b = s.boss

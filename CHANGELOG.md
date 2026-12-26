@@ -1,5 +1,41 @@
 # Nhật ký thay đổi
 
+## 1.0.0 (2026-12-26): Tiến trình lâu dài: bản vẽ, nghiên cứu, nâng cấp nhân vật, phần thưởng sau Boss
+
+### Thêm
+- **Bản vẽ.** 7 công thức phải tìm mới chế được: Shotgun, Tiểu liên, Súng ngắm, Mìn, Giáp nặng, Balo cấp 2 và 3. Lần đầu chơi, cả đội chọn miễn phí một khẩu súng.
+- **Két khóa** ở tầng 1 tới 4: đứng yên giữ E để mở, tiếng khoan kéo zombie tới. Mỗi tầng giữ những bản vẽ nhất định.
+- **Điểm nghiên cứu (RP)** từ xong tầng, tài liệu giấu trong tầng, mẫu vật của tinh anh và Boss. Dùng để mua bản vẽ còn thiếu và 3 nhánh nghiên cứu: Vũ khí, Sinh tồn, Kỹ thuật.
+- **Nâng cấp nhân vật:** 4 nâng cấp chung và 2 nâng cấp riêng cho kỹ năng của mỗi người, tối đa 10 điểm, chia lại miễn phí ở phòng nghỉ.
+- **Phần thưởng sau Boss:** bảng thống kê có thêm thời gian và điểm đóng góp, mỗi người chọn 1 trong 3 phần thưởng. TF còn dư đổi sang RP, tối đa 20 RP.
+- **Giữ tiến trình khi chơi lại,** kể cả khi cả đội gục. Chơi một mình và chơi nhóm có tiến trình riêng, file có bản dự phòng.
+- Hai trang mới trong xưởng: Nghiên cứu và Nhân vật.
+- Nút **Mở hết công thức** để thử nghiệm và nút **Xóa tiến trình** ở menu, phòng chờ.
+- 83 bài kiểm tra mới, bản thiết kế `design/1.0-tien-trinh.md`.
+
+### Sửa
+- **Chơi một mình nhiều tiền hơn 60%:** nhiều zombie được trả tiền hơn ở mỗi tầng (tầng 1 khoảng 150 PC, trước khoảng 100).
+- **Chơi một mình nhiều nguyên liệu hơn:** zombie rơi tối đa 9 đống mỗi tầng (trước 6), 3 thùng đồ (trước 2).
+- Thùng đồ luôn có ít nhất một đống sắt vụn.
+- **Cú lao của Boss** ở giai đoạn 2 và 3 bám theo hướng bạn chạy, nháy trắng rồi khóa hướng. Giai đoạn 1 vẫn lao thẳng để dụ vào cột điện. Các đòn khác giữ nguyên.
+- Đội 3 và 4 người: máu Boss giảm khoảng 8% và 12%, vì lần đầu chơi đội không còn đủ mọi loại súng.
+- Đội 3 người: máy dập chỉ cần nghiền Kẻ bọc thép đỏ 2 lần (trước 3).
+- Menu chính và phòng chờ gọn lại để đủ chỗ cho dòng tiến trình.
+
+### Xóa
+- Không còn mở sẵn mọi công thức như bản 0.9. Muốn vậy thì bật "Mở hết công thức".
+
+### Cách sử dụng
+- Giải nén vào một thư mục mới. Góc phải dưới phải ghi "Phiên bản 1.0.0".
+- Ở phòng nghỉ đầu tiên: bấm B, chọn trang **Nghiên cứu**, bỏ phiếu chọn khẩu súng miễn phí.
+- Trong tầng: tìm két có ánh sáng xanh và mở **trước khi xong tầng**. Đi ngang tập tài liệu để nhặt.
+- Trang có dấu (!) là còn điểm hoặc lựa chọn chưa dùng.
+
+### Lưu ý
+- Cả nhóm cần cùng bản 1.0.0. File lưu cũ vẫn chơi tiếp được, súng đang có vẫn giữ.
+- Nội dung chữ trong tài liệu chưa có, chờ cốt truyện.
+- Chưa thử trên máy Windows thật, qua Radmin VPN thật, và ở mức Khó, Ác mộng.
+
 ## 0.9.1 (2026-12-26): Tinh anh biết đón đầu, giảm lạm phát súng, MC tăng áp lực
 
 ### Thêm

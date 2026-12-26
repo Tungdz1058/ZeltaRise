@@ -45,6 +45,7 @@ func round_end(s: Sim) -> void:
 	var list: Array = []
 	for p in s.ps:
 		var b := mini(Tuning.BONUS_MAX, int(p.work))
+		p.score += p.work
 		p.work = 0.0
 		p.pc += b
 		list.append([p.slot, b])
@@ -96,11 +97,12 @@ func vote(s: Sim, p: Sim.P, u: int) -> void:
 func forget(slot: int) -> void:
 	for v: Array in votes:
 		v.erase(slot)
+	Net.legacy.forget(slot)
 	dirty = true
 
 # ---------- Hiệu quả nâng cấp ----------
 func gun() -> float:
-	return 1.0 + Tuning.UPG_GUN * upg[GUN]
+	return (1.0 + Tuning.UPG_GUN * upg[GUN]) * (1.0 + Tuning.LAB_GUN * Net.legacy.lab[Legacy.WEAPON])
 
 func gen_hp() -> float:
 	return Tuning.GEN_HP * (1.0 + Tuning.UPG_GEN * upg[GEN])
@@ -109,4 +111,4 @@ func revive_time() -> float:
 	return Tuning.REVIVE_TIME * (1.0 - Tuning.UPG_REVIVE * upg[MEDIC])
 
 func revive_hp() -> int:
-	return Tuning.REVIVE_HP + Tuning.UPG_REVIVE_HP * upg[MEDIC]
+	return Tuning.REVIVE_HP + Tuning.UPG_REVIVE_HP * upg[MEDIC] + Tuning.LAB_REVIVE_HP * Net.legacy.lab[Legacy.SURVIVE]

@@ -168,6 +168,8 @@ static func act(s: Sim, p: Sim.P, op: int, i: int) -> void:
 static func craft(s: Sim, p: Sim.P, r: int) -> void:
 	if s.phase != Sim.REST or p.state != Sim.NORMAL or r < 0 or r > 11 or (r == 11 and p.pack >= 3):
 		return
+	if not Net.legacy.knows(r, p.pack):
+		return _no(p, "Chưa có bản vẽ này")
 	var c := Items.cost(r, p.chr, p.pack)
 	if p.pc < c[0] or p.bag[0] < c[1] or p.bag[1] < c[2] or p.bag[2] < c[3]:
 		return
@@ -231,7 +233,7 @@ static func place(s: Sim, p: Sim.P, i: int, at: Vector2) -> void:
 	p.stir = true
 	Skills.trap(s, p, Skills.SPIKES if i == Items.SPIKE else Skills.MINE, at)
 
-## Mở thùng đồ: nguyên liệu và đạn văng ra quanh nó.
+## Mở thùng đồ: nguyên liệu và đạn văng ra quanh nó. Luôn có một đống sắt vụn vì công thức nào cũng cần.
 static func open(s: Sim, p: Sim.P) -> void:
 	if s.phase > Sim.REST or p.state != Sim.NORMAL or p.pin or p.carry:
 		return
@@ -243,7 +245,7 @@ static func open(s: Sim, p: Sim.P) -> void:
 			var a := randf() * TAU
 			for k in Tuning.CRATE_PILES + 1:
 				var at: Vector2 = d[1] + Vector2.from_angle(a + TAU * k / (Tuning.CRATE_PILES + 1.0)) * 17.0
-				s.drop(0 if k == 0 else pick(), d[1] if s.arena.is_solid(at.x, at.y) else at)
+				s.drop([0, Sim.D_MAT][k] if k < 2 else pick(), d[1] if s.arena.is_solid(at.x, at.y) else at)
 			return
 
 ## Loại nguyên liệu ngẫu nhiên, dưới dạng mã đồ rơi.

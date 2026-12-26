@@ -31,6 +31,10 @@ func _ready() -> void:
 	add_child(main)
 	await wait()
 	Net.host(true)
+	Net.legacy = Legacy.new()  # không dùng tiến trình thật trên máy
+	Net.legacy.prints.fill(1)
+	Net.legacy.gift = true
+	Net.legacy.seat(0, Net.sim.ps[0].id, "T")
 	await wait(10)
 	var g: Game = main._view
 	ok(g.phase == Sim.REST and g.arena.floor_no == 0, "Chơi mới thì ở phòng nghỉ")
@@ -112,6 +116,7 @@ func _ready() -> void:
 	await press(KEY_ESCAPE)
 	ok(g.hud.shop == null and not g.hud.menu_open, "Esc đóng xưởng, không mở menu")
 	await _gear(main)
+	await _legacy(main)
 	await _boss_box(main)
 	g = main._view
 	Settings.put("hud", 140)
@@ -191,6 +196,49 @@ func _gear(main: Node) -> void:
 	var st := g.stamina
 	await press(KEY_SPACE)
 	ok(g.roll_t <= 0.0 and g.stamina >= st, "Quá tải thì không lăn được, không mất thể lực")
+
+## Trang nghiên cứu, nhân vật và bảng phần thưởng sau Boss, bấm bằng nút thật.
+func _legacy(main: Node) -> void:
+	Net.start_game()
+	await wait(6)
+	var g: Game = main._view
+	var l := Net.legacy
+	l.prints.fill(0)
+	l.gift = false
+	l.rp = 60
+	l.who[0].xp = 25
+	l.push()
+	await press(KEY_B)
+	var s: ShopPanel = g.hud.shop
+	s.show_tab(ShopPanel.CRAFT)
+	await wait(3)
+	ok(s.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Thiếu bản vẽ").size() == 5, "Trang chế tạo ghi rõ 5 công thức còn thiếu bản vẽ")
+	s.show_tab(ShopPanel.LAB)
+	await wait(3)
+	hits(g, "Chọn")[1].pressed.emit()
+	await wait(4)
+	ok(l.prints[1] == 1 and l.gift and hits(g, "Chọn").is_empty(), "Bấm chọn bản vẽ Tiểu liên miễn phí")
+	hits(g, "50 RP")[0].pressed.emit()
+	await wait(4)
+	ok(l.lab[0] == 1 and l.rp == 10, "Bấm nghiên cứu vũ khí")
+	s.show_tab(ShopPanel.HERO)
+	await wait(3)
+	hits(g, "Nâng")[0].pressed.emit()
+	await wait(4)
+	ok(g.mine().max_hp == roundi(Tuning.CHAR_HP[g.mine().chr] * 1.04), "Bấm nâng máu: thanh máu tính theo mức mới")
+	await press(KEY_ESCAPE)
+	Net.start_game({"next": 5}, true)
+	await wait(6)
+	g = main._view
+	Net.sim.boss_down()
+	await wait(6)
+	var cards: Array = g.hud._kept.find_children("*", "Button", true, false)
+	ok(cards.size() == 3, "Hạ Boss: hiện ba phần thưởng")
+	var had := l.rp
+	cards[0].pressed.emit()
+	await wait(6)
+	cards = g.hud._kept.find_children("*", "Button", true, false)
+	ok(l.rp == had + Tuning.REWARD_RP[0] and cards[1].disabled and cards[2].disabled, "Bấm chọn một thì hai phần còn lại tắt")
 
 ## Chơi canh kim bằng phím thật ở hộp điện của Boss.
 func _boss_box(main: Node) -> void:

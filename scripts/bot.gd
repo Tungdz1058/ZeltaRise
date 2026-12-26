@@ -111,13 +111,19 @@ func think() -> Dictionary:
 				goal = s.position
 	if goal == Vector2.INF:
 		for s: Sprite2D in g.drops.values():
-			if s.position.distance_to(g.pos) < 160.0 and (s.frame < 5 or s.frame >= Sim.D_MAT and s.frame < Sim.D_CRATE) and not (s.frame == 2 and me.marks & Skills.M_CORE):
+			if s.position.distance_to(g.pos) < 160.0 and (s.frame < 5 or s.frame >= Sim.D_MAT and s.frame != Sim.D_CRATE and s.frame != Sim.D_SAFE) and not (s.frame == 2 and me.marks & Skills.M_CORE):
 				goal = s.position
 		for s: Sprite2D in g.drops.values():
 			if goal == Vector2.INF and s.frame == Sim.D_CRATE and s.position.distance_to(g.pos) < 200.0 and bd > 70.0:
 				goal = s.position
 		if g.use_target() == "crate":
 			o.tap = _t % 20 == 0
+			return o
+		for s: Sprite2D in g.drops.values():
+			if goal == Vector2.INF and s.frame == Sim.D_SAFE and g.phase == Sim.PLAY and s.position.distance_to(g.pos) < 230.0 and bd > 90.0 and _mine_to_do(s.position):
+				goal = s.position
+		if g.use_target() == "safe" and _calm() and bd > 60.0:
+			o.use = true
 			return o
 		if g.use_target() == "core":
 			o.use = true
@@ -477,11 +483,24 @@ func _best_gun(d: float, tough: bool) -> int:
 func _shop() -> void:
 	var me := g.mine()
 	var b := g.my_bank()
+	var l := Net.legacy
+	if l.spare(Net.my_slot, me.chr) > 0:
+		for k: int in [0, 4, 5, 1]:
+			if l.lv(Net.my_slot, me.chr, k) < Tuning.SK_MAX:
+				return Net.act(["train", k])
+	for k: int in [0, 11, 10, 12, 21, 22, 23]:  # Shotgun miễn phí, rồi nghiên cứu, rồi bản vẽ
+		var c := l.price(k)
+		if not l.open_all and c >= 0 and l.rp >= c:
+			if not Net.my_slot in l.votes.get(k, []):
+				return Net.act(["study", k])
+			break
 	if not Dev.has("gun") and not Dev.has("plain"):  # có tiền thì chế súng thứ hai trước, rồi balo, bẫy
 		var d := g.my_bag()
-		var list: Array = [] if g.guns[1] >= 0 else [1 + (Net.my_slot + g.round_no) % 3]
+		var list: Array = [] if g.guns[1] >= 0 else [1, 2, 3].filter(func(r: int) -> bool: return Net.legacy.knows(r, d.pack))
+		if list.size() > 1:
+			list = [list[(Net.my_slot + g.round_no) % list.size()]]
 		if g.guns[1] >= 0 and me.medkits > 1:
-			list = [8, 9, 4 + g.guns[1]]
+			list = [8, 9, 4 + g.guns[1]].filter(func(r: int) -> bool: return Net.legacy.knows(r, d.pack))
 		for r: int in list:
 			var c := Items.cost(r, me.chr, d.pack)
 			var top: int = Tuning.TRAP_MAX if r > 7 else int(Tuning.G_RESERVE[r - 4] * 0.7) if r > 3 else 1

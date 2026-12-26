@@ -13,6 +13,14 @@ const F_DUTY := 64     # đang làm nhiệm vụ, do host đặt
 const CELL := 16.0
 const D_MAT := 7       # đồ rơi 7, 8, 9: đống nguyên liệu
 const D_CRATE := 10    # thùng đồ, phải bấm phím mới mở
+const D_DOC := 11      # tài liệu nghiên cứu
+const D_SAFE := 12     # két khóa, phải giữ phím
+const D_PRINT := 13    # bản vẽ tinh anh rơi
+const D_SAMPLE := 14   # mẫu vật tinh anh rơi
+const D_KINDS := 15    # số khung trong items.png
+const L_SAFE := 1      # các bit của looted, mỗi tầng dịch thêm 1: két, tài liệu, mẫu vật
+const L_DOC := 16
+const L_SAMPLE := 256
 
 class P:
 	var slot := 0
@@ -37,6 +45,7 @@ class P:
 			bag[Items.NADE] = v
 			stir = true
 	var work := 0.0       # điểm đóng góp trong tầng
+	var score := 0.0      # tổng đóng góp cả lần chơi
 	var on := true
 	var pos := Vector2.ZERO
 	var aim := 0.0
@@ -187,6 +196,9 @@ var hold := 0.0              # tầng phòng thủ: còn phải giữ bao nhiêu
 var gen := G.new()           # máy phát điện
 var gen_on := false
 var core_given := false
+var looted := 0              # tầng nào đã lấy két, tài liệu, mẫu vật: thua phòng thủ rồi chơi lại thì không lấy thêm được
+var safe_k := 0.0            # két đã mở tới đâu
+var clock_s := 0.0           # đã chơi bao nhiêu giây
 var check := {}              # hiện trạng lúc bước vào phòng nghỉ, cũng là nội dung file lưu
 var session := 0
 var step_ms := 0.0           # thời gian tính toán mỗi bước, để theo dõi hiệu năng
@@ -220,12 +232,18 @@ func setup(roster: Array, from := {}, go := false, keep := {}) -> void:
 		gen.flow = arena.flow([Arena.GEN])
 	core_given = from.get("core_given", false)
 	diff = clampi(from.get("diff", Net.elected()), 0, 2)
+	looted = from.get("looted", 0)
+	clock_s = from.get("time", 0)
+	Net.legacy.open_all = from.get("sandbox", Net.open_all)
+	Net.legacy.votes = {}
+	Net.legacy.need = 1
 	bank.tf = from.get("tf", 0)
 	bank.upg = from.get("upg", [0, 0, 0, 0]).duplicate()
 	bank.store = from.get("store", Items.empty()).duplicate()
 	for i in 4:
 		if not roster[i].is_empty():
 			_add_player(i, roster[i].peer != 0, roster[i])
+	Net.legacy.need = Bank.need(self)
 	if not keep.is_empty():
 		check = keep
 	if go:
@@ -254,7 +272,10 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	var p := P.new()
 	p.chr = r.char
 	p.rig = r.get("rig", 0)
-	p.max_hp = Tuning.CHAR_HP[p.chr]
+	p.id = r.get("id", "slot%d" % s)
+	p.name = r.get("name", "")
+	Net.legacy.seat(s, p.id, p.name)
+	p.max_hp = Net.legacy.max_hp(s, p.chr)
 	p.hp = p.max_hp
 	p.charges = Tuning.RIG_CHARGES if p.chr == Skills.KENZA else 0
 	p.slot = s
@@ -263,9 +284,9 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 	p.was = p.pos
 	p.epoch = (session * 37) % 256  # gói vị trí gửi từ tầng trước sẽ bị bỏ qua
 	p.pc = Dev.num("pc", Tuning.START_PC)
-	p.id = r.get("id", "slot%d" % s)
-	p.name = r.get("name", "")
 	_kit(p)
+	if not check.get("players", []).any(func(d: Dictionary) -> bool: return d.id == p.id):
+		Net.legacy.open_kit(p)
 	for d: Dictionary in check.get("players", []):
 		if d.id == p.id:
 			p.hp = clampi(d.hp, Tuning.RETURN_HP, p.max_hp)  # ai đang gục thì đứng dậy
@@ -278,6 +299,7 @@ func _add_player(s: int, on: bool, r: Dictionary) -> P:
 			p.kills = d.kills
 			p.saves = d.saves
 			p.times_down = d.downs
+			p.score = d.get("score", 0)
 			p.core = d.core
 			p.pc = d.get("pc", 0)
 			p.vest = d.get("vest", 0)
@@ -305,10 +327,10 @@ func _kit(p: P) -> void:
 
 ## Hiện trạng của mọi người, để dựng tầng `next` hoặc phòng nghỉ trước nó.
 func snapshot_for(next: int) -> Dictionary:
-	var o := {"next": next, "core_given": core_given, "players": [], "drops": [], "tf": bank.tf, "upg": bank.upg.duplicate(), "store": bank.store.duplicate(), "fresh": fresh, "diff": diff}
+	var o := {"next": next, "core_given": core_given, "players": [], "drops": [], "tf": bank.tf, "upg": bank.upg.duplicate(), "store": bank.store.duplicate(), "fresh": fresh, "diff": diff, "looted": looted, "sandbox": Net.legacy.open_all, "time": int(clock_s)}
 	for p in ps:
 		o.players.append({"id": p.id, "name": p.name, "hp": p.hp, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "guns": p.guns.duplicate(), "mags": p.mags.duplicate(),
-			"kills": p.kills, "saves": p.saves, "downs": p.times_down, "core": p.core, "pc": int(p.pc), "vest": p.vest})
+			"kills": p.kills, "saves": p.saves, "downs": p.times_down, "score": int(p.score), "core": p.core, "pc": int(p.pc), "vest": p.vest})
 	for d: Dictionary in check.get("players", []):  # người trong file lưu nhưng chưa vào phòng
 		if not ps.any(func(p: P) -> bool: return p.id == d.id):
 			o.players.append(d)
@@ -369,6 +391,12 @@ func act(slot: int, a: Array) -> void:
 			bank.buy(self, p, a[1])
 		elif a[0] == "vote":
 			bank.vote(self, p, a[1])
+		elif a[0] == "study":
+			Net.legacy.vote(self, p, a[1])
+		elif a[0] == "train":
+			Net.legacy.train(self, p, a[1])
+		elif a[0] == "reward":
+			Net.legacy.pick(self, p.slot, a[1])
 	elif a.size() == 3 and a[0] == "nade" and a[1] is Vector2 and a[2] is Vector2:
 		_throw(p, a[1], a[2])
 
@@ -524,8 +552,45 @@ func elite_down(e: Elite) -> void:
 	for i in Tuning.LOOT_ELITE:
 		var at := e.pos + Vector2.from_angle(TAU * i / Tuning.LOOT_ELITE + 0.4) * 18.0
 		drop(Gear.pick(), e.pos if arena.is_solid(at.x, at.y) else at)
+	if phase == PLAY and not looted & L_SAMPLE << round_no - 1 and not Net.legacy.open_all:
+		_loot_mark(L_SAMPLE)
+		drop(D_PRINT if randf() < Tuning.SAMPLE_PRINT and Net.legacy.found() < Legacy.PRINTS else D_SAMPLE, e.pos)
 	if job:
 		job.elite_dead(self, e.pos)
+
+## Ghi nhớ đã lấy, kể cả trong hiện trạng để quay về khi thua phòng thủ.
+func _loot_mark(bit: int) -> void:
+	looted |= bit << round_no - 1
+	check.looted = check.get("looted", 0) | looted
+	Net.save_progress(check)
+
+## Mở két: đứng yên giữ phím dùng. Tiến độ còn nguyên khi bỏ dở, và chỉ mở được khi tầng còn đang đánh.
+func _crack(dt: float) -> void:
+	if safe_k >= 1.0:
+		return
+	for id: int in drops:
+		if drops[id][0] != D_SAFE:
+			continue
+		for p in ps:
+			if not p.on or p.state != NORMAL or p.pin or p.carry or p.jolt > 0.0 or not p.flags & F_USE or p.flags & (F_MOVE | F_ROLL) \
+					or drops[id][1].distance_to(p.pos) > Tuning.USE_RANGE + 8.0:
+				continue
+			p.duty = 0.4
+			if safe_k == 0.0:
+				mc("safe")
+			safe_k = minf(1.0, safe_k + dt / by_team(Tuning.SAFE_TIME))
+			if job:
+				job.nag(self, "safe", 0, safe_k, drops[id][1])
+			if _tick % 10 == 0:
+				Net.send_fx(["safe", safe_k])
+			if safe_k >= 1.0:
+				p.work += Tuning.WORK_SWITCH
+				drops.erase(id)
+				_loot_mark(L_SAFE)
+				Net.send_event(["opened", id, p.slot])
+				Net.legacy.crack(round_no, p.slot)
+			return
+		return
 
 func _drop_elites() -> void:
 	for p in ps:
@@ -589,6 +654,8 @@ func set_connected(s: int, on: bool) -> void:
 			p.hook.let_go(self, 0.6)
 		bank.forget(s)
 		_check_wipe()
+	Net.legacy.need = Bank.need(self)
+	Net.legacy.push()
 
 func full_state(s: int) -> Dictionary:
 	var p := get_p(s)
@@ -601,7 +668,7 @@ func full_state(s: int) -> Dictionary:
 	var bags := {}
 	for q in ps:
 		bags[q.slot] = Gear.describe(q)
-	return {"bank": bank.describe(self), "bags": bags, "gi": p.gi, "gadgets": gl, "floor": arena.floor_no, "diff": diff, "code": job.code if job else 0, "open": job != null and job.opened, "belt": arena.belt_dir, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
+	return {"legacy": Net.legacy.view(), "safe": safe_k, "bank": bank.describe(self), "bags": bags, "gi": p.gi, "gadgets": gl, "floor": arena.floor_no, "diff": diff, "code": job.code if job else 0, "open": job != null and job.opened, "belt": arena.belt_dir, "session": session, "phase": phase, "round": round_no, "drops": d, "stats": stats(),
 		"pos": p.pos, "epoch": p.epoch}
 
 func toll() -> String:
@@ -610,7 +677,7 @@ func toll() -> String:
 func stats() -> Array:
 	var o: Array = []
 	for p in ps:
-		o.append([p.slot, p.kills, p.saves, p.times_down])
+		o.append([p.slot, p.kills, p.saves, p.times_down, int(p.score + p.work)])
 	return o
 
 # ---------- Nhận từ người chơi ----------
@@ -672,6 +739,8 @@ func step(dt: float) -> void:
 		_spawn_at_gate()
 	if riding:
 		return
+	if phase <= CLEAR:
+		clock_s += dt
 	if phase <= REST:
 		_players(dt)
 		_bullets(dt)
@@ -712,7 +781,7 @@ func _players(dt: float) -> void:
 			continue
 		var by := _rescuer(p)
 		if by:
-			p.prog += dt / bank.revive_time()
+			p.prog += dt / bank.revive_time() / (1.0 - Tuning.SK_K[Legacy.RESCUE] * Net.legacy.lv(by.slot, by.chr, Legacy.RESCUE))
 			if p.prog >= 1.0:
 				by.medkits -= 1
 				if by != p:
@@ -792,7 +861,7 @@ func _hurt(p: P, dmg: int) -> void:
 	if p.flags & F_ROLL:
 		Skills.dodged(p)
 		return
-	dmg = maxi(1, roundi(dmg * Skills.taken(p) * (Tuning.CARRY_TAKEN if p.carry else 1.0) * Tuning.DIFF_DMG[diff]))
+	dmg = maxi(1, roundi(dmg * Skills.taken(p) * (Tuning.CARRY_TAKEN if p.carry else 1.0) * Tuning.DIFF_DMG[diff] * (1.0 - Tuning.LAB_TAKEN * Net.legacy.lab[Legacy.SURVIVE])))
 	p.lost += dmg
 	if p.vest > 0:
 		var soak := mini(p.vest, dmg)
@@ -832,6 +901,8 @@ func _check_wipe() -> void:
 			_phoenix(p)
 			return
 	phase = WIPE
+	Net.legacy.secs = int(clock_s)
+	Net.legacy.push()
 	Net.erase_progress()
 	Net.send_event(["phase", phase, round_no, stats()])
 
@@ -937,7 +1008,7 @@ func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
 		drop(1, z.pos)
 	elif r < Tuning.DROP_MEDKIT + Tuning.DROP_AMMO:
 		drop(0, z.pos)
-	elif p and not z.free and loot_left > 0 and randf() < Tuning.LOOT_CHANCE:
+	elif p and not z.free and loot_left > 0 and randf() < by_team(Tuning.LOOT_CHANCE):
 		loot_left -= 1
 		drop(Gear.pick(), z.pos)
 
@@ -1048,10 +1119,19 @@ func _pickups() -> void:
 		for p in ps:
 			if p.on and p.state == NORMAL and p.pos.distance_squared_to(d[1]) < 256.0:
 				var got := 0
-				if d[0] == 5 or d[0] == D_CRATE:
+				if d[0] in [5, D_CRATE, D_SAFE]:
 					continue
+				elif d[0] > D_SAFE or d[0] == D_DOC:
+					drops.erase(id)
+					Net.send_event(["found", id])
+					if d[0] == D_DOC:
+						_loot_mark(L_DOC)
+						Net.legacy.add_rp(Tuning.RP_DOC, "Tài liệu nghiên cứu")
+					else:
+						Net.legacy.sample(p.slot, d[0] == D_PRINT)
+					return
 				elif d[0] >= D_MAT:
-					got = Gear.give(p, d[0] - D_MAT, Tuning.LOOT_PILE)
+					got = Gear.give(p, d[0] - D_MAT, Tuning.LOOT_PILE + (1 if randf() < Tuning.LAB_LOOT * Net.legacy.lab[Legacy.CRAFT] else 0))
 					if got == 0:
 						_stuffed(p)
 						continue
@@ -1446,7 +1526,7 @@ func _begin_round(n: int) -> void:
 	gen_on = Tuning.DEFEND[n - 1]
 	hold = Dev.num("hold", roundf(Tuning.HOLD_TIME[n - 1] * by_team(Tuning.HOLD_TIME_K)))
 	var k := crowd()
-	pay_left = roundi(Tuning.PAID[n - 1] * k)
+	pay_left = roundi(Tuning.PAID[n - 1] * k * by_team(Tuning.PAID_K))
 	to_spawn = int(Dev.num("zombies", Tuning.ROUND_ZOMBIES[n - 1] * k))
 	alive_cap = int(Dev.num("zombies", Tuning.ROUND_ALIVE[n - 1] * k))
 	switches.clear()
@@ -1460,9 +1540,13 @@ func _begin_round(n: int) -> void:
 		boss = Brute.new(online(), arena.boss_at, diff)
 	else:
 		job = Mission.new(self)
-		loot_left = Tuning.LOOT_MAX * online()
-		for at in arena.nooks(by_team(Tuning.CRATES)):
-			_place(D_CRATE, at)
+		loot_left = by_team(Tuning.LOOT_MAX) * online()
+		var at := arena.nooks(by_team(Tuning.CRATES) + 2)
+		for x: Array in [[D_SAFE, L_SAFE], [D_DOC, L_DOC]]:
+			if not looted & x[1] << n - 1 and not Net.legacy.open_all and at.size() > 0:
+				_place(x[0], at.pop_back())
+		for v in at.slice(0, by_team(Tuning.CRATES)):
+			_place(D_CRATE, v)
 	_spawn_t = 2.0
 
 ## Số giây hiện trên màn hình: còn phải giữ máy, hoặc còn lộ lõi.
@@ -1487,6 +1571,7 @@ func _rounds(dt: float) -> void:
 	_pour(dt)
 	if boss or job == null:
 		return
+	_crack(dt)
 	job.step(self, dt)
 
 ## Thả zombie: đàn đang kéo tới, rồi số rải đều, rồi lai rai cho tới khi xong nhiệm vụ.
@@ -1548,6 +1633,7 @@ func _lift(dt: float) -> void:
 		return
 	riding = true
 	if phase == REST:
+		Net.legacy.settle()
 		Net.start_game.call_deferred(snapshot_for(round_no + 1), true, check)
 	else:
 		Net.start_game.call_deferred(snapshot_for(round_no + 1))
@@ -1555,6 +1641,10 @@ func _lift(dt: float) -> void:
 ## Boss chết: cả đám zombie gục theo, đội thắng Region.
 func boss_down() -> void:
 	var at := boss.pos
+	for id: int in drops.keys():  # mẫu vật chưa kịp nhặt thì tự về tay đội
+		if drops[id][0] > D_SAFE:
+			Net.legacy.sample(-1, drops[id][0] == D_PRINT)
+			drops.erase(id)
 	boss = null
 	zs.clear()
 	_drop_elites()
@@ -1564,6 +1654,7 @@ func boss_down() -> void:
 	phase = WIN
 	Net.erase_progress()
 	Net.send_event(["bdead", at])
+	Net.legacy.win(self)
 	Net.send_event(["phase", phase, round_no, stats()])
 
 ## Xong tầng: ai đang gục hoặc bị loại thì đứng dậy ở thang máy với ít HP, rồi mở thang máy.
@@ -1587,6 +1678,7 @@ func _round_cleared() -> void:
 			p.hp = mini(p.max_hp, p.hp + Tuning.REST_HEAL)
 		Gear.refill(p)
 	bank.round_end(self)
+	Net.legacy.floor_done(self)
 	fresh = true
 	_checkpoint(round_no + 1)
 	Net.send_event(["phase", phase, round_no, stats()])

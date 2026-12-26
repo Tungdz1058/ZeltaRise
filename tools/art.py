@@ -482,3 +482,9 @@ def plated(bob,l,mode):
 z10=Image.new("RGBA",(FW*6,FH*10)); z10.paste(z9,(0,0))
 for i,x in enumerate([plated(-(i%2),RUN[i],0) for i in range(4)]+[plated(1,(0,0,0,0),1),plated(0,(1,0,-1,1),2)]): z10.paste(x,(i*FW,9*FH))
 z10.save(OUT+"/zombies.png")
+# 1.0: tài liệu, bản vẽ, mẫu vật (khung 11, 13, 14 của items.png; 12 để trống cho két) và két khóa
+b=Image.new("RGBA",(210,14)); b.paste(Image.open(OUT+"/items.png"),(0,0))
+s=S(14,14); s.r(2,2,9,10,"d8c79a"); s.r(3,1,9,10,"f4ead0"); s.r(4,3,6,1,"8a7a5a"); s.r(4,5,7,1,"8a7a5a"); s.r(4,7,5,1,"8a7a5a"); s.r(8,8,3,2,"c0313c"); b.paste(s.outline().im,(154,0))
+s=S(14,14); s.r(1,2,12,9,"2d62a8"); s.r(1,2,12,1,"6fa8e8"); s.r(1,2,1,9,"6fa8e8"); s.r(3,5,7,1,"dff0ff"); s.r(3,5,1,3,"dff0ff"); s.r(6,7,4,1,"dff0ff"); s.r(9,5,1,3,"dff0ff"); s.r(11,2,2,9,"1f4a82"); s.r(11,2,1,9,"9cc8f4"); b.paste(s.outline().im,(182,0))
+s=S(14,14); s.r(5,1,4,2,"98a2b0"); s.r(4,3,6,9,"c9a6e8"); s.r(5,4,4,7,"8d3fc0"); s.r(5,3,4,2,"e8dcf4"); s.r(6,6,2,2,"ffd0ff"); s.r(4,3,1,8,"f0e4fa"); b.paste(s.outline().im,(196,0)); b.save(OUT+"/items.png")
+s=S(24,26); s.r(2,3,20,19,"4d5566"); s.r(2,3,20,2,"7c879c"); s.r(2,3,2,19,"667085"); s.r(4,6,16,14,"39404e"); s.r(5,7,14,12,"59626f"); s.r(9,10,6,6,"232a33"); s.r(10,11,4,4,"98a2b0"); s.r(11,9,2,8,"c8ced8"); s.r(8,12,8,2,"c8ced8"); s.r(17,9,1,3,"7be0ff"); s.r(17,14,1,3,"f0c04a"); s.r(3,22,4,2,"232a33"); s.r(17,22,4,2,"232a33"); s.outline().im.save(OUT+"/safe.png")

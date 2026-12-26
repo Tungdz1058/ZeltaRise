@@ -26,6 +26,8 @@ var last_ip := ""
 var token := ""
 var roster: Array = [{}, {}, {}, {}] # mỗi ô: {name, char, rig, peer}; host giữ thêm {token}
 var sim: Sim
+var legacy := Legacy.new()          # tiến trình lâu dài; máy khách giữ bản sao
+var open_all := false               # ván mới mở hết công thức để thử nghiệm
 var saving := true                  # bài kiểm tra tắt đi để không đụng file lưu thật
 var resume := {}                    # file lưu của phòng, nếu có
 var bytes_out := 0
@@ -57,6 +59,7 @@ func _load_profile() -> void:
 	my_char = int(Dev.a.get("char", c.get_value("me", "char", 0)))
 	my_rig = clampi(int(Dev.a.get("rig", c.get_value("me", "rig", 0))), 0, 2)
 	my_vote = clampi(int(Dev.a.get("diff", c.get_value("me", "vote", 0))), 0, 2)
+	open_all = Dev.has("open")
 	last_ip = c.get_value("me", "ip", "")
 	token = c.get_value("me", "token", "")
 	if token.length() != 32:
@@ -99,6 +102,7 @@ func _open_client(ip: String) -> Error:
 func host(alone := false, go_on := false) -> String:
 	solo = alone
 	resume = SaveGame.read(alone)
+	legacy = Legacy.open(alone)
 	if not alone and _open_server() != OK:
 		return "Không mở được cổng %d. Có thể một phòng khác đang chạy trên máy này." % PORT
 	mode = HOST
@@ -116,6 +120,7 @@ func join(ip: String) -> void:
 	save_profile()
 	mode = CLIENT
 	solo = false
+	legacy = Legacy.new()
 	linked = false
 	_tries = 0
 	_dial()
@@ -391,6 +396,7 @@ func start_game(from := {}, go := false, keep := {}) -> void:
 		return
 	if from.is_empty():
 		erase_progress()
+		legacy.new_run()
 		if Dev.has("floor"):  # thử thẳng một tầng
 			from = {"next": clampi(int(Dev.num("floor")), 1, Tuning.ROUNDS), "tf": int(Dev.num("tf"))}
 			go = Dev.has("go")

@@ -637,7 +637,7 @@ func _diff() -> void:
 
 func _mc() -> void:
 	var need := ["rest0", "rest1", "rest2", "rest3", "rest4", "go1", "go2", "go3", "go4", "go5", "siren", "call", "cage", "gear", "board", "carry1", "carry2", "carry3", "fit", "elite2", "card",
-		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "over2", "hint4", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win", "hype1", "hype2", "hype3"]
+		"lull1", "lull2", "wave2", "wave3", "over", "elite3", "over2", "hint4", "gate", "noise1", "noise2", "on1", "on2", "clear1", "clear2", "clear3", "clear4", "lost", "wipe", "boss2", "boss3", "win", "hype1", "hype2", "hype3", "safe"]
 	ok(need.all(func(k: String) -> bool: return MC.LINES.has(k)) and MC.LINES.size() == need.size(), "Mọi lời MC được gọi đều có thoại")
 	var fine := true
 	for k: String in MC.LINES:

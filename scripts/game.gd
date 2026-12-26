@@ -98,8 +98,12 @@ var known := 0               # tầng hầm: mình đã đọc những mảnh gi
 var grates := {}             # tầng 2: miệng ống đang nháy đèn, còn bao nhiêu giây
 var _was_ready := true
 var _tap_lock := 0.0
+var safe_k := 0.0            # két đã mở tới đâu
 
 func _ready() -> void:
+	if not Net.is_host():
+		Net.legacy.mirror(boot.legacy)
+	safe_k = boot.safe
 	arena = Arena.new(boot.floor)
 	arena.belt_dir = boot.belt
 	if boot.open:
@@ -153,7 +157,7 @@ func _ready() -> void:
 		add_child(st)
 		stamps = st
 	gear.texture = load("res://assets/img/items.png")
-	gear.hframes = 11
+	gear.hframes = Sim.D_KINDS
 	gear.frame = 5
 	gear.scale = Vector2(1.35, 1.35)
 	gear.visible = false
@@ -202,7 +206,7 @@ func _ready() -> void:
 	Net.snapshot.connect(_on_snapshot)
 	Net.roster_changed.connect(_sync_actors)
 	_sync_actors()
-	stamina = Tuning.CHAR_STAMINA[mine().chr]
+	stamina = max_stamina()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
 	Sfx.mood("battle" if phase == Sim.PLAY else "calm")
@@ -243,6 +247,9 @@ func _apply_settings() -> void:
 	if DisplayServer.get_name() != "headless":
 		var c := Settings.cursor()
 		DisplayServer.cursor_set_custom_image(c, DisplayServer.CURSOR_ARROW, c.get_size() * 0.5)
+
+func max_stamina() -> float:
+	return Net.legacy.stamina(Net.my_slot, mine().chr)
 
 func mine() -> Actor:
 	return actors.get(Net.my_slot)
@@ -285,7 +292,7 @@ func _process(dt: float) -> void:
 		for b: Actor in actors.values():
 			if a != b and b.visible and a.position.distance_to(b.position) < 120.0:
 				a.crowd += 1
-	warns.follow(elites)
+	warns.follow(elites, boss)
 	for x: Array in nags:
 		x[1] -= dt
 	nags = nags.filter(func(x: Array) -> bool: return x[1] > 0.0)
@@ -404,13 +411,13 @@ func _control(dt: float) -> void:
 	else:
 		var tired: bool = a.chr == Skills.BUCKER and a.marks & Skills.M_AFTER
 		var rush: bool = a.chr == Skills.RENNA and a.marks & Skills.M_BOOST
-		stamina = minf(Tuning.CHAR_STAMINA[a.chr], stamina + Tuning.STAMINA_REGEN * dt * (Tuning.TIRED_REGEN if tired else 1.0))
+		stamina = minf(max_stamina(), stamina + Tuning.STAMINA_REGEN * dt * (Tuning.TIRED_REGEN if tired else 1.0))
 		var load := burden()
 		var cost: float = Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0) * Tuning.LOAD_DODGE[load] \
 				* (Tuning.DODGE_CHAIN_COST if _rolled < Tuning.DODGE_CHAIN and a.chr != Skills.RENNA else 1.0)
-		var busy: bool = puzzle != null or using and use_target() in ["help", "core", "fix", "switch", "hold", "weld", "valve"]
+		var busy: bool = puzzle != null or using and use_target() in ["help", "core", "fix", "switch", "hold", "weld", "valve", "safe"]
 		_fix_t -= dt
-		if using and use_target() in ["hold", "weld", "valve"] and _fix_t <= 0.0:
+		if using and use_target() in ["hold", "weld", "valve", "safe"] and _fix_t <= 0.0:
 			_fix_t = 0.26
 			Sfx.play("repair", pos)
 			if use_target() == "weld":
@@ -500,7 +507,7 @@ func load_kg() -> float:
 	return Items.weight(my_bag().bag, guns, my_bag().heavy, my_bank()[1])
 
 func burden() -> int:
-	return Items.burden(load_kg(), mine().chr)
+	return Items.burden(load_kg(), Net.legacy.carry(Net.my_slot, mine().chr))
 
 ## Mọi khẩu đang mang đều sắp hết đạn.
 func low_ammo() -> bool:
@@ -660,7 +667,7 @@ func _play(i: Dictionary, dt: float) -> void:
 func _on_duty() -> bool:
 	if phase != Sim.PLAY or mine().state != Sim.NORMAL:
 		return false
-	if mine().marks & Skills.M_CARRY or using and use_target() in ["switch", "hold", "weld", "valve", "catch"]:
+	if mine().marks & Skills.M_CARRY or using and use_target() in ["switch", "hold", "weld", "valve", "catch", "safe"]:
 		return true
 	if round_no == 4:
 		var at := arena.spots_of(Arena.STATION)
@@ -720,6 +727,8 @@ func use_target() -> String:
 	for s: Sprite2D in drops.values():
 		if s.frame == Sim.D_CRATE and s.position.distance_to(pos) < Tuning.USE_RANGE and not a.marks & Skills.M_CARRY:
 			return "crate"
+		if s.frame == Sim.D_SAFE and phase == Sim.PLAY and s.position.distance_to(pos) < Tuning.USE_RANGE and not a.marks & Skills.M_CARRY:
+			return "safe"
 	if defending() and gen.frac < 0.995 and arena.gen_dist(pos) < 2.4:
 		return "fix"
 	if phase == Sim.REST and (near_spot(Arena.CRAFT) >= 0 or near_spot(Arena.UPGRADE) >= 0):
@@ -977,7 +986,7 @@ func _zv(id: int, kind: int, p: Vector2) -> ZV:
 	if kind == 5:  # zombie tha đồ: món đồ sáng trên lưng để cả đội thấy
 		var it := Sprite2D.new()
 		it.texture = load("res://assets/img/items.png")
-		it.hframes = 11
+		it.hframes = Sim.D_KINDS
 		it.frame = 5
 		it.position = Vector2(0, -28)
 		v.node.add_child(it)
@@ -1066,29 +1075,29 @@ func _add_drop(id: int, kind: int, p: Vector2) -> void:
 		return
 	var s := Sprite2D.new()
 	s.texture = load("res://assets/img/items.png")
-	s.hframes = 11
+	s.hframes = Sim.D_KINDS
 	s.frame = kind
 	s.offset = Vector2(0, -5)
 	s.position = p
 	world.add_child(s)
 	drops[id] = s
-	if kind == Sim.D_CRATE:
+	if kind in [Sim.D_CRATE, Sim.D_SAFE]:
 		var c := Sprite2D.new()
-		c.texture = load("res://assets/img/chest.png")
+		c.texture = load("res://assets/img/chest.png" if kind == Sim.D_CRATE else "res://assets/img/safe.png")
 		c.offset = Vector2(0, -8)
 		s.add_child(c)
 		var g := PointLight2D.new()
 		g.texture = load("res://assets/img/light.png")
 		g.texture_scale = 0.35
-		g.color = Color("ffe08a")
+		g.color = Color("ffe08a") if kind == Sim.D_CRATE else Color("7be0ff")
 		g.energy = 0.7
 		s.add_child(g)
 		return
-	if kind in [2, 5, 6]:
+	if kind in [2, 5, 6] or kind > Sim.D_CRATE:
 		var l := PointLight2D.new()
 		l.texture = load("res://assets/img/light.png")
 		l.texture_scale = 0.5
-		l.color = Color("ff9a4a") if kind == 2 else Color("7be0ff") if kind == 5 else Color("8dff9f")
+		l.color = Color("ff9a4a") if kind == 2 else Color("7be0ff") if kind in [5, Sim.D_PRINT] else Color("d79bff") if kind == Sim.D_SAMPLE else Color("fff1c4") if kind == Sim.D_DOC else Color("8dff9f")
 		s.add_child(l)
 	var tw := s.create_tween().set_loops()
 	tw.tween_property(s, "offset:y", -8.0, 0.6).set_trans(Tween.TRANS_SINE)
@@ -1119,7 +1128,7 @@ func _clear_zombies(c: Color) -> void:
 		_drop_zv(id)
 
 func _on_event(e: Array) -> void:
-	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush", "nag", "hype", "elock"]:
+	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush", "nag", "hype", "elock", "rp", "print", "lab"]:
 		Dev.say("%s %s hp=%.2f" % [e[0], str(e.slice(1)), boss.hp if boss else 0.0])
 	match e[0]:
 		"shot":
@@ -1154,6 +1163,27 @@ func _on_event(e: Array) -> void:
 			if e[3] == 2:
 				Dev.say("core %d" % e[2])
 				hud.feed("%s đang giữ Phoenix Core" % nm(e[2]), UI.HOT)
+		"found":
+			if drops.has(e[1]):
+				drops[e[1]].queue_free()
+				drops.erase(e[1])
+			Sfx.play("pickup")
+		"safe":
+			safe_k = e[1]
+		"rp":
+			hud.feed("%s: +%d RP" % [e[2], e[1]] if e[1] > 0 else e[2], Color("d79bff"))
+		"print":
+			hud.banner("BẢN VẼ MỚI: %s" % Tuning.PRINT_NAME[e[1]].to_upper(), "Cả đội chế tạo được ở phòng nghỉ, giữ vĩnh viễn")
+			Sfx.play("upgrade")
+		"lab":
+			hud.feed("Nghiên cứu %s lên cấp %d" % [Tuning.LABS[e[1]].to_lower(), e[2]], UI.GREEN)
+			Sfx.play("upgrade")
+		"legacy":
+			if not Net.is_host():
+				Net.legacy.mirror(e[1])
+			for a: Actor in actors.values():
+				a.max_hp = Net.legacy.max_hp(a.slot, a.chr)
+			stamina = minf(stamina, max_stamina())
 		"bag":
 			_on_bag(e[1], e[2])
 		"nope":
@@ -1569,7 +1599,7 @@ func _on_event(e: Array) -> void:
 				hud.toast("Bất khuất!")
 		"reflex":
 			if e[1] == Net.my_slot:
-				stamina = minf(Tuning.CHAR_STAMINA[mine().chr], stamina + Tuning.REFLEX_STAMINA)
+				stamina = minf(max_stamina(), stamina + Tuning.REFLEX_STAMINA)
 				hud.toast("Phản xạ!")
 				Sfx.play("reflex")
 		"hurt", "down":
@@ -1671,6 +1701,7 @@ func _perf(dt: float) -> void:
 	_pmax = maxf(_pmax, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	if _pt >= 5.0:
 		Dev.say("perf zombies=%d gen=%d process_max=%.1fms fps=%d ping=%d sim=%.2fms out=%.0fKB/s" % [zv.size(), Net.sim.gen.hp if Net.sim and Net.sim.gen else 0.0, _pmax, Engine.get_frames_per_second(), Net.ping_ms(), Net.sim.step_ms if Net.sim else 0.0, hud._kbs])
+		Dev.say("legacy rp=%d %s lab=%s xp=%s hp=%s" % [Net.legacy.rp, Net.legacy.prints, Net.legacy.lab, Net.legacy.who.map(func(d: Dictionary) -> int: return d.get("xp", -1)), actors.values().map(func(a: Actor) -> int: return a.max_hp)])
 		Dev.say("gear %d %s pend=%d %s" % [Net.my_slot, Items.brief(guns, mags, my_bag().bag), pend.size(), " ".join(Net.sim.ps.map(func(p: Sim.P) -> String: return "| %d %s" % [p.slot, Items.brief(p.guns, p.mags, p.bag)])) if Net.sim else ""])
 		_pt = 0.0
 		_pmax = 0.0

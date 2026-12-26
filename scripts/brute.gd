@@ -4,6 +4,7 @@ extends RefCounted
 ## Súng không phá được giáp. Giai đoạn 1: dụ lao vào cột điện. Giai đoạn 2: thả container.
 ## Giai đoạn 3: hóa điên, mất giáp hoàn toàn.
 enum { WALK, SLAM, AIM, CHARGE, DAZED, ROAR, CROUCH, AIR }
+const ID := -2         # mã trong vệt báo đòn, để máy khách biết vệt này đi theo Boss
 
 var pos := Vector2.ZERO
 var hp := 1.0
@@ -46,9 +47,10 @@ var _chain_cd := 6.0
 var _chain := 0        # chuỗi 3 đòn: đang ở đòn thứ mấy, 0 là không
 var _slams := 0
 var _radius := Tuning.BOSS_SLAM_RADIUS
-var _was := {}         # vị trí người chơi lúc trước, để đoán hướng chạy
-var _going := {}
 var _burnt := Vector2.INF
+var _mark: Sim.P       # cú lao đang nhắm ai
+var _lead := 0.0       # và đón đầu bao nhiêu phần
+var _locked := true
 
 func _init(players: int, at: Vector2, diff := 0) -> void:
 	_diff = diff
@@ -66,7 +68,6 @@ func step(s: Sim, dt: float) -> void:
 	_jolt_cd -= dt
 	_leap_cd -= dt
 	_chain_cd -= dt
-	_track(s)
 	_ripple(s, dt)
 	crane_cd = maxf(0.0, crane_cd - dt)
 	slow = maxf(0.0, slow - dt)
@@ -88,6 +89,7 @@ func step(s: Sim, dt: float) -> void:
 			if t <= 0.0:
 				_land(s)
 		AIM:
+			_follow(s, dt)
 			if t <= 0.0:
 				state = CHARGE
 				t = Tuning.BOSS_CHARGE_TIME
@@ -159,9 +161,10 @@ func _walk(s: Sim, dt: float) -> void:
 	if d > Tuning.BOSS_CHARGE_MIN and d < 420.0 and _charge_cd <= 0.0 and _elite_calm(s) and s.arena.sees_big(pos, goal) and not _fenced(s, goal):
 		state = AIM
 		t = Tuning.BOSS_CHARGE_WARN * quick()
-		dir = (_ahead(s, goal) - pos).normalized()
+		dir = (goal - pos).normalized()
+		_take_aim(s, goal)
 		_burnt = pos
-		Net.send_event(["btel", 1, pos, dir * Tuning.BOSS_CHARGE_SPEED * Tuning.BOSS_CHARGE_TIME, t])
+		Net.send_event(["btel", 1, pos, dir * Tuning.BOSS_CHARGE_SPEED * Tuning.BOSS_CHARGE_TIME, t, ID])
 		return
 	if stage >= 2 and _rock_cd <= 0.0 and d > 70.0:
 		_throw(s)
@@ -301,23 +304,27 @@ func _ripple(s: Sim, dt: float) -> void:
 				s._hurt(p, Tuning.BOSS_WAVE_DMG)
 	waves = waves.filter(func(w: Array) -> bool: return w[1] < Tuning.BOSS_WAVE_MAX)
 
-# ---------- Lao đón đầu và vệt lửa ----------
-func _track(s: Sim) -> void:
-	if _tick % 12 != 0:
-		return
+# ---------- Lao bám hướng và vệt lửa ----------
+## Giai đoạn 1 luôn lao thẳng, để người chơi dụ vào cột điện. Từ giai đoạn 2 thì ngắm như Kẻ bọc thép:
+## vệt báo bám theo hướng chạy, khóa lại BOSS_LOCK giây trước khi lao.
+func _take_aim(s: Sim, to: Vector2) -> void:
+	_mark = null
+	_locked = stage == 1
 	for p in s.ps:
-		_going[p.slot] = (p.pos - _was.get(p.slot, p.pos)) / 0.2
-		_was[p.slot] = p.pos
+		if stage > 1 and p.pos == to:
+			_mark = p
+	var r := randf()
+	_lead = 1.0 if r < Tuning.ELITE_LEAD[0] else 0.5 if r < Tuning.ELITE_LEAD[0] + Tuning.ELITE_LEAD[1] else 0.0
 
-## Giai đoạn 1 luôn lao thẳng, để người chơi dụ vào cột điện.
-func _ahead(s: Sim, to: Vector2) -> Vector2:
-	if stage == 1 or randf() > Tuning.BOSS_LEAD:
-		return to
-	for p in s.ps:
-		if p.pos == to:
-			var v: Vector2 = _going.get(p.slot, Vector2.ZERO)
-			return to + v.limit_length(110.0) * (t * 0.5 + to.distance_to(pos) / Tuning.BOSS_CHARGE_SPEED)
-	return to
+func _follow(s: Sim, dt: float) -> void:
+	if _locked:
+		return
+	if t <= Tuning.BOSS_LOCK[_team] or _mark == null or not _mark.on or _mark.state != Sim.NORMAL:
+		_locked = true
+		Net.send_event(["elock", ID])
+		return
+	var to := _mark.pos + _mark.going * _lead * (t + pos.distance_to(_mark.pos) / Tuning.BOSS_CHARGE_SPEED)
+	dir = Vector2.from_angle(rotate_toward(dir.angle(), (to - pos).angle(), Tuning.BOSS_AIM_TURN * dt))
 
 func _burn(s: Sim) -> void:
 	if stage < 3 or pos.distance_to(_burnt) < Tuning.FIRE_STEP:

@@ -64,12 +64,12 @@ const GIVE_RANGE := 80.0                       # trong trận phải đứng g�
 const START_MATS := [6, 4, 2]
 
 # --- Nguyên liệu trong trận ---
-const LOOT_CHANCE := 0.17
+const LOOT_CHANCE := [0.26, 0.17, 0.17, 0.17]   # theo số người: một mình thì nhặt được nhiều hơn
 const LOOT_PILE := 3
 const LOOT_MIX := [0.45, 0.3, 0.25]
-const LOOT_MAX := 6                            # số đống zombie rơi mỗi tầng, cho mỗi người
+const LOOT_MAX := [9, 6, 6, 6]                 # số đống zombie rơi mỗi tầng, cho mỗi người
 const LOOT_ELITE := 4
-const CRATES := [2, 3, 3, 4]
+const CRATES := [3, 3, 3, 4]
 const CRATE_PILES := 3
 
 # --- Chế tạo: [PC, sắt vụn, linh kiện điện, hóa chất] ---
@@ -256,7 +256,7 @@ const THIEF_TIRED := 40.0                  # chạy lâu quá thì đuối sức
 const KNEEL_NEED := [310.0, 520.0, 680.0, 800.0]  # sát thương vào lưng để Kẻ bọc thép đỏ khuỵu
 const KNEEL_TIME := 2.4
 const KNEEL_CD := 4.0
-const RED_HITS := [2, 2, 3, 3]             # máy dập phải nghiền mấy lần
+const RED_HITS := [2, 2, 2, 3]             # máy dập phải nghiền mấy lần
 const VALVE_N := 7                         # đàn nhắm vào người vặn van
 const PAID := [40, 62, 72, 66, 28]         # số zombie được trả tiền ở mỗi tầng khi đủ 4 người
 const LAZY_GAP := 2.2                      # hết zombie dự kiến mà nhiệm vụ chưa xong thì vẫn lai rai
@@ -312,7 +312,7 @@ const WIRES := [6, 4, 4, 4]                # nối dây: số dây theo số ng�
 const NAG_AT := [0.1, 0.5]                 # đang làm nhiệm vụ: zombie quấy nhiễu tới ở hai mốc tiến độ này
 const NAG_WARN := 1.0                      # báo trước bấy nhiêu giây
 const NAG_GAP := 3.0                       # nối dây không có tiến độ, nhịp hai tới sau bấy nhiêu giây
-const NAG := {"switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "wires": [4, 6, 8, 10]}  # tổng hai nhịp, theo số người
+const NAG := {"switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "safe": [3, 4, 6, 8], "wires": [4, 6, 8, 10]}  # tổng hai nhịp, theo số người
 const MISTAKE_N := 3                       # làm sai mini game thì gây tiếng động
 const REST_HEAL := 50
 const START_PC := 60           # tiền có sẵn ở phòng nghỉ đầu tiên
@@ -358,7 +358,7 @@ const PRESS_GOAL := 4.0                        # giữ đủ bao nhiêu giây �
 const PRESS_BONUS := 30.0
 
 # --- Boss: Mutated Brute (số liệu cho 4 người, nhân với BOSS_FACTOR) ---
-const BOSS_FACTOR := [0.26, 0.55, 0.78, 1.2]
+const BOSS_FACTOR := [0.26, 0.55, 0.72, 1.05]
 const BOSS_HP := 20000.0
 const BOSS_OPEN := 12.0            # lộ lõi bao lâu
 const BOSS_FLOOR := [0.82, 0.64, 0.42]  # mức máu tối thiểu sau lộ lõi lần 1, lần 2 (giai đoạn 1) và lần 3 (giai đoạn 2)
@@ -402,7 +402,8 @@ const BOSS_WAVE_SPEED := 175.0
 const BOSS_WAVE_MAX := 225.0
 const BOSS_WAVE_DMG := 13
 const BOSS_WAVE_EVERY := 3         # cứ bấy nhiêu cú đập thì một cú có sóng
-const BOSS_LEAD := 0.6             # tỷ lệ cú lao nhắm đón đầu
+const BOSS_LOCK := [0.46, 0.4, 0.36, 0.36]  # khóa hướng trước khi lao bấy nhiêu giây, theo số người. Boss to và nhanh hơn tinh anh nên khóa sớm hơn
+const BOSS_AIM_TURN := 2.4         # vệt báo cú lao bám theo người chơi nhanh nhất bấy nhiêu radian mỗi giây
 const BOSS_CHAIN_CD := 13.0
 const BOSS_CHAIN_WARN := [0.85, 0.6, 0.95]
 const BOSS_CHAIN_RADIUS := [62.0, 62.0, 92.0]
@@ -422,6 +423,7 @@ const CRANE_DMG := 30              # người chơi đứng dưới container
 
 # --- Tiền và xưởng ---
 const PC_KILL := [5, 7, 9, 10, 10, 12, 10, 11]                     # zombie thường, nhanh, nổ
+const PAID_K := [1.6, 1.0, 1.0, 1.0]             # một mình thì nhiều zombie được trả tiền hơn
 const PC_SHARE := [1.0, 0.65, 0.43, 0.31]        # theo số người, để thu nhập mỗi người như nhau
 const TF_ROUND := [50, 60, 80, 70, 0]
 const BONUS_MAX := 40
@@ -447,6 +449,44 @@ const UPG_GUN := 0.15
 const UPG_GEN := 0.25
 const UPG_REVIVE := 0.2
 const UPG_REVIVE_HP := 15
+
+# --- Tiến trình lâu dài (design/1.0-tien-trinh.md) ---
+const PRINT_NAME := ["Shotgun", "Tiểu liên", "Súng ngắm", "Mìn", "Giáp nặng", "Balo cấp 2", "Balo cấp 3"]
+const PRINT_COST := [60, 60, 70, 35, 55, 40, 70]
+const SAFE_POOL := [[1, 3], [0, 5], [2, 4], [5, 6]]  # két ở mỗi tầng giữ bản vẽ nào, theo thứ tự
+const SAFE_WHERE := ["tầng 2", "tầng 1", "tầng 3", "tầng 1", "tầng 3", "tầng 2 hoặc 4", "tầng 4"]
+const SAFE_TIME := [4.0, 3.5, 3.5, 3.5]        # giữ phím bao lâu để mở két, theo số người
+const LEGACY_DIFF := [1.0, 1.4, 1.8]           # RP và kinh nghiệm theo độ khó
+const RP_FLOOR := [10, 12, 14, 16, 40]
+const RP_DOC := 8
+const RP_SAMPLE := 6
+const RP_SPARE := 12                           # két có bản vẽ đã biết
+const SAMPLE_PRINT := 0.25                     # tỷ lệ tinh anh rơi bản vẽ thay cho mẫu vật
+const TF_PER_RP := 5                           # sau Boss: bấy nhiêu TF đổi 1 RP
+const TF_RP_MAX := 20
+const LABS := ["Vũ khí", "Sinh tồn", "Kỹ thuật"]
+const LAB_TEXT := ["Đạn mạnh hơn 3% mỗi cấp", "Bớt 3% sát thương phải nhận, được cứu dậy thêm 8 HP mỗi cấp", "Chế tạo rẻ hơn 5%, 15% cơ hội nhặt thêm 1 nguyên liệu mỗi cấp"]
+const LAB_COST := [50, 90, 140]
+const LAB_GUN := 0.03
+const LAB_TAKEN := 0.03
+const LAB_REVIVE_HP := 8
+const LAB_CRAFT := 0.05
+const LAB_LOOT := 0.15
+const XP_FLOOR := [10, 10, 10, 10, 25]
+const XP_COST := [10, 10, 15, 15, 20, 20, 25, 25, 30, 30]  # tối đa 10 điểm, không đủ để nâng hết nên phải chọn
+const SK_MAX := 3
+const SK_K := [0.04, 0.06, 0.06, 0.07]
+const SK := ["Máu", "Thể lực", "Sức mang", "Cứu nhanh"]
+const SK_TEXT := ["Thêm 4% máu tối đa mỗi cấp", "Thêm 6% thể lực mỗi cấp", "Mang nặng thêm 6% mỗi cấp", "Cứu đồng đội nhanh hơn 7% mỗi cấp"]
+const SK_OWN := [["Khiên dày", "Dựng khiên nhanh"], ["Nạp thiết bị nhanh", "Thiết bị bền"], ["Giận lâu", "Dễ nổi giận"], ["Chạy lâu", "Hồi sức nhanh"]]
+const SK_OWN_TEXT := [["Khiên thêm 10% máu mỗi cấp", "Khiên hồi nhanh hơn 6% mỗi cấp"], ["Thiết bị nạp nhanh hơn 6% mỗi cấp", "Kẹp, mồi và choáng lâu hơn 10% mỗi cấp"], ["Cuồng nộ dài hơn 7% mỗi cấp", "Thanh cuồng nộ đầy nhanh hơn 8% mỗi cấp"], ["Adrenaline dài hơn 7% mỗi cấp", "Adrenaline hồi nhanh hơn 6% mỗi cấp"]]
+const SK_OWN_K := [[0.1, -0.06], [-0.06, 0.1], [0.07, 0.08], [0.07, -0.06]]
+const REWARD_RP := [30, 18, 13, 10]            # phần thưởng cho đội, mỗi người chọn được bấy nhiêu, theo số người
+const REWARD_XP := 20
+const KITS := ["Vốn khởi đầu", "Đồ phòng thân", "Thùng nguyên liệu"]
+const KIT_TEXT := ["Lần chơi sau bắt đầu với thêm 70 PC", "Lần chơi sau có sẵn áo giáp và 2 lựu đạn", "Lần chơi sau có thêm 10 sắt vụn, 6 linh kiện, 4 hóa chất"]
+const KIT_PC := 70
+const KIT_MATS := [10, 6, 4]
 
 # --- Phoenix Core ---
 const CORE_AFTER := 3          # xuất hiện ở phòng nghỉ sau tầng này

@@ -1,7 +1,7 @@
 class_name SaveGame
 ## File lưu của host. Một file cho phòng chơi chung, một file riêng cho chơi đơn.
 ## Người chơi được nhận ra bằng mã băm, không lưu mã danh tính thật.
-const VERSION := 5
+const VERSION := 6
 
 static func path(solo: bool) -> String:
 	return "user://save_%s%s.json" % ["solo" if solo else "team", Dev.a.get("profile", "")]
@@ -9,13 +9,25 @@ static func path(solo: bool) -> String:
 static func write(solo: bool, d: Dictionary) -> bool:
 	var o := d.duplicate(true)
 	o["v"] = VERSION
-	var tmp := path(solo) + ".tmp"
+	return put(path(solo), o)
+
+## Ghi ra file tạm rồi mới thay file cũ. keep: giữ file cũ làm bản dự phòng.
+static func put(to: String, o: Dictionary, keep := false) -> bool:
+	var tmp := to + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(o, "\t"))
 	f.close()  # ghi xong hẳn mới thay file cũ, để mất điện giữa chừng không hỏng file
-	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(path(solo))) == OK
+	if keep and FileAccess.file_exists(to):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(to), ProjectSettings.globalize_path(to + ".bak"))
+	return DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(to)) == OK
+
+static func parse(from: String) -> Dictionary:
+	var j := JSON.new()
+	if not FileAccess.file_exists(from) or j.parse(FileAccess.get_file_as_string(from)) != OK or not j.data is Dictionary:
+		return {}
+	return j.data
 
 static func erase(solo: bool) -> void:
 	if FileAccess.file_exists(path(solo)):
@@ -23,16 +35,13 @@ static func erase(solo: bool) -> void:
 
 ## Trả về {} nếu không có file, file hỏng hoặc khác phiên bản.
 static func read(solo: bool) -> Dictionary:
-	if not FileAccess.file_exists(path(solo)):
+	var r := parse(path(solo))
+	if r.is_empty():
 		return {}
-	var j := JSON.new()
-	if j.parse(FileAccess.get_file_as_string(path(solo))) != OK or not j.data is Dictionary:
-		return {}
-	var r: Dictionary = j.data
 	var next := _int(r, "next", 1, Tuning.ROUNDS, 0)
-	if not _int(r, "v", 0, 999, 0) in [1, 2, 3, 4, VERSION] or next < 2 or not r.get("players") is Array:
+	if not _int(r, "v", 0, 999, 0) in [1, 2, 3, 4, 5, VERSION] or next < 2 or not r.get("players") is Array:
 		return {}
-	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": [], "tf": _int(r, "tf", 0, 99999, 0), "upg": [0, 0, 0, 0], "store": _bag(r.get("store")), "fresh": r.get("fresh") == true, "diff": _int(r, "diff", 0, 2, 0)}
+	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": [], "tf": _int(r, "tf", 0, 99999, 0), "upg": [0, 0, 0, 0], "store": _bag(r.get("store")), "fresh": r.get("fresh") == true, "diff": _int(r, "diff", 0, 2, 0), "looted": _int(r, "looted", 0, 0xffff, 0), "sandbox": r.get("sandbox") == true, "time": _int(r, "time", 0, 999999, 0)}
 	if r.get("upg") is Array and r.upg.size() in [3, 4]:  # trước bản 0.9 chưa có kho chung
 		for i: int in r.upg.size():
 			o.upg[i] = clampi(int(r.upg[i]), 0, Tuning.UPG_COST[i].size()) if r.upg[i] is float else 0
@@ -85,6 +94,6 @@ static func _player(p: Dictionary) -> Dictionary:
 	return {"id": str(p.get("id", "")).left(24), "name": Net.clean_name(str(p.get("name", ""))),
 		"hp": _int(p, "hp", 0, 200, 100), "guns": held[0], "mags": held[1],
 		"bag": _bag(p.bag) if p.get("bag") is Array else _old_bag(p), "pack": _int(p, "pack", 0, 3, 0), "heavy": p.get("heavy") == true,
-		"kills": _int(p, "kills", 0, 60000, 0), "saves": _int(p, "saves", 0, 9999, 0), "downs": _int(p, "downs", 0, 9999, 0),
+		"kills": _int(p, "kills", 0, 60000, 0), "saves": _int(p, "saves", 0, 9999, 0), "downs": _int(p, "downs", 0, 9999, 0), "score": _int(p, "score", 0, 99999, 0),
 		"pc": _int(p, "pc", 0, 99999, 0), "vest": _int(p, "vest", 0, Tuning.VEST_HEAVY, 0),
 		"core": p.get("core") == true}

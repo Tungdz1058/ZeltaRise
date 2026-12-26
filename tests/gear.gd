@@ -29,6 +29,7 @@ func zed(s: Sim, at: Vector2, kind := 0, hp := 0) -> Sim.Z:
 	return z
 
 func _ready() -> void:
+	Net.legacy.prints.fill(1)
 	_cells()
 	_guns()
 	_swap_guns()
@@ -50,11 +51,11 @@ func _cells() -> void:
 	ok(Items.cells(b) == 2 + 3 + 2, "Số ô: chồng 10 sắt vụn, súng 3 ô, chồng 45 viên")
 	ok(Items.room(b, Items.SCRAP, 99, 8) == 19, "Chỗ trống tính cả chồng đang dở")
 	ok(Items.room(b, Items.GUN + 1, 1, 9) == 0 and Items.room(b, Items.GUN + 1, 1, 10) == 1, "Súng cần đủ 3 ô")
-	ok(Items.burden(29.9, 0) == 0 and Items.burden(30.0, 0) == 1 and Items.burden(48.0, 0) == 2 and Items.burden(60.0, 0) == 2 and Items.burden(60.1, 0) == 3, "Bốn bậc tải của Fort")
-	ok(Items.burden(35.0, 3) > Items.burden(35.0, 1) and Items.burden(35.0, 1) > Items.burden(27.0, 0), "Renna mang được ít nhất")
+	ok(Items.burden(29.9, 60.0) == 0 and Items.burden(30.0, 60.0) == 1 and Items.burden(48.0, 60.0) == 2 and Items.burden(60.0, 60.0) == 2 and Items.burden(60.1, 60.0) == 3, "Bốn bậc tải của Fort")
+	ok(Items.burden(35.0, Tuning.CARRY_KG[3]) > Items.burden(35.0, Tuning.CARRY_KG[1]) and Items.burden(35.0, Tuning.CARRY_KG[1]) > Items.burden(27.0, Tuning.CARRY_KG[0]), "Renna mang được ít nhất")
 	var s := make(4)
 	for p in s.ps:
-		ok(Items.burden(Items.weight(p.bag, p.guns, false, 0), p.chr) == 0, "%s vào trận không bị nặng" % Tuning.CHARS[p.chr])
+		ok(Items.burden(Items.weight(p.bag, p.guns, false, 0), Tuning.CARRY_KG[p.chr]) == 0, "%s vào trận không bị nặng" % Tuning.CHARS[p.chr])
 
 func _guns() -> void:
 	for g in 4:
@@ -279,9 +280,9 @@ func _loot() -> void:
 			var o := Sim.new()
 			Net.roster = [{"name": "A", "char": 0, "peer": 1}, {}, {}, {}]
 			o.setup(Net.roster, {"next": fl}, true)
-			var at: Array = o.drops.values().filter(func(d: Array) -> bool: return d[0] == Sim.D_CRATE).map(func(d: Array) -> Vector2: return d[1])
+			var at: Array = o.drops.values().filter(func(d: Array) -> bool: return d[0] in [Sim.D_CRATE, Sim.D_SAFE, Sim.D_DOC]).map(func(d: Array) -> Vector2: return d[1])
 			var dist := o.arena.flow([o.arena.starts[0]])
-			if at.size() != 2 or at.any(func(v: Vector2) -> bool: return o.arena.is_solid(v.x, v.y) or dist[o.arena.cell(v)] > 9000):
+			if at.size() != 5 or at.any(func(v: Vector2) -> bool: return o.arena.is_solid(v.x, v.y) or dist[o.arena.cell(v)] > 9000):
 				ok(false, "Tầng %d: thùng đồ đặt sai chỗ %s" % [fl, at])
 			elif t == 0:
 				ok(true, "Tầng %d: 2 thùng đồ ở chỗ tới được" % fl)

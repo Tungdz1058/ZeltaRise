@@ -19,7 +19,7 @@ func _ready() -> void:
 	add_child(cc)
 	_root = VBoxContainer.new()
 	_root.custom_minimum_size.x = 760
-	_root.add_theme_constant_override("separation", 12)
+	_root.add_theme_constant_override("separation", 8)
 	cc.add_child(_root)
 	var ver := UI.label("Phiên bản %s" % Door.version(), 16, UI.DIM)
 	ver.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
@@ -41,7 +41,7 @@ func _clear() -> void:
 		c.queue_free()
 
 func _title(sub: String) -> void:
-	var t := UI.label("ZELTARISE", 56, UI.HOT)
+	var t := UI.label("ZELTARISE", 40, UI.HOT)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_root.add_child(t)
 	var s := UI.label(sub, 18, UI.DIM)
@@ -65,7 +65,7 @@ func _cards(in_lobby: bool) -> void:
 			mine = c == Net.my_char
 		var b := Button.new()
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 176
+		b.custom_minimum_size.y = 140 if in_lobby else 116
 		var st := UI.box(UI.PANEL, Tuning.COLORS[c] if mine else UI.LINE, 3 if mine else 2)
 		for n: String in ["normal", "disabled"]:
 			b.add_theme_stylebox_override(n, st)
@@ -84,10 +84,14 @@ func _cards(in_lobby: bool) -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		var pic := UI.portrait(c)
+		var pic := UI.portrait(c, 3)
+		v.add_theme_constant_override("separation", 0)
 		pic.modulate = Color.WHITE if who != "" or not in_lobby else Color(1, 1, 1, 0.35)
 		v.add_child(pic)
-		for l: Label in [UI.label(Tuning.CHARS[c], 20, Tuning.COLORS[c]), UI.label(who if in_lobby and who != "" else ("Trống" if in_lobby else " "), 16, UI.TEXT if who != "" else UI.DIM)]:
+		var names: Array = [UI.label(Tuning.CHARS[c], 19, Tuning.COLORS[c])]
+		if in_lobby:
+			names.append(UI.label(who if who != "" else "Trống", 16, UI.TEXT if who != "" else UI.DIM))
+		for l: Label in names:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(l)
 		row.add_child(b)
@@ -171,6 +175,7 @@ func _home() -> void:
 		_say(Net.host()))
 	row2.add_child(h)
 	_root.add_child(VoteRow.new())
+	_root.add_child(_progress(true))
 	var old := SaveGame.read(true)
 	if not old.is_empty():
 		var go := UI.button("Chơi tiếp một mình (tầng %d)" % old.next)
@@ -188,13 +193,50 @@ func _home() -> void:
 	_note = UI.label("", 17, UI.RED)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.custom_minimum_size.y = 48
 	_root.add_child(_note)
 	_say(note)
+
+## Tiến trình lâu dài đang có, nút mở hết công thức để thử nghiệm và nút xóa.
+func _progress(alone: bool) -> Control:
+	var l: Legacy = Legacy.open(true) if alone else Net.legacy
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var t := UI.label(("Chơi một mình: " if alone else "Tiến trình của đội: ") + l.brief(), 16, Color("d79bff"))
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(t)
+	var all := UI.button("")
+	var show_all := func() -> void: all.text = "Mở hết công thức: %s" % ("BẬT, không nhận RP" if Net.open_all else "Tắt")
+	show_all.call()
+	all.tooltip_text = "Dùng để thử nghiệm khi chơi mới. Ván đó không nhận RP, bản vẽ và kinh nghiệm."
+	all.pressed.connect(func() -> void:
+		Net.open_all = not Net.open_all
+		Sfx.play("vote")
+		show_all.call())
+	row.add_child(all)
+	var x := UI.button("Xóa tiến trình")
+	x.disabled = l.runs == 0
+	x.pressed.connect(func() -> void:
+		if x.text != "Bấm lần nữa để xóa hẳn":
+			x.text = "Bấm lần nữa để xóa hẳn"
+			return
+		Legacy.wipe(alone)
+		if alone:
+			_keep()
+			_home()
+		else:
+			Net.legacy = Legacy.open(false)
+			_lobby())
+	row.add_child(x)
+	for b: Button in [all, x]:
+		b.custom_minimum_size.y = 36
+		b.add_theme_font_size_override("font_size", 15)
+	return row
 
 func _say(t: String, c := UI.RED) -> void:
 	if is_instance_valid(_note):
 		_note.text = t
+		_note.visible = t != ""
 		_note.add_theme_color_override("font_color", c)
 
 func _join() -> void:
@@ -226,6 +268,7 @@ func _lobby() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	if Net.is_host():
+		_root.add_child(_progress(false))
 		var ips := my_ips()
 		var radmin: bool = ips.size() > 0 and String(ips[0]).begins_with("26.")
 		var p := PanelContainer.new()

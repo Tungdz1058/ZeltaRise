@@ -9,6 +9,19 @@ const M_CORE := 8     # đang giữ Phoenix Core
 const M_PIN := 64     # bị Kẻ vồ đè (bit 4, 5 là số thiết bị)
 const M_CARRY := 128  # đang mang linh kiện
 
+# ---------- Nâng cấp nhân vật ----------
+## Thời gian hồi kỹ năng (Fort, Kenza, Renna).
+static func wait(p: Sim.P) -> float:
+	return [Tuning.SHIELD_CD, Tuning.RIG_CD, 1.0, Tuning.RUSH_CD][p.chr] * Net.legacy.trick(p.slot, p.chr, 0 if p.chr == KENZA else 1)
+
+## Cuồng nộ hoặc Adrenaline kéo dài bao lâu.
+static func span(p: Sim.P) -> float:
+	return (Tuning.RAGE_TIME if p.chr == BUCKER else Tuning.RUSH_TIME) * Net.legacy.trick(p.slot, p.chr, 0)
+
+static func _lasting(s: Sim, slot: int) -> float:
+	var p := s.get_p(slot)
+	return Net.legacy.trick(slot, KENZA, 1) if p and p.chr == KENZA else 1.0
+
 # ---------- Kích hoạt ----------
 static func use(s: Sim, slot: int, pos: Vector2, aim: float) -> void:
 	var p := s.get_p(slot)
@@ -17,29 +30,29 @@ static func use(s: Sim, slot: int, pos: Vector2, aim: float) -> void:
 	match p.chr:
 		FORT:
 			if p.cd <= 0.0:
-				p.cd = Tuning.SHIELD_CD
+				p.cd = wait(p)
 				_shield(s, p, pos, aim)
 		KENZA:
 			if p.charges > 0:
 				p.charges -= 1
 				if p.cd <= 0.0:
-					p.cd = Tuning.RIG_CD
+					p.cd = wait(p)
 				_device(s, p, pos)
 		BUCKER:
 			if p.rage >= 100.0 and p.boost <= 0.0:
 				p.rage = 0.0
-				p.boost = Tuning.RAGE_TIME
+				p.boost = span(p)
 				p.after = 0.0
 				Net.send_event(["boost", slot])
 		RENNA:
 			if p.cd <= 0.0:
-				p.cd = Tuning.RUSH_CD
-				p.boost = Tuning.RUSH_TIME
+				p.cd = wait(p)
+				p.boost = span(p)
 				p.after = 0.0
 				Net.send_event(["boost", slot])
 
 static func _shield(s: Sim, p: Sim.P, pos: Vector2, aim: float) -> void:
-	var g := _add(s, SHIELD, pos, p.slot, Tuning.SHIELD_LIFE, Tuning.SHIELD_HP)
+	var g := _add(s, SHIELD, pos, p.slot, Tuning.SHIELD_LIFE, Tuning.SHIELD_HP * Net.legacy.trick(p.slot, p.chr, 0))
 	var d := Vector2.from_angle(aim)
 	for k: float in [1.0, 0.7, 0.4, 0.0]:  # lùi lại nếu vướng tường
 		g.pos = pos + d * Tuning.SHIELD_DIST * k
@@ -58,7 +71,7 @@ static func _device(s: Sim, p: Sim.P, pos: Vector2) -> void:
 	if mine.size() >= Tuning.RIG_ACTIVE:
 		remove(s, mine[0])
 	var kind := p.rig + 1
-	var g := _add(s, kind, pos, p.slot, Tuning.DECOY_TIME if kind == DECOY else Tuning.RIG_LIFE, Tuning.DECOY_HP)
+	var g := _add(s, kind, pos, p.slot, Tuning.DECOY_TIME * _lasting(s, p.slot) if kind == DECOY else Tuning.RIG_LIFE, Tuning.DECOY_HP)
 	if kind == DECOY:
 		g.fired = true
 		g.flow = s.arena.flow([pos])
@@ -129,7 +142,7 @@ static func _player(p: Sim.P, dt: float) -> void:
 		if p.cd == 0.0 and p.chr == KENZA:
 			p.charges = mini(Tuning.RIG_CHARGES, p.charges + 1)
 			if p.charges < Tuning.RIG_CHARGES:
-				p.cd = Tuning.RIG_CD
+				p.cd = wait(p)
 	if p.boost > 0.0:
 		p.boost = maxf(0.0, p.boost - dt)
 		if p.boost == 0.0:
@@ -152,7 +165,7 @@ static func _snare(s: Sim, g: Sim.G) -> void:
 				z.slow = 0.15
 	elif g.t > Tuning.RIG_ARM and _touched(s, g, Tuning.SNARE_TRIGGER):
 		g.fired = true
-		g.life = g.t + Tuning.SNARE_TIME
+		g.life = g.t + Tuning.SNARE_TIME * _lasting(s, g.slot)
 		_credit(s, g)
 		Net.send_event(["gadfire", g.id])
 
@@ -170,7 +183,7 @@ static func _pulse(s: Sim, g: Sim.G) -> void:
 			e.jolt()
 	for z in s.zs:
 		if z.pos.distance_to(g.pos) < Tuning.PULSE_RADIUS:
-			z.stun = Tuning.PULSE_STUN
+			z.stun = Tuning.PULSE_STUN * _lasting(s, g.slot)
 			s.harm(z, Tuning.PULSE_DMG, g.slot, (z.pos - g.pos).angle(), z.pos)
 	if g.count >= Tuning.PULSE_COUNT:
 		remove(s, g)
@@ -254,19 +267,19 @@ static func dodged(p: Sim.P) -> void:
 
 static func rage(p: Sim.P, n: float) -> void:
 	if p and p.chr == BUCKER and p.boost <= 0.0 and p.after <= 0.0:
-		p.rage = minf(100.0, p.rage + n)
+		p.rage = minf(100.0, p.rage + n * Net.legacy.trick(p.slot, p.chr, 1))
 		p.rage_idle = 0.0
 
 ## Mức sẵn sàng 0..1 để vẽ ô kỹ năng.
 static func meter(p: Sim.P) -> float:
 	match p.chr:
 		FORT:
-			return 1.0 - p.cd / Tuning.SHIELD_CD
+			return 1.0 - p.cd / wait(p)
 		KENZA:
-			return 1.0 if p.charges >= Tuning.RIG_CHARGES else 1.0 - p.cd / Tuning.RIG_CD
+			return 1.0 if p.charges >= Tuning.RIG_CHARGES else 1.0 - p.cd / wait(p)
 		BUCKER:
-			return p.boost / Tuning.RAGE_TIME if p.boost > 0.0 else p.rage / 100.0
-	return p.boost / Tuning.RUSH_TIME if p.boost > 0.0 else 1.0 - p.cd / Tuning.RUSH_CD
+			return p.boost / span(p) if p.boost > 0.0 else p.rage / 100.0
+	return p.boost / span(p) if p.boost > 0.0 else 1.0 - p.cd / wait(p)
 
 static func marks(p: Sim.P) -> int:
 	return (M_BOOST if p.boost > 0.0 else 0) | (M_AFTER if p.after > 0.0 else 0) | (M_GUARD if p.guard > 0.0 else 0) | (M_CORE if p.core else 0) | (p.charges << 4) | (M_PIN if p.pin else 0) | (M_CARRY if p.carry else 0)

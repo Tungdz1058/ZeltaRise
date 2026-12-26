@@ -37,7 +37,7 @@ var _cone := PointLight2D.new()
 var crowd := 0              # số đồng đội đứng gần, để đèn không cộng dồn làm chói
 
 func _ready() -> void:
-	max_hp = Tuning.CHAR_HP[chr]
+	max_hp = Net.legacy.max_hp(slot, chr)
 	hp = max_hp
 	var sh := Sprite2D.new()
 	sh.texture = load("res://assets/img/shadow.png")
@@ -53,7 +53,7 @@ func _ready() -> void:
 	_gun.offset = Vector2(-4, -4)
 	add_child(_gun)
 	_part.texture = load("res://assets/img/items.png")
-	_part.hframes = 11
+	_part.hframes = Sim.D_KINDS
 	_part.frame = 5
 	_part.position = Vector2(0, -31)
 	add_child(_part)

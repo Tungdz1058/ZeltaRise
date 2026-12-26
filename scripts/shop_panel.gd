@@ -1,8 +1,8 @@
 class_name ShopPanel
 extends Control
-## Bảng ở phòng nghỉ: mua bán và bỏ phiếu, chế tạo, túi đồ, kho chung. Trong trận chỉ mở được túi đồ.
-enum { TRADE, CRAFT, BAG, STORE }
-const TABS := ["Mua bán, bỏ phiếu", "Chế tạo", "Túi đồ", "Kho chung"]
+## Bảng ở phòng nghỉ: mua bán và bỏ phiếu, chế tạo, túi đồ, kho chung, nghiên cứu, nâng cấp nhân vật. Trong trận chỉ mở được túi đồ.
+enum { TRADE, CRAFT, BAG, STORE, LAB, HERO }
+const TABS := ["Mua bán", "Chế tạo", "Túi đồ", "Kho chung", "Nghiên cứu", "Nhân vật"]
 const TILE := 50
 var game: Game
 var tab := TRADE
@@ -53,7 +53,8 @@ func _process(_dt: float) -> void:
 	if game.phase != Sim.REST:
 		tab = BAG
 	var me := game.mine()
-	var now := "%s %s %s %s %s %d %d %d" % [game.bank, game.bags, game.mags, game.guns, me.state, tab, pick, game.phase]
+	var l := Net.legacy
+	var now := "%s %s %s %s %s %s %s %d %d %d" % [[l.rp, l.prints, l.lab, l.gift, l.votes, l.need], l.who[Net.my_slot], game.bank, game.bags, game.mags, game.guns, me.state, tab, pick, game.phase]
 	if now != _seen:
 		_seen = now
 		_build()
@@ -92,13 +93,16 @@ func _build() -> void:
 		c.queue_free()
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
-	for t in 4:
+	for t in TABS.size():
 		if game.phase != Sim.REST and t != BAG:
 			continue
 		var bt := UI.button(TABS[t], t == tab)
+		bt.add_theme_font_size_override("font_size", 17)
+		if t == HERO and Net.legacy.spare(Net.my_slot, game.mine().chr) > 0 or t == LAB and not Net.legacy.gift and not Net.legacy.open_all:
+			bt.text += " (!)"  # còn điểm chưa cộng, hoặc chưa chọn bản vẽ miễn phí
 		bt.pressed.connect(show_tab.bind(t))
 		head.add_child(bt)
-	_next = UI.label("", 17, UI.DIM)
+	_next = UI.label("", 15, UI.DIM)
 	_next.size_flags_horizontal = SIZE_EXPAND_FILL
 	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(_next)
@@ -107,7 +111,7 @@ func _build() -> void:
 	cols.size_flags_vertical = SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 20)
 	_box.add_child(cols)
-	[_trade, _craft, _bag_tab, _store][tab].call(cols)
+	[_trade, _craft, _bag_tab, _store, _lab, _hero][tab].call(cols)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 12)
 	_box.add_child(foot)
@@ -165,16 +169,18 @@ func _col(parent: Control, t: String, icon: int) -> VBoxContainer:
 	v.add_child(h)
 	return v
 
-func _line(parent: Control, icon: int, a: String, b: String, bt: Button) -> void:
+func _line(parent: Control, icon: int, a: String, b: String, bt: Button, pic: Control = null, pad := 8) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 1, 8))
+	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 1, pad))
 	parent.add_child(p)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	p.add_child(h)
-	h.add_child(_icon(icon))
+	h.add_child(pic if pic else _icon(icon))
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	if pad < 8:
+		v.add_theme_constant_override("separation", 0)
 	v.add_child(UI.label(a, 17))
 	var d := UI.label(b, 14, UI.DIM)
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -216,7 +222,12 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 	var text: String = Tuning.GUN_TEXT[r] if r < 4 else "+%d viên" % Tuning.AMMO_CRAFT[r - 4] if r < 8 \
 			else ["Đâm và làm chậm zombie dẫm vào", "Nổ khi zombie tới gần", "Đỡ thay 100 sát thương, nặng 7 kg", "Túi thêm 5 ô (cấp %d/3)" % d.pack][r - 8]
 	var why := ""
-	if r < 4 and (r in d.guns or d.bag[Items.GUN + r] > 0):
+	var known := Net.legacy.knows(r, d.pack)
+	if not known:
+		text = "Bản vẽ ở két " + Tuning.SAFE_WHERE[Legacy.print_of(r, d.pack)]
+	if not known:
+		why = "Thiếu bản vẽ"
+	elif r < 4 and (r in d.guns or d.bag[Items.GUN + r] > 0):
 		why = "Đã có"
 	elif r in [8, 9] and d.bag[r + 1] >= Tuning.TRAP_MAX or r == 11 and d.pack >= 3 or r == 10 and d.heavy and game.my_bank()[1] >= Tuning.VEST_HEAVY:
 		why = "Tối đa"
@@ -260,6 +271,7 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 	bt.disabled = not ok
 	bt.custom_minimum_size = Vector2(92, 30)
 	bt.add_theme_font_size_override("font_size", 14)
+	p.modulate.a = 1.0 if known else 0.55
 	bt.pressed.connect(func() -> void: Net.act(["craft", r]))
 	low.add_child(bt)
 	return p
@@ -284,7 +296,7 @@ func _bag_tab(cols: Control) -> void:
 	var top: int = Tuning.VEST_HEAVY if d.heavy else Tuning.VEST_MAX
 	_slot(l, _icon(-12 if d.heavy else 1), "Giáp nặng" if d.heavy else "Áo giáp", "Còn %d/%d" % [bank[1], top] if bank[1] > 0 else "Không có", null)
 	var kg := game.load_kg()
-	var most: float = Tuning.CARRY_KG[me.chr]
+	var most: float = Net.legacy.carry(Net.my_slot, me.chr)
 	var b := game.burden()
 	var tint: Color = [UI.GREEN, Color("f0c04a"), UI.HOT, UI.RED][b]
 	_slot(l, _icon(-14), "%.1f / %d kg" % [kg, most], ["Nhẹ, không ảnh hưởng", "Hơi nặng: chậm 5%", "Nặng: chậm 10%, lăn tốn sức hơn", "QUÁ TẢI: chậm 28%, không lăn được"][b], null, tint)
@@ -419,3 +431,110 @@ func _store(cols: Control) -> void:
 		v.add_child(UI.label("%s: %d/%d ô" % ["Kho chung" if side else "Túi của bạn", Items.cells(bag), most], 20))
 		v.add_child(UI.label("Bấm để lấy về túi" if side else "Bấm để cất vào kho", 15, UI.DIM))
 		v.add_child(_tiles(bag, most, 8, func(i: int) -> void: Net.act(["item", Items.TAKE if side else Items.STORE, i])))
+
+# ---------- Nghiên cứu ----------
+func _ballot(k: int) -> Button:
+	var l := Net.legacy
+	var c := l.price(k)
+	var n: Array = l.votes.get(k, [])
+	var bt := UI.button(("%d RP   " % c if c > 0 else "Chọn   ") + "%d/%d phiếu" % [n.size(), l.need], Net.my_slot in n)
+	bt.disabled = l.rp < c
+	bt.pressed.connect(func() -> void:
+		Sfx.play("vote")
+		Net.act(["study", k]))
+	return bt
+
+func _lab(cols: Control) -> void:
+	var l := Net.legacy
+	var v := _col(cols, "Bản vẽ của đội: %d/%d" % [l.found(), Legacy.PRINTS], -13)
+	v.add_theme_constant_override("separation", 5)
+	for i in Legacy.PRINTS:
+		var bt: Button
+		if l.prints[i] > 0 or l.open_all:
+			bt = UI.button("Đã có" if l.prints[i] > 0 else "Tạm mở")
+			bt.disabled = true
+		else:
+			bt = _ballot(Legacy.PRINT + i)
+		_line(v, [0, 0, 0, -11, -12, -13, -13][i], Tuning.PRINT_NAME[i], "Két %s" % Tuning.SAFE_WHERE[i], bt, _gun_pic(i + 1, 60) if i < 3 else null, 5)
+	var r := _col(cols, "Điểm nghiên cứu: %d RP" % l.rp, 7)
+	if l.open_all:
+		r.add_child(_note_box("Đang chơi thử nghiệm: mọi công thức đều mở, đổi lại không nhận RP, bản vẽ và kinh nghiệm."))
+	elif not l.gift:
+		r.add_child(UI.label("Cả đội chọn miễn phí một bản vẽ súng", 17, UI.HOT))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		r.add_child(row)
+		for g in 3:
+			var box := VBoxContainer.new()
+			box.size_flags_horizontal = SIZE_EXPAND_FILL
+			row.add_child(box)
+			box.add_child(_gun_pic(g + 1, 90))
+			var nm := UI.label(Tuning.PRINT_NAME[g], 15)
+			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(nm)
+			if l.price(g) == 0:
+				var bt := _ballot(g)
+				bt.add_theme_font_size_override("font_size", 14)
+				box.add_child(bt)
+	for b in 3:
+		var lv: int = l.lab[b]
+		var bt: Button
+		if l.price(Legacy.LAB + b) < 0:
+			bt = UI.button("Tối đa")
+			bt.disabled = true
+		else:
+			bt = _ballot(Legacy.LAB + b)
+			bt.disabled = bt.disabled or l.open_all
+		_line(r, [3, 5, -14][b], "%s  (cấp %d/%d)" % [Tuning.LABS[b], lv, Tuning.LAB_COST.size()], Tuning.LAB_TEXT[b], bt)
+	r.add_child(_note_box("RP có từ xong tầng, tài liệu giấu trong tầng, mẫu vật của tinh anh và Boss. Giữ lại kể cả khi cả đội gục."))
+
+func _note_box(t: String) -> Label:
+	var n := UI.label(t, 15, UI.DIM)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return n
+
+# ---------- Nâng cấp nhân vật ----------
+func _hero(cols: Control) -> void:
+	var l := Net.legacy
+	var chr := game.mine().chr
+	var slot := Net.my_slot
+	var own: Dictionary = l.who[slot]
+	if own.is_empty():
+		return
+	var left := l.spare(slot, chr)
+	var next := Legacy.to_next(own.xp)
+	var a := VBoxContainer.new()
+	a.size_flags_horizontal = SIZE_EXPAND_FILL
+	a.add_theme_constant_override("separation", 8)
+	cols.add_child(a)
+	a.add_child(UI.label("%s: còn %d điểm" % [Tuning.CHARS[chr], left], 22, Tuning.COLORS[chr]))
+	for k in 4:
+		_skill_row(a, k, Tuning.SK[k], Tuning.SK_TEXT[k], own.skill[chr][k], left)
+	var b := VBoxContainer.new()
+	b.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.add_theme_constant_override("separation", 8)
+	cols.add_child(b)
+	b.add_child(UI.label("Riêng cho %s" % Tuning.SKILLS[chr], 22))
+	for k in 2:
+		_skill_row(b, Legacy.FIRST + k, Tuning.SK_OWN[chr][k], Tuning.SK_OWN_TEXT[chr][k], own.skill[chr][Legacy.FIRST + k], left)
+	b.add_child(UI.label("Máu %d   Thể lực %d   Sức mang %d kg" % [l.max_hp(slot, chr), l.stamina(slot, chr), l.carry(slot, chr)], 17, UI.GREEN))
+	b.add_child(_note_box(("Còn %d kinh nghiệm nữa thì có thêm 1 điểm." % next if next > 0 else "Đã có đủ %d điểm, mức tối đa." % Tuning.XP_COST.size()) + " Mỗi tầng xong được 10, hạ Boss được 25, độ khó cao được nhiều hơn."))
+	b.add_child(_note_box("Bốn nhân vật dùng chung số điểm nhưng chia riêng, nên đổi nhân vật không mất gì."))
+	var back := UI.button("Lấy lại hết điểm để chia lại")
+	back.disabled = own.skill[chr].max() == 0
+	back.pressed.connect(func() -> void: Net.act(["train", -1]))
+	b.add_child(back)
+
+func _skill_row(parent: Control, k: int, t: String, text: String, lv: int, left: int) -> void:
+	var bt := UI.button("Tối đa" if lv >= Tuning.SK_MAX else "Nâng", lv < Tuning.SK_MAX and left > 0)
+	bt.disabled = lv >= Tuning.SK_MAX or left < 1
+	bt.pressed.connect(func() -> void:
+		Sfx.play("upgrade")
+		Net.act(["train", k]))
+	var pic: TextureRect = null
+	if k >= Legacy.FIRST:  # hình của chính kỹ năng đó
+		var a := AtlasTexture.new()
+		a.atlas = load("res://assets/img/skills.png")
+		a.region = Rect2([0, 1, 4, 5][game.mine().chr] * a.atlas.get_height(), 0, a.atlas.get_height(), a.atlas.get_height())
+		pic = _pic(a, Vector2(40, 40))
+	_line(parent, [0, 7, -14, 5, 0, 0][k], "%s  (cấp %d/%d)" % [t, lv, Tuning.SK_MAX], text, bt, pic)

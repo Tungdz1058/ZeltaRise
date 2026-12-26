@@ -97,8 +97,11 @@ class Warns extends Node2D:
 	var waves: Array = []  # sóng xung kích: [tâm, bán kính]
 	func wave(at: Vector2) -> void:
 		waves.append([at, 24.0])
-	func follow(elites: Dictionary) -> void:
+	func follow(elites: Dictionary, boss: BruteView) -> void:
 		for w: Array in list:
+			if w[5] == Brute.ID and boss and not w[6] and boss.state == Brute.AIM:
+				w[1] = boss.position
+				w[2] = Vector2.from_angle(boss.ang) * w[2].length()
 			if w[5] >= 0 and elites.has(w[5]):
 				var e: EliteView = elites[w[5]]
 				w[1] = e.position

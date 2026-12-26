@@ -22,6 +22,8 @@ var _toast_t := 0.0
 var _link := ""
 var _panel: Control
 var _shown := -1
+var _kept: VBoxContainer
+var _seen := ""
 var _kbs := 0.0
 var _kb_t := 0.0
 var _dim := ColorRect.new()  # màn hình tối đi khi thang máy chạy
@@ -92,6 +94,8 @@ func _process(dt: float) -> void:
 	if want != _shown:
 		_shown = want
 		_open_panel(want)
+	if want in [Sim.WIPE, Sim.WIN]:
+		_fill_kept()
 	_c.queue_redraw()
 
 func toggle_menu() -> void:
@@ -138,7 +142,7 @@ func _draw_hud() -> void:
 	var y := s.y - 34
 	_bar(Rect2(28, y - 40, 260, 22), me.hp / float(me.max_hp), UI.GREEN if me.hp > me.max_hp * 0.35 else UI.RED)
 	_txt(Vector2(36, y - 23), "HP %d/%d" % [me.hp, me.max_hp], 16, UI.TEXT)
-	_bar(Rect2(28, y - 8, 260, 9), game.stamina / Tuning.CHAR_STAMINA[me.chr], Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
+	_bar(Rect2(28, y - 8, 260, 9), game.stamina / game.max_stamina(), Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
 	_c.draw_texture_rect_region(_items, Rect2(302, y - 46, 42, 42), Rect2(14, 0, 14, 14))
 	_txt(Vector2(350, y - 16), "x%d" % me.medkits, 24, UI.TEXT if me.medkits > 0 else UI.RED)
 	if me.marks & Skills.M_CORE:
@@ -231,6 +235,11 @@ func _draw_hud() -> void:
 		line = _cellar_line(s)
 	for w: EliteView in game.elites.values():
 		_pointer(w.position, s, UI.RED, "Bọc thép")
+	for d: Sprite2D in game.drops.values():
+		if d.frame == Sim.D_SAFE and game.phase == Sim.PLAY and d.position.distance_to(game.pos) < 460.0:
+			_pointer(d.position, s, Color("7be0ff"), "Két")
+		elif d.frame > Sim.D_SAFE:
+			_pointer(d.position, s, Color("d79bff"), "Bản vẽ" if d.frame == Sim.D_PRINT else "Mẫu vật")
 	_txt(Vector2(0, 38), head, 24, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_txt(Vector2(0, 64), line, 18, UI.GREEN if ready else UI.HOT if defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# Trái trên: đồng đội
@@ -452,6 +461,10 @@ func _prompts(me: Actor, s: Vector2) -> void:
 				"crate":
 					t = "Bấm %s để mở thùng đồ" % Settings.key_name("use")
 					c = Color("f0c04a")
+				"safe":
+					t = "%s và đứng yên để mở két. Tiếng khoan kéo zombie tới" % _use_text()
+					prog = maxf(0.01, game.safe_k)
+					c = Color("7be0ff")
 				"shop":
 					t = "Bấm %s để mua đồ, chế tạo và nâng cấp" % Settings.key_name("use")
 					c = UI.HOT
@@ -681,6 +694,50 @@ func _puzzle(m: Mini, s: Vector2) -> void:
 		_txt(o + Vector2(232, 97), "Máy %d%%" % int(game.gen.frac * 100), 16, Color("6ff2d0"))
 		_txt(o + Vector2(310, 97), "Đang sửa" if m.inside() else "Ngừng sửa", 15, UI.GREEN if m.inside() else UI.RED)
 
+## Phần được giữ lại sau lần chơi, và ba phần thưởng sau Boss. Vẽ lại mỗi khi tiến trình đổi.
+func _fill_kept() -> void:
+	var l := Net.legacy
+	var now := "%s %s %s %s %s" % [l.haul, l.took, l.rp, l.found(), l.secs]
+	if now == _seen:
+		return
+	_seen = now
+	for c in _kept.get_children():
+		_kept.remove_child(c)
+		c.queue_free()
+	_kept.add_child(UI.label("Thời gian chơi: %d phút %02d giây" % [l.secs / 60, l.secs % 60], 16, UI.DIM))
+	if l.open_all:
+		_kept.add_child(UI.label("Ván thử nghiệm: không nhận RP, bản vẽ và kinh nghiệm.", 17, UI.DIM))
+		return
+	_kept.add_child(UI.label("Giữ lại cho lần sau: %d/%d bản vẽ, %d RP (lần này được %d RP)" % [l.found(), Legacy.PRINTS, l.rp, l.haul], 17, Color("d79bff")))
+	if game.phase != Sim.WIN or not l.took.has(Net.my_slot):
+		return
+	var mine: int = l.took[Net.my_slot]
+	_kept.add_child(UI.label("Chọn một phần thưởng" if mine < 0 else "Bạn đã chọn", 20, UI.HOT))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_kept.add_child(row)
+	var kit: int = l.offer[Net.my_slot]
+	var list := [["Cho cả đội", "+%d RP" % Tuning.REWARD_RP[clampi(l.offer.size() - 1, 0, 3)]],
+		["Cho riêng bạn", "+%d kinh nghiệm nâng cấp nhân vật" % Tuning.REWARD_XP], [Tuning.KITS[kit], Tuning.KIT_TEXT[kit]]]
+	for k in 3:
+		var b := UI.button("", k == mine)
+		b.custom_minimum_size = Vector2(230, 92)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = mine >= 0 and k != mine
+		b.pressed.connect(func() -> void:
+			Sfx.play("vote")
+			Net.act(["reward", k]))
+		var box := VBoxContainer.new()
+		box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(box)
+		var ink := Color("1a120b") if k == mine else UI.TEXT if mine < 0 else UI.DIM
+		box.add_child(UI.label(list[k][0], 18, ink))
+		var t := UI.label(list[k][1], 14, ink if k == mine else UI.DIM)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(t)
+		row.add_child(b)
+
 func _use_text() -> String:
 	return ("Bấm %s" if Settings.v.use_toggle else "Giữ %s") % Settings.key_name("use")
 
@@ -694,26 +751,30 @@ func _open_panel(kind: int) -> void:
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_panel)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.96), UI.LINE, 2, 28))
+	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.96), UI.LINE, 2, 28 if kind == 9 else 18))
 	_panel.add_child(frame)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size.x = 480
-	v.add_theme_constant_override("separation", 12)
+	v.custom_minimum_size.x = 480 if kind == 9 else 720
+	v.add_theme_constant_override("separation", 12 if kind == 9 else 7)
 	frame.add_child(v)
 	var ttl: String = {Sim.WIPE: "CẢ ĐỘI ĐÃ GỤC", Sim.WIN: "QUA KHU VỰC!", 9: "Menu"}[kind]
-	v.add_child(UI.label(ttl, 38, UI.RED if kind == Sim.WIPE else UI.HOT))
+	v.add_child(UI.label(ttl, 38 if kind == 9 else 30, UI.RED if kind == Sim.WIPE else UI.HOT))
 	if kind != 9:
-		v.add_child(UI.label("Dừng ở tầng %d/%d" % [game.round_no, Tuning.ROUNDS] if kind == Sim.WIPE else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS, 18, UI.DIM))
+		v.add_child(UI.label(("Dừng ở tầng %d/%d" % [game.round_no, Tuning.ROUNDS] if kind == Sim.WIPE else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS) + ", mức %s" % Tuning.DIFFS[game.diff], 18, UI.DIM))
 		var g := GridContainer.new()
-		g.columns = 4
+		g.columns = 5
 		g.add_theme_constant_override("h_separation", 34)
 		v.add_child(g)
-		for h: String in ["Người chơi", "Hạ zombie", "Cứu đồng đội", "Bị gục"]:
+		for h: String in ["Người chơi", "Hạ zombie", "Cứu đồng đội", "Bị gục", "Đóng góp"]:
 			g.add_child(UI.label(h, 16, UI.DIM))
 		for r: Array in game.stats:
 			g.add_child(UI.label(game.nm(r[0]), 19, Tuning.COLORS[game.actors[r[0]].chr] if game.actors.has(r[0]) else UI.TEXT))
-			for k in [1, 2, 3]:
+			for k in [1, 2, 3, 4]:
 				g.add_child(UI.label(str(r[k]), 19))
+		_kept = VBoxContainer.new()
+		_kept.add_theme_constant_override("separation", 8)
+		v.add_child(_kept)
+		_seen = ""
 		if kind == Sim.WIPE or kind == Sim.WIN:
 			v.add_child(UI.label("Bầu độ khó cho lần chơi lại", 17, UI.DIM))
 			v.add_child(VoteRow.new())

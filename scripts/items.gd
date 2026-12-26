@@ -51,8 +51,8 @@ static func weight(bag: Array, guns: Array, heavy: bool, vest: int) -> float:
 	return kg + (Tuning.VEST_KG[1 if heavy else 0] if vest > 0 else 0.0)
 
 ## Bậc tải: 0 nhẹ, 1 hơi nặng, 2 nặng, 3 quá tải.
-static func burden(kg: float, chr: int) -> int:
-	var k: float = kg / Tuning.CARRY_KG[chr]
+static func burden(kg: float, most: float) -> int:
+	var k := kg / most
 	return 0 if k < Tuning.LOAD_AT[0] else 1 if k < Tuning.LOAD_AT[1] else 2 if k <= Tuning.LOAD_AT[2] else 3
 
 ## Công thức r: 0-3 súng, 4-7 đạn, 8 bẫy gai, 9 mìn, 10 giáp nặng, 11 balo cấp tiếp theo.
@@ -61,6 +61,10 @@ static func cost(r: int, chr: int, pack: int) -> Array:
 	if chr == Skills.KENZA:
 		for i in 4:
 			c[i] = ceili(c[i] * Tuning.KENZA_CRAFT)
+	var lab: int = Net.legacy.lab[Legacy.CRAFT]
+	if lab > 0:
+		for i in 4:
+			c[i] = roundi(c[i] * (1.0 - Tuning.LAB_CRAFT * lab))
 	return c
 
 ## Một dòng để dò lỗi lệch túi giữa host và máy khách.

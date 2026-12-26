@@ -1,6 +1,6 @@
-# ZeltaRise 0.9.1
+# ZeltaRise 1.0.0
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 0.9.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.0.0**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -26,7 +26,7 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 | Space hoặc Shift | Né. Không trúng đòn ở 2/3 đầu cú lăn, lăn liên tiếp tốn thêm thể lực |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
-| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, nhận Phoenix Core, sửa máy khi chơi một mình |
+| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, mở két, nhận Phoenix Core, sửa máy khi chơi một mình |
 | Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo, mở thùng đồ. Bấm liên tục để thoát khi bị Kẻ vồ đè hoặc bị móc xích |
 | 1, 2 hoặc lăn chuột | Đổi súng |
 | 3 | Đặt bẫy gai |
@@ -64,7 +64,7 @@ Phòng nghỉ (không tính giờ) → thang máy → tầng chiến đấu → 
 
 - **Thang máy** chỉ chạy khi mọi người đều đứng vào, kể cả người đang mất kết nối. Nếu bạn đó không vào lại được nữa, host đóng phòng rồi **Chơi tiếp** từ file lưu với những người còn lại.
 - **Máy phát điện bị phá:** về phòng nghỉ trước đó, tiền được hoàn lại.
-- **Cả đội gục hết:** chơi lại từ đầu Region.
+- **Cả đội gục hết:** chơi lại từ đầu Region, nhưng giữ bản vẽ, RP và nâng cấp nhân vật.
 - Phòng nghỉ sau tầng 3 có 1 **Phoenix Core**. Người giữ nó được tự hồi sinh một lần với 35% HP, nên cả đội hãy bàn ai giữ.
 
 ## Chơi phối hợp
@@ -83,7 +83,7 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 
 - Người mang đi chậm, không bắn và không lăn được. Bấm E để ném cho đồng đội theo hướng chuột.
 - Ở bàn máy: bấm E để khớp, rồi giữ E để hàn. Làm 3 lần, mỗi lần kéo một đàn tới.
-- **Kẻ bọc thép đỏ** chỉ chết vì máy dập: 3 lần, đội 1 hoặc 2 người thì 2 lần. Đứng ở nút phía xa để nó đi qua ô máy dập. Những người còn lại bắn vào lưng cho nó khuỵu xuống ngay trong ô.
+- **Kẻ bọc thép đỏ** chỉ chết vì máy dập: 2 lần, đội 4 người thì 3 lần. Đứng ở nút phía xa để nó đi qua ô máy dập. Những người còn lại bắn vào lưng cho nó khuỵu xuống ngay trong ô.
 
 ## Kẻ bọc thép
 
@@ -115,7 +115,7 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 |---|---|---|
 | Nhảy bổ vào người đứng xa nhất | 1, 2, 3 | Thấy vòng đỏ dưới chân thì chạy ra. Chơi một mình thì giai đoạn 2 không có |
 | Sóng xung kích | 2, 3 | Lăn xuyên qua vòng sóng, hoặc nấp sau khiên của Fort |
-| Lao đón đầu | 2, 3 | Đổi hướng ngay khi dải đỏ hiện ra |
+| Lao bám hướng | 2, 3 | Dải đỏ bám theo hướng bạn chạy. Chờ nháy trắng rồi mới đổi hướng hoặc lăn. Giai đoạn 1 nó vẫn lao thẳng để bạn dụ vào cột |
 | Ba cú đập liền, cú cuối rộng | 3 | Lùi ra, rồi bắn lúc nó mệt 2 giây |
 | Vệt lửa sau cú lao | 3 | Đứng sát mép sân để lửa không cắt ngang giữa sân |
 
@@ -191,12 +191,74 @@ Bấm B ở phòng nghỉ, hoặc tới bàn chế tạo bấm E.
 
 Mỗi phòng nghỉ, mỗi người chế được tối đa 2 gói đạn. Kenza tốn ít hơn 20% và rã đồ được nhiều hơn. Kho chung cho cả đội lấy và cất, 20 ô lúc đầu.
 
+## Bản vẽ, nghiên cứu và nâng cấp nhân vật
+
+Những thứ này **giữ lại sau mỗi lần chơi, kể cả khi cả đội gục**. Tiền, súng, đồ và TF thì về lại từ đầu.
+
+Tiến trình chơi một mình và chơi nhóm **tách riêng**. Tạo phòng là cả đội bắt đầu tiến trình của đội, nằm trên máy host.
+
+### Bản vẽ
+
+Có sẵn: súng trường, mọi loại đạn, bẫy gai, balo cấp 1. Bảy thứ còn lại cần bản vẽ:
+
+| Bản vẽ | Ở két | Hoặc mua bằng RP |
+|---|---|---|
+| Tiểu liên | Tầng 1 | 60 |
+| Mìn | Tầng 1, sau Tiểu liên | 35 |
+| Shotgun | Tầng 2 | 60 |
+| Balo cấp 2 | Tầng 2 hoặc 4 | 40 |
+| Súng ngắm | Tầng 3 | 70 |
+| Giáp nặng | Tầng 3, sau Súng ngắm | 55 |
+| Balo cấp 3 | Tầng 4 | 70 |
+
+- **Lần đầu chơi**, mở trang Nghiên cứu (phím B) để cả đội chọn miễn phí một trong ba khẩu súng.
+- **Két khóa** có ở tầng 1 tới 4, ánh sáng xanh, tới gần thì có mũi tên chỉ. Đứng yên giữ E khoảng 4 giây. Tiếng khoan kéo zombie tới hai nhịp. Bỏ dở thì tiến độ còn nguyên. Xong tầng thì két không mở được nữa, nên hãy mở trước.
+- Đã có hết bản vẽ của két đó thì két cho 12 RP.
+- Tinh anh đầu tiên ở mỗi tầng rơi mẫu vật, đôi khi là một bản vẽ còn thiếu.
+
+### RP và nghiên cứu
+
+| Nguồn RP | Được |
+|---|---|
+| Xong tầng 1, 2, 3, 4, hạ Boss | 10, 12, 14, 16, 40 |
+| Tập tài liệu giấu trong mỗi tầng | 8 |
+| Mẫu vật của tinh anh | 6 |
+| TF còn lại khi hạ Boss | 5 TF đổi 1 RP, tối đa 20 RP |
+
+Mức Khó nhân 1,4, Ác mộng nhân 1,8 cho phần xong tầng và Boss. RP dùng chung, muốn tiêu phải đủ phiếu. Ba nhánh, mỗi nhánh 3 cấp giá 50, 90, 140 RP:
+
+- **Vũ khí:** đạn mạnh hơn 3% mỗi cấp.
+- **Sinh tồn:** bớt 3% sát thương phải nhận, được cứu dậy thêm 8 HP mỗi cấp.
+- **Kỹ thuật:** chế tạo rẻ hơn 5%, thêm 15% cơ hội nhặt dư 1 nguyên liệu mỗi cấp.
+
+### Nâng cấp nhân vật
+
+Mỗi tầng xong cho 10 kinh nghiệm, hạ Boss cho 25. Đủ thì có điểm, tối đa 10 điểm. Có 6 nâng cấp, mỗi cái 3 cấp, nên phải chọn. Lấy lại điểm để chia lại miễn phí ở phòng nghỉ. Bốn nhân vật dùng chung số điểm nhưng chia riêng.
+
+| | Riêng cho kỹ năng |
+|---|---|
+| Fort | Khiên thêm máu, khiên hồi nhanh |
+| Kenza | Nạp thiết bị nhanh, thiết bị có tác dụng lâu hơn |
+| Bucker | Cuồng nộ lâu hơn, đầy thanh nhanh hơn |
+| Renna | Adrenaline lâu hơn, hồi nhanh hơn |
+
+Chung cho cả bốn: máu, thể lực, sức mang, cứu nhanh.
+
+### Sau khi hạ Boss
+
+Mỗi người chọn một trong ba: RP cho cả đội, kinh nghiệm cho riêng mình, hoặc một gói đồ cho lần chơi sau. Quên chọn thì nhận kinh nghiệm.
+
+### Thử nghiệm
+
+Nút **Mở hết công thức** ở menu và phòng chờ: lần chơi mới đó có đủ mọi công thức nhưng không nhận RP, bản vẽ và kinh nghiệm. Nút **Xóa tiến trình** (bấm hai lần) để bắt đầu lại từ số không.
+
 ## Lưu và chơi tiếp
 
 Game tự lưu trên máy host khi xong tầng và khi bước vào phòng nghỉ. Muốn chơi tiếp: host bấm **Tạo phòng**, chờ mọi người vào, rồi bấm **Chơi tiếp tầng ...**. Thoát giữa tầng thì trở lại phòng nghỉ trước tầng đó.
 
 - Phải cùng một người làm host, vì file lưu nằm trên máy host.
 - Đổi nhân vật được, đồ vẫn đi theo người chơi.
+- Tiến trình lâu dài nằm ở `progress_solo.json` và `progress_team.json`, có bản dự phòng `.bak`.
 - Trên Windows, file lưu nằm ở `%APPDATA%\Godot\app_userdata\ZeltaRise`.
 
 ## Zombie
@@ -236,6 +298,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/items.gd` | Số ô, trọng lượng, công thức, giá bán |
 | `scripts/gear.gd` | Túi đồ, đổi súng, chế tạo, bẫy, kho chung, chỉ chạy trên máy host |
 | `scripts/save_game.gd` | Đọc và ghi file lưu |
+| `scripts/legacy.gd` | Tiến trình lâu dài: bản vẽ, RP, nâng cấp nhân vật, phần thưởng sau Boss |
 | `scripts/skills.gd` | Luật kỹ năng và thiết bị, chỉ chạy trên máy host |
 | `scripts/settings.gd` | Cài đặt và phím bấm |
 | `scripts/door.gd` | Kiểm tra phiên bản khi vào phòng. Không đổi các hàm trong file này |
@@ -250,7 +313,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 
