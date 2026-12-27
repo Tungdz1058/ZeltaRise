@@ -110,5 +110,12 @@ func gen_hp() -> float:
 func revive_time() -> float:
 	return Tuning.REVIVE_TIME * (1.0 - Tuning.UPG_REVIVE * upg[MEDIC])
 
+## Tự dùng Medkit: mất bao lâu và hồi bao nhiêu.
+func heal_time(down := false) -> float:
+	return (Tuning.SELF_TIME if down else Tuning.HEAL_TIME) * (1.0 - Tuning.UPG_REVIVE * upg[MEDIC])
+
+func heal_hp() -> int:
+	return Tuning.HEAL_HP + Tuning.UPG_REVIVE_HP * upg[MEDIC]
+
 func revive_hp() -> int:
 	return Tuning.REVIVE_HP + Tuning.UPG_REVIVE_HP * upg[MEDIC] + Tuning.LAB_REVIVE_HP * Net.legacy.lab[Legacy.SURVIVE]

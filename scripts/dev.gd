@@ -19,6 +19,8 @@ func _ready() -> void:
 	Engine.physics_ticks_per_second = int(60 * num("speed", 1.0))  # giữ nguyên bước 1/60 giây, không thì đạn nhảy qua zombie
 	Engine.max_physics_steps_per_frame = 32
 	Engine.time_scale = num("speed", 1.0)  # chạy nhanh khi đo độ khó, chỉ dùng cho chơi đơn
+	if has("fps"):  # chạy nhiều trận song song thì giảm khung hình
+		Engine.max_fps = int(num("fps"))
 	if has("quit"):
 		get_tree().create_timer(num("quit")).timeout.connect(get_tree().quit)
 	if has("shots"):  # --shots=/duong/dan/a --at=3,8

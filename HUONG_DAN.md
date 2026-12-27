@@ -1,6 +1,6 @@
-# ZeltaRise 1.1.1
+# ZeltaRise 1.1.2
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.2**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -41,7 +41,8 @@ Mỗi cảnh chỉ chiếu một lần cho mỗi tiến trình (một mình và 
 | Space hoặc Shift | Né. Không trúng đòn ở 2/3 đầu cú lăn, lăn liên tiếp tốn thêm thể lực |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
-| Giữ E | Cứu đồng đội (cần Medkit, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, mở két, nhận Phoenix Core, sửa máy khi chơi một mình |
+| **Giữ F** | **Dùng Medkit để tự hồi 60 HP, mất 2 giây.** Vẫn đi chậm được, không bắn được. Trúng đòn thì khựng lại, chưa xong thì không mất Medkit |
+| Giữ E | Cứu đồng đội (4 giây, tay không, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, mở két, nhận Phoenix Core, sửa máy khi chơi một mình |
 | Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo, mở thùng đồ. Bấm liên tục để thoát khi bị Kẻ Vồ đè hoặc bị móc xích |
 | 1, 2 hoặc lăn chuột | Đổi súng |
 | 3 | Đặt bẫy gai |
@@ -79,8 +80,8 @@ Phòng nghỉ (không tính giờ) → thang máy → tầng chiến đấu → 
 | 5. Trạm biến áp | Hạ Boss | Xem phần Boss |
 
 - **Thang máy** chỉ chạy khi mọi người đều đứng vào, kể cả người đang mất kết nối. Nếu bạn đó không vào lại được nữa, host đóng phòng rồi **Chơi tiếp** từ file lưu với những người còn lại.
-- **Máy phát điện bị phá:** về phòng nghỉ trước đó, tiền được hoàn lại.
-- **Cả đội gục hết:** chơi lại từ đầu Region, nhưng giữ bản vẽ, RP và nâng cấp nhân vật.
+- **Cả đội gục hết, hoặc máy phát điện bị phá:** chơi lại đúng tầng đó. Cả đội về phòng nghỉ ngay trước tầng, đầy máu, đồ và tiền như lúc bước vào tầng, ai cũng có ít nhất 1 Medkit. Tiền và đồ nhặt trong lượt thua thì mất. Bản vẽ, tài liệu và mẫu vật đã lấy thì giữ.
+- Trên màn hình thua, host bấm **Chơi lại tầng này** hoặc **Chơi lại từ đầu khu vực**. Muốn đổi độ khó thì cả đội bầu ngay ở đó.
 - Phòng nghỉ sau tầng 3 có 1 **Phoenix Core**. Người giữ nó được tự hồi sinh một lần với 35% HP, nên cả đội hãy bàn ai giữ.
 
 ## Chơi phối hợp
@@ -153,7 +154,9 @@ Khi gạt cầu dao, hàn, vặn van hay nối dây, zombie sẽ chui lên gần
 
 ## Áp lực từ MC
 
-Cứ 30 giây mà cả đội gần như không mất máu thì Mister V thả thêm zombie, tối đa 3 mức mỗi tầng. Đã tăng thì giữ tới hết tầng. Mỗi mức thưởng thêm 6 TF khi xong tầng. Ô "Áp lực" ở góc trái trên cho biết đang ở mức mấy.
+Cứ 40 giây mà cả đội gần như không mất máu thì Mister V thả thêm khoảng 12% zombie, tối đa 2 mức mỗi tầng. Đã tăng thì giữ tới hết tầng. Mỗi mức thưởng thêm 9 TF khi xong tầng.
+
+Các đàn lớn (còi hú, lấy linh kiện, hàn...) nối nhau chứ không đè lên nhau: đang quá đông thì đàn sau phải chờ. Dọn xong một đàn lớn thì được nghỉ khoảng 7 giây, tranh thủ hồi máu và làm nhiệm vụ. Ô "Áp lực" ở góc trái trên cho biết đang ở mức mấy.
 
 ## Súng
 
@@ -162,7 +165,7 @@ Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn,
 | Súng | Băng / dự trữ | Dùng khi |
 |---|---|---|
 | Súng trường | 30 / 180 | Mọi lúc |
-| Shotgun | 5 / 25 | Bị vây sát, hoặc có người bị Kẻ Vồ đè. Nạp từng viên, càng xa càng yếu, quá 9 ô sàn thì đạn không tới. Yếu trước giáp |
+| Shotgun | 5 / 25 | Bị vây sát, hoặc có người bị Kẻ Vồ đè. Nạp từng viên, càng xa càng yếu, quá 9 ô sàn thì đạn không tới. Bắn sát thì hạ Kẻ mặc giáp vụn trong 1 phát, yếu trước Kẻ Bọc Giáp |
 | Tiểu liên | 40 / 280 | Vừa chạy vừa bắn, hộ tống đồng đội. Yếu trước giáp |
 | Súng ngắm | 5 / 15 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ Bọc Giáp, lõi Boss |
 
@@ -209,7 +212,7 @@ Mỗi phòng nghỉ, mỗi người chế được tối đa 2 gói đạn. Kenz
 
 ## Bản vẽ, nghiên cứu và nâng cấp nhân vật
 
-Những thứ này **giữ lại sau mỗi lần chơi, kể cả khi cả đội gục**. Tiền, súng, đồ và TF thì về lại từ đầu.
+Những thứ này **giữ lại sau mỗi lần chơi, kể cả khi cả đội gục**. Tiền, súng, đồ và TF thì chỉ về lại từ đầu khi chơi lại từ đầu khu vực.
 
 Tiến trình chơi một mình và chơi nhóm **tách riêng**. Tạo phòng là cả đội bắt đầu tiến trình của đội, nằm trên máy host.
 
@@ -288,7 +291,7 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 | Nổ | 2 | Bắn từ xa để nổ lan cả bầy. Nó phồng lên và nhấp nháy là sắp nổ |
 | Tha đồ | 2 | Ôm bảng mạch chạy trốn, không đánh lại. Chặn hai đầu mà bắn |
 | Nhả tơ | 2 | Trúng tơ thì đi chậm và không lăn được 3 giây. Bắn nó trước khi đàn tới |
-| Mặc giáp vụn | 1 | Mỗi viên đạn bị trừ 8 sát thương. Dùng súng trường, súng ngắm, lựu đạn, bẫy. Shotgun và Tiểu liên rất yếu trước nó |
+| Mặc giáp vụn | 1 | Mỗi viên đạn bị trừ 8 sát thương, riêng Shotgun chỉ trừ 4. Dùng súng ngắm, Shotgun ở tầm gần, súng trường, lựu đạn. Tiểu liên rất yếu trước nó |
 | Bọc giáp | 2 | Vòng cung sáng dưới chân là mặt giáp. Bắn vào phía vạch đỏ, nhất là lúc nó choáng sau cú lao |
 
 ## Độ khó
@@ -296,10 +299,10 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 | Mức | Zombie | Tiền | Phòng nghỉ |
 |---|---|---|---|
 | Thường | Như thiết kế | x1 | Medkit chung |
-| Khó | Đông hơn 25%, đánh nhanh hơn | x1,2 | Thêm 1 món |
-| Ác mộng | Đông hơn 45%, nhiều zombie đặc biệt, thêm Kẻ Bọc Giáp | x1,35 | Thêm 2 món |
+| Khó | Đông hơn 18%, đánh nhanh và đau hơn | x1,2 | Thêm 1 món |
+| Ác mộng | Đông hơn 25%, nhiều zombie đặc biệt, thêm Kẻ Bọc Giáp | x1,35 | Thêm 2 món |
 
-Độ khó giữ nguyên hết Region. Cả đội gục hết thì được bầu lại.
+Độ khó giữ nguyên hết Region. Cả đội gục hết thì được bầu lại ngay trước khi chơi lại tầng.
 
 ## Sửa game
 

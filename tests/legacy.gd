@@ -367,4 +367,4 @@ func _money() -> void:
 	for k: int in [1, 4]:
 		var s := make(k)
 		paid.append(s.pay_left)
-	ok(paid[0] == roundi(Tuning.PAID[0] * Tuning.PLAYER_FACTOR[0] * 1.6) and paid[1] == 60, "Một mình có nhiều zombie được trả tiền hơn, đội 4 người giữ nguyên (%s)" % str(paid))
+	ok(paid[0] == roundi(Tuning.PAID[0] * Tuning.PAY_FACTOR[0] * 1.6) and paid[1] == 60, "Một mình có nhiều zombie được trả tiền hơn, đội 4 người giữ nguyên (%s)" % str(paid))

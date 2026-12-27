@@ -287,7 +287,7 @@ func _char_taken(c: int) -> bool:
 func _push_roster() -> void:
 	var pub: Array = []
 	for r: Dictionary in roster:
-		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "rig": r.rig, "vote": r.get("vote", 0), "peer": r.peer})
+		pub.append({} if r.is_empty() else {"name": r.name, "char": r.char, "rig": r.get("rig", 0), "vote": r.get("vote", 0), "peer": r.peer})
 	for id in peers():
 		_roster.rpc_id(id, pub)
 	roster_changed.emit()
@@ -377,6 +377,23 @@ func _set_vote(s: int, d: int) -> void:
 func elected() -> int:
 	var n := votes()
 	return n.find(n.max())
+
+## Cả đội gục: phiếu độ khó bắt đầu lại từ mức đang chơi, để không ai bầu gì thì độ khó giữ nguyên.
+func keep_votes(d: int) -> void:
+	if solo:
+		my_vote = d
+	for r: Dictionary in roster:
+		if not r.is_empty():
+			r.vote = d
+	_push_roster()
+
+## Host bấm chơi lại tầng vừa thua. Độ khó theo phiếu.
+func retry() -> void:
+	if mode != HOST or sim == null or sim.phase != Sim.WIPE:
+		return
+	var from := sim.again()
+	from.diff = elected()
+	start_game(from)
 
 func votes() -> Array:
 	var n := [0, 0, 0]

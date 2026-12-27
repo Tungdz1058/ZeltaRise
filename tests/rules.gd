@@ -51,6 +51,56 @@ func hit(s: Sim, p: Sim.P) -> void:
 	p.grace = 0.0
 	s._hurt(p, 999)
 
+## Tự dùng Medkit để hồi máu.
+func _heal(s: Sim, p: Sim.P) -> void:
+	p.medkits = 2
+	p.hp = 20
+	p.flags = Sim.F_HEAL | Sim.F_MOVE
+	run(s, 1.0)
+	ok(p.hp == 20 and p.medkits == 2 and p.prog > 0.4, "Đang dùng Medkit: vẫn đi được, chưa mất Medkit")
+	p.grace = 0.0
+	s._hurt(p, 5)
+	var at := p.prog
+	run(s, 0.4)
+	ok(is_equal_approx(p.prog, at) and p.medkits == 2, "Trúng đòn thì khựng lại, không mất Medkit và tiến độ")
+	run(s, 1.4)
+	ok(p.hp == 15 + Tuning.HEAL_HP and p.medkits == 1, "Dùng xong: hồi %d HP, mất 1 Medkit" % Tuning.HEAL_HP)
+	run(s, 3.0)
+	ok(p.medkits == 1, "Vẫn giữ phím thì không dùng luôn Medkit thứ hai")
+	p.flags = 0
+	run(s, 0.1)
+	p.flags = Sim.F_HEAL
+	run(s, 1.0)
+	p.flags = 0
+	run(s, 0.1)
+	ok(p.prog == 0.0 and p.medkits == 1, "Nhả phím giữa chừng: làm lại từ đầu, không mất Medkit")
+	p.hp = p.max_hp
+	p.flags = Sim.F_HEAL
+	run(s, 3.0)
+	ok(p.medkits == 1, "Máu đầy thì không dùng Medkit")
+
+## Cả đội gục ở tầng nào thì chơi lại tầng đó.
+func _again() -> void:
+	Net.host(true)
+	for i in 2:
+		Net.roster[i] = {"name": "P%d" % i, "char": i, "rig": 0, "vote": 0, "peer": i + 1, "id": "w%d" % i}
+	Net.sim = Sim.new()
+	Net.sim.setup(Net.roster, {"next": 4, "diff": 1, "tf": 70, "players": [{"id": "w0", "name": "P0", "hp": 40, "bag": Items.empty(), "pack": 0, "heavy": false, "guns": [0, -1], "mags": [9, 0], "kills": 3, "saves": 0, "downs": 1, "core": false, "pc": 55}]}, true)
+	var s := Net.sim
+	s.ps[0].pc = 999.0
+	s.ps[0].bag[0] = 50
+	for p in s.ps:
+		hit(s, p)
+	ok(s.phase == Sim.WIPE and Net.elected() == 1, "Cả đội gục ở tầng 4: phiếu độ khó giữ mức đang chơi")
+	Net.retry()
+	await get_tree().process_frame
+	var r := Net.sim
+	ok(r != s and r.phase == Sim.REST and r.round_no == 3 and r.diff == 1 and r.bank.tf == 70, "Chơi lại: về phòng nghỉ trước tầng 4, cùng độ khó")
+	ok(r.ps[0].hp == r.ps[0].max_hp and r.ps[0].medkits == 1 and int(r.ps[0].pc) == 55 and r.ps[0].bag[0] == 0, "Đầy máu, có ít nhất 1 Medkit, đồ và tiền như lúc bước vào tầng")
+	Net.retry()
+	ok(Net.sim == r, "Chưa thua thì không chơi lại được")
+	Net.sim = null
+
 func clear(s: Sim) -> void:
 	s.to_spawn = 0
 	s.zs.clear()
@@ -64,16 +114,14 @@ func _ready() -> void:
 	ok(a.state == Sim.DOWNED, "Hết HP thì Downed")
 	b.flags = Sim.F_USE
 	b.medkits = 0
-	run(s, 4)
-	ok(a.state == Sim.DOWNED, "Không có Medkit thì không cứu được")
-	b.medkits = 1
-	run(s, 1.5)
+	run(s, 2.5)
 	b.grace = 0.0
 	s._hurt(b, 5)
 	run(s, 0.1)
-	ok(a.prog == 0.0 and b.medkits == 1, "Trúng đòn khi đang cứu: hủy tiến độ, không mất Medkit")
-	run(s, 3.7)
-	ok(a.state == Sim.NORMAL and a.hp == Tuning.REVIVE_HP and b.medkits == 0, "Cứu xong: đứng dậy với %d HP, mất 1 Medkit" % Tuning.REVIVE_HP)
+	ok(a.prog == 0.0, "Trúng đòn khi đang cứu: hủy tiến độ")
+	run(s, 4.7)
+	ok(a.state == Sim.NORMAL and a.hp == Tuning.REVIVE_HP , "Cứu bằng tay không: đứng dậy với %d HP, không cần Medkit" % Tuning.REVIVE_HP)
+	_heal(s, b)
 	b.flags = 0
 	hit(s, a)
 	ok(absf(a.bleed - 22.0) < 0.1, "Gục lần 2: thời gian chờ còn 22 giây")
@@ -87,8 +135,8 @@ func _ready() -> void:
 	for p in s.ps:
 		hit(s, p)
 	ok(s.phase == Sim.WIPE, "Cả đội gục: thua")
+	await _again()
 	s = make(4)
-	ok(s.round_no == 1 and s.ps[0].medkits == 1, "Chơi lại từ tầng 1, mỗi người 1 Medkit")
 	s.set_connected(2, false)
 	hit(s, s.ps[2])
 	ok(s.ps[2].state == Sim.NORMAL, "Người rớt mạng không bị đánh")
@@ -108,8 +156,8 @@ func _ready() -> void:
 	hit(s, s.ps[0])
 	ok(s.phase == Sim.PLAY, "Chơi một mình, còn Medkit: chưa thua")
 	s.ps[0].flags = Sim.F_USE
-	run(s, 3.1)
-	ok(s.ps[0].state == Sim.NORMAL and s.ps[0].medkits == 0, "Chơi một mình: tự dùng Medkit")
+	run(s, Tuning.SELF_TIME + 0.1)
+	ok(s.ps[0].state == Sim.NORMAL and s.ps[0].medkits == 0, "Chơi một mình: gục thì dùng Medkit tự đứng dậy")
 	hit(s, s.ps[0])
 	ok(s.phase == Sim.WIPE, "Chơi một mình, hết Medkit: thua")
 	await _lift()

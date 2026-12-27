@@ -742,7 +742,7 @@ func _warm(s: Sim, i: int, at: Vector2, dt: float) -> void:
 		_burst[i] += 1
 		s.rush_from(_burst[i], roundi(n * Tuning.BURST_PART / Tuning.WARM_BURSTS), at)
 	_pour_t -= dt
-	if _pour_t <= 0.0 and s.zs.size() < Tuning.MAX_Z:
+	if _pour_t <= 0.0 and s.zs.size() < s.room():
 		_pour_t = need / (n * (1.0 - Tuning.BURST_PART)) * (1.0 if on else 1.6)
 		s._spawn_at_gate(-1, true)
 	if warm[i] >= 1.0:

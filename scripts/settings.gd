@@ -10,14 +10,14 @@ const DEFAULTS := {
 const CROSS := [Color("fff4d0"), Color("7bff9b"), Color("5fe1ff"), Color("ff6bd6"), Color("ffe14a")]
 const ACTIONS := {
 	"up": "Đi lên", "down": "Đi xuống", "left": "Sang trái", "right": "Sang phải",
-	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "skill": "Kỹ năng", "use": "Cứu đồng đội",
+	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "skill": "Kỹ năng", "use": "Cứu đồng đội", "heal": "Dùng Medkit",
 	"nade": "Ném lựu đạn", "shop": "Mở xưởng",
 	"gun1": "Súng thứ nhất", "gun2": "Súng thứ hai", "spike": "Đặt bẫy gai", "mine": "Đặt mìn", "bag": "Mở túi đồ",
 }
 const KEYS := {
 	"up": "k%d" % KEY_W, "down": "k%d" % KEY_S, "left": "k%d" % KEY_A, "right": "k%d" % KEY_D,
 	"shoot": "m%d" % MOUSE_BUTTON_LEFT, "reload": "k%d" % KEY_R, "dodge": "k%d" % KEY_SPACE,
-	"skill": "k%d" % KEY_Q, "use": "k%d" % KEY_E,
+	"skill": "k%d" % KEY_Q, "use": "k%d" % KEY_E, "heal": "k%d" % KEY_F,
 	"nade": "k%d" % KEY_G, "shop": "k%d" % KEY_B,
 	"gun1": "k%d" % KEY_1, "gun2": "k%d" % KEY_2, "spike": "k%d" % KEY_3, "mine": "k%d" % KEY_4, "bag": "k%d" % KEY_TAB,
 }
@@ -48,6 +48,11 @@ func read() -> void:
 	for a: String in KEYS:
 		var x := str(c.get_value("keys", a, KEYS[a]))
 		keys[a] = x if to_event(x) else KEYS[a]
+	if not c.has_section_key("keys", "heal"):  # phím mới của bản 1.1.2: phím mặc định đã bị gán cho việc khác thì lấy phím còn trống
+		for k: int in [KEY_F, KEY_H, KEY_C, KEY_X, KEY_V, KEY_T]:
+			keys.heal = "k%d" % k
+			if keys.values().count(keys.heal) == 1:
+				break
 
 func write() -> void:
 	var c := ConfigFile.new()

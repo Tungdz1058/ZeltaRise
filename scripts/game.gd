@@ -83,6 +83,8 @@ var reload_t := 0.0
 var cool := 0.0
 var kick := 0.0
 var using := false
+var healing := false       # đang tự dùng Medkit
+var _healed_t := 0.0
 var cast_t := 0.0          # đang đặt thiết bị
 var skill_lock := 0.0
 var shake := 0.0
@@ -356,6 +358,9 @@ func _physics_process(dt: float) -> void:
 		Net.sim.step(dt)
 
 func _process(dt: float) -> void:
+	if Dev.has("lean"):  # đo độ khó hàng loạt: không vẽ gì để đỡ tốn máy
+		visible = false
+		hud.visible = false
 	dt = minf(dt, 0.05)
 	if mine() == null:
 		return
@@ -396,6 +401,8 @@ func _process(dt: float) -> void:
 			f |= Sim.F_ROLL
 		if using:
 			f |= Sim.F_USE
+		if healing:
+			f |= Sim.F_HEAL
 		if vel.length() > 5.0:
 			f |= Sim.F_MOVE
 		if cool > 0.0:
@@ -422,11 +429,13 @@ func _process(dt: float) -> void:
 
 func read_input() -> Dictionary:
 	if bot:
-		return bot.think()
+		var o := bot.think()
+		o.heal = bot.wants_heal(o)
+		return o
 	var gun := pos + Vector2(0, -9)
 	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
-		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
+		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "heal": _heal_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
 
 ## Muốn cầm khẩu nào: 0, 1, hoặc -1 là không đổi. Đang chơi mini game thì phím số dành cho nó.
 var _wheel := false
@@ -453,13 +462,38 @@ func _use_key() -> bool:
 		_use_on = false
 	return _use_on
 
+## Dùng Medkit cho mình. Theo cùng cài đặt giữ phím hay bấm một lần với phím cứu.
+var _heal_on := false
+func _heal_key() -> bool:
+	if not Settings.v.use_toggle:
+		return Input.is_action_pressed("heal")
+	if Input.is_action_just_pressed("heal"):
+		_heal_on = not _heal_on
+	if not can_heal() or Input.is_action_just_pressed("shoot"):
+		_heal_on = false
+	return _heal_on
+
+func can_heal() -> bool:
+	var a := mine()
+	return a.state == Sim.NORMAL and a.medkits > 0 and a.hp < a.max_hp
+
 func _control(dt: float) -> void:
 	var a := mine()
 	var i := read_input()
 	var live := phase <= Sim.REST and not hud.menu_open and hud.shop == null and story == null
 	if not live:
-		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "tap": false, "skill": false, "nade": false, "gun": -1, "trap": -1}
+		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "heal": false, "tap": false, "skill": false, "nade": false, "gun": -1, "trap": -1}
 	using = i.use
+	if i.heal and not healing and _healed_t <= 0.0 and mine().state == Sim.NORMAL and not can_heal() and _empty_t <= 0.0 and phase <= Sim.REST:
+		_empty_t = 1.2
+		hud.toast("Hết Medkit" if mine().medkits == 0 else "Máu đang đầy")
+	healing = i.heal and can_heal() and hooked < 0 and _healed_t <= 0.0
+	_healed_t = maxf(0.0, _healed_t - dt) if i.heal else 0.0
+	if healing:  # đang băng bó thì không bắn được
+		i.shoot = false
+		i.nade = false
+		i.skill = false
+		i.trap = -1
 	_tap_lock -= dt
 	_play(i, dt)
 	cool -= dt
@@ -519,6 +553,7 @@ func _control(dt: float) -> void:
 		sp *= Tuning.CARRY_SPEED[clampi(online() - 1, 0, 3)] if hauling else 1.0
 		sp *= Tuning.WEB_SLOW if web_t > 0.0 else 1.0
 		sp *= 0.3 if cast_t > 0.0 else 1.0
+		sp *= Tuning.HEAL_MOVE if healing else 1.0
 		sp *= Tuning.LOAD_SPEED[load]
 		sp *= (Tuning.G_MOVE[guns[gi]] if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
 		vel = vel.lerp(i.move * (0.0 if busy else sp), minf(1.0, dt * 16.0))
@@ -803,7 +838,7 @@ func use_target() -> String:
 	var a := mine()
 	if a.state != Sim.NORMAL:
 		return ""
-	if _helping() and a.medkits > 0:
+	if _helping():
 		return "help"
 	if not a.marks & Skills.M_CORE:
 		for s: Sprite2D in drops.values():
@@ -1230,7 +1265,7 @@ func _clear_zombies(c: Color) -> void:
 		_drop_zv(id)
 
 func _on_event(e: Array) -> void:
-	if e[0] in ["bzap", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush", "nag", "hype", "elock", "rp", "print", "lab"]:
+	if e[0] in ["bzap", "mend", "revive", "down", "bcrack", "bopen", "power", "bheal", "bstage", "cdrop", "bdead", "bcrash", "needle", "steady", "switch", "siren", "call", "part", "fit", "code", "wire", "elite", "edead", "pressed", "wave", "over", "vented", "blown", "pin", "free", "ambush", "offer", "cage", "lostgear", "toss", "kneel", "powered", "lull", "online", "web", "bolt", "dive", "note", "ehook", "eloose", "ecut", "ehowl", "ehush", "erally", "erage", "bleap", "bwave", "btired", "rush", "nag", "hype", "elock", "rp", "print", "lab"]:
 		Dev.say("%s %s hp=%.2f" % [e[0], str(e.slice(1)), boss.hp if boss else 0.0])
 	match e[0]:
 		"shot":
@@ -1735,6 +1770,12 @@ func _on_event(e: Array) -> void:
 				mag = Tuning.G_MAG[guns[gi]]
 				cam.position = pos
 			hud.feed("%s đã trở lại" % nm(e[1]), UI.GREEN)
+		"mend":
+			hud.feed("%s dùng Medkit: +%d HP" % [nm(e[1]), e[2]], UI.GREEN)
+			if e[1] == Net.my_slot:
+				_healed_t = 99.0  # nhả phím rồi mới dùng tiếp
+				_heal_on = false
+				Sfx.play("revive")
 		"phase":
 			phase = e[1]
 			round_no = e[2]
@@ -1745,7 +1786,7 @@ func _on_event(e: Array) -> void:
 				Sim.PLAY:
 					_announce()
 				Sim.LOST:
-					hud.banner("MÁY PHÁT ĐIỆN BỊ PHÁ", "Về phòng nghỉ để mua lại đồ và thử lại")
+					hud.banner("MÁY PHÁT ĐIỆN BỊ PHÁ", "Về phòng nghỉ, đầy máu, mua lại đồ rồi thử lại")
 					fx.boom(Arena.GEN)
 					shake = 8.0
 					Sfx.play("genlost")
@@ -1755,6 +1796,7 @@ func _on_event(e: Array) -> void:
 						hud.feed("Đã lưu tiến trình", UI.DIM)
 					Sfx.play("clear")
 				Sim.WIPE:
+					Net.my_vote = diff  # phiếu bắt đầu lại từ mức đang chơi
 					Sfx.play("lose")
 				Sim.WIN:
 					Sfx.play("clear")
@@ -1807,6 +1849,8 @@ func _perf(dt: float) -> void:
 		Dev.say("perf zombies=%d gen=%d process_max=%.1fms fps=%d ping=%d sim=%.2fms out=%.0fKB/s" % [zv.size(), Net.sim.gen.hp if Net.sim and Net.sim.gen else 0.0, _pmax, Engine.get_frames_per_second(), Net.ping_ms(), Net.sim.step_ms if Net.sim else 0.0, hud._kbs])
 		Dev.say("legacy rp=%d %s lab=%s xp=%s hp=%s" % [Net.legacy.rp, Net.legacy.prints, Net.legacy.lab, Net.legacy.who.map(func(d: Dictionary) -> int: return d.get("xp", -1)), actors.values().map(func(a: Actor) -> int: return a.max_hp)])
 		Dev.say("gear %d %s pend=%d %s" % [Net.my_slot, Items.brief(guns, mags, my_bag().bag), pend.size(), " ".join(Net.sim.ps.map(func(p: Sim.P) -> String: return "| %d %s" % [p.slot, Items.brief(p.guns, p.mags, p.bag)])) if Net.sim else ""])
+		if Net.sim and Net.sim.zs.size() in [1, 2]:
+			Dev.say("last %s me=%s" % [Net.sim.zs.map(func(z: Sim.Z) -> String: return "#%d k%d hp%d st%d %s stun%.1f" % [z.id, z.kind, z.hp, z.state, z.pos.round(), z.stun]), pos.round()])
 		if Net.sim and Net.sim.elites.size() > 0:
 			Dev.say("elites %s me=%s safe=%.2f" % [Net.sim.elites.map(func(e: Elite) -> String: return "%d hp=%d st=%d t=%.1f %s" % [e.id, e.hp, e.state, e.t, e.pos]), pos, safe_k])
 		_pt = 0.0

@@ -86,7 +86,7 @@ func _lost() -> void:
 	await get_tree().process_frame
 	var r := Net.sim
 	ok(r != s and r.phase == Sim.REST and r.round_no == 2 and r.arena.floor_no == 0, "Về phòng nghỉ trước tầng đó")
-	ok(r.ps[0].medkits == 3 and r.ps[0].hp == 77 and int(r.ps[0].pc) == 90, "HP, Medkit và tiền trở về như lúc bước vào phòng nghỉ")
+	ok(r.ps[0].medkits == 3 and r.ps[0].hp == r.ps[0].max_hp and int(r.ps[0].pc) == 90, "Đầy máu, Medkit và tiền trở về như lúc bước vào phòng nghỉ")
 	ok(r.ps[1].state == Sim.NORMAL, "Người bị loại trong tầng thua được chơi lại")
 	board(r)
 	run(r, Tuning.LIFT_TIME + 0.1)
@@ -180,7 +180,7 @@ func _save() -> void:
 		p.medkits = 0
 		p.core = false
 		hit(r, p)
-	ok(r.phase == Sim.WIPE and SaveGame.read(true).is_empty(), "Cả đội gục hết: xóa file lưu, chơi lại từ đầu Region")
+	ok(r.phase == Sim.WIPE and SaveGame.read(true).get("next") == 2, "Cả đội gục hết: vẫn còn file lưu ở tầng đang chơi")
 	for bad_text: String in ["", "{", "[]", "{\"v\":1}", "{\"v\":1,\"next\":\"x\",\"players\":[]}", "{\"v\":99,\"next\":3,\"players\":[{}]}"]:
 		var f := FileAccess.open(SaveGame.path(true), FileAccess.WRITE)
 		f.store_string(bad_text)

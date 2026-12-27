@@ -207,7 +207,7 @@ func hear(s: Sim, e: Array) -> void:
 		"bstage":
 			chain(["T5-09"] if e[1] == 2 else ["T5-12", "T5-13"], 0.8)
 		"hype":
-			say("CV-%02d" % (8 + e[1]))
+			say("CV-09" if e[1] == 1 else ["CV-10", "CV-11"].pick_random())
 		"down":
 			var p := s.get_p(e[1])
 			again("CG-%02d" % (1 + p.chr))

@@ -172,6 +172,11 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([Vector2(-5, y - 5), Vector2(5, y - 5), Vector2(5, y - 1), Vector2(0, y + 5), Vector2(-5, y - 1)]), c)
 		draw_rect(Rect2(-1, y - 4, 2, 4), Color("101218"))
 		draw_rect(Rect2(-1, y + 1, 2, 2), Color("101218"))
+	if state == 0 and prog > 0.0:  # đang dùng Medkit
+		draw_arc(Vector2(0, -36), 6, -PI / 2, -PI / 2 + TAU, 24, Color(0, 0, 0, 0.6), 3.5)
+		draw_arc(Vector2(0, -36), 6, -PI / 2, -PI / 2 + TAU * prog, 24, UI.GREEN, 2.5)
+		draw_rect(Rect2(-1, -39, 2, 6), Color.WHITE)
+		draw_rect(Rect2(-3, -37, 6, 2), Color.WHITE)
 	if cast > 0.0:
 		draw_arc(Vector2(0, -30), 5, -PI / 2, -PI / 2 + TAU * cast, 20, Tuning.COLORS[chr], 2.0)
 

@@ -9,6 +9,7 @@ const F_USE := 2
 const F_MOVE := 4
 const F_SHOOT := 8
 const F_RELOAD := 16
+const F_HEAL := 32    # đang giữ phím dùng Medkit cho mình
 const F_DUTY := 64     # đang làm nhiệm vụ, do host đặt
 const CELL := 16.0
 const D_MAT := 7       # đồ rơi 7, 8, 9: đống nguyên liệu
@@ -72,7 +73,8 @@ class P:
 			stir = true
 	var bleed := 0.0
 	var times_down := 0
-	var prog := 0.0       # tiến độ được cứu
+	var prog := 0.0       # tiến độ được cứu, hoặc tiến độ dùng Medkit khi còn đứng
+	var healed := false   # vừa hồi máu xong, phải nhả phím mới dùng tiếp Medkit khác
 	var grace := 0.0
 	var jolt := 0.0       # vừa trúng đòn: ngắt sơ cứu
 	var epoch := 0        # tăng mỗi lần host dời vị trí, để bỏ gói vị trí cũ
@@ -126,6 +128,9 @@ class Z:
 	var leap := Vector2.ZERO
 	var prey: P           # người đang bị đè
 	var held := 0.0
+	var rut := Vector2.INF  # đứng quanh một chỗ từ lúc nào, để gỡ con bị kẹt trong góc
+	var rut_t := 0.0
+	var ruts := 0
 	var free := false     # zombie quấy nhiễu: hạ không được tiền và nguyên liệu
 
 class B:
@@ -188,6 +193,8 @@ var loot_left := 0           # zombie còn rơi được mấy đống nguyên l
 var phase := PLAY
 var round_no := 1
 var to_spawn := 0
+var breath := 0.0            # vừa dọn xong đàn lớn: còn được nghỉ bao lâu
+var _horde := 0             # đàn đang đánh đã có bao nhiêu con
 var alive_cap := 0
 var rest := 0.0              # LOST: còn bao lâu thì về phòng nghỉ
 var lift_t := 0.0            # mọi người đã đứng trong thang máy bao lâu
@@ -453,9 +460,13 @@ func crowd() -> float:
 func mood() -> float:
 	return 1.0 + Tuning.HYPE_K[clampi(round_no - 1, 0, 4)] * hype
 
+## Đông tới mức này thì đàn sau phải chờ, để các đàn nối nhau chứ không đè lên nhau.
+func room() -> int:
+	return mini(Tuning.MAX_Z, maxi(Tuning.HORDE_MIN, roundi(alive_cap * mood() * Tuning.HORDE_CAP)))
+
 ## Khán giả chán khi đội gần như không mất máu. Xét máu đã mất, không xét máu còn lại, nên giữ máu thấp không giúp gì.
 func _audience(dt: float) -> void:
-	if hype >= Tuning.HYPE_MAX or job and (job.plain or job.lull > 0.0):
+	if hype >= Tuning.HYPE_MAX or breath > 0.0 or job and (job.plain or job.lull > 0.0):
 		return
 	_hype_t += dt
 	if _hype_t < Tuning.HYPE_EVERY:
@@ -786,7 +797,7 @@ func step(dt: float) -> void:
 		rest -= dt
 		if rest <= 0.0:
 			riding = true
-			Net.start_game.call_deferred(check)
+			Net.start_game.call_deferred(again())
 	if _tick % 3 == 0 and not Net.solo:
 		_send()
 	step_ms = lerpf(step_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
@@ -801,14 +812,17 @@ func _players(dt: float) -> void:
 		p.going = p.going.lerp(((p.pos - p.was) / dt).limit_length(130.0), 0.1)
 		p.was = p.pos
 	for p in ps:
+		if p.state == NORMAL and p.on:
+			_mend(p, dt)
 		if p.state != DOWNED or not p.on:
 			continue
 		var by := _rescuer(p)
 		if by:
-			p.prog += dt / bank.revive_time() / (1.0 - Tuning.SK_K[Legacy.RESCUE] * Net.legacy.lv(by.slot, by.chr, Legacy.RESCUE))
+			p.prog += dt / (bank.heal_time(true) if by == p else bank.revive_time()) / (1.0 - Tuning.SK_K[Legacy.RESCUE] * Net.legacy.lv(by.slot, by.chr, Legacy.RESCUE))
 			if p.prog >= 1.0:
-				by.medkits -= 1
-				if by != p:
+				if by == p:
+					by.medkits -= 1
+				else:
 					by.saves += 1
 					by.work += Tuning.WORK_SAVE
 				p.state = NORMAL
@@ -825,6 +839,25 @@ func _players(dt: float) -> void:
 			p.state = OUT
 			Net.send_event(["out", p.slot])
 			_check_wipe()
+
+## Giữ phím dùng Medkit để tự hồi máu. Trúng đòn thì khựng lại, lăn hoặc nhả phím thì phải làm lại từ đầu, chưa xong thì chưa mất Medkit.
+func _mend(p: P, dt: float) -> void:
+	if not p.flags & F_HEAL:
+		p.healed = false
+	if not p.flags & F_HEAL or p.healed or p.flags & F_ROLL or p.pin or p.hook or p.medkits == 0 or p.hp >= p.max_hp:
+		p.prog = 0.0
+		return
+	if p.jolt > 0.0:
+		return
+	p.prog += dt / bank.heal_time()
+	if p.prog >= 1.0:
+		p.prog = 0.0
+		p.healed = true
+		p.medkits -= 1
+		bank.dirty = true
+		var was := p.hp
+		p.hp = mini(p.max_hp, p.hp + bank.heal_hp())
+		Net.send_event(["mend", p.slot, p.hp - was])
 
 func _phoenix(p: P) -> void:
 	p.core = false
@@ -845,7 +878,7 @@ func _repair(dt: float) -> void:
 		if p.on and p.state == NORMAL and p.jolt <= 0.0 and p.flags & F_USE and not p.flags & (F_MOVE | F_ROLL) \
 				and arena.gen_dist(p.pos) < 2.4:
 			var d := _nearest_down(p)
-			if d == null or p.medkits == 0 or d.pos.distance_to(p.pos) >= Tuning.REVIVE_RANGE:
+			if d == null or d.pos.distance_to(p.pos) >= Tuning.REVIVE_RANGE:
 				var add: float = Tuning.FIX_RATE * dt * by_team(Tuning.FIX_K) * (Tuning.FIX_KENZA if p.chr == Skills.KENZA else 1.0)
 				if online() >= Tuning.PRESS_FROM:  # máy người chơi chỉ báo "đang sửa" khi kim áp suất ở vùng xanh
 					add *= Tuning.PRESS_FIX
@@ -862,7 +895,7 @@ func _rescuer(d: P) -> P:
 	if online() == 1:  # chơi một mình: tự dùng Medkit
 		return d if d.medkits > 0 and d.flags & F_USE else null
 	for p in ps:
-		if p != d and p.on and p.state == NORMAL and p.medkits > 0 and p.jolt <= 0.0 \
+		if p != d and p.on and p.state == NORMAL and p.jolt <= 0.0 \
 				and p.flags & F_USE and not p.flags & (F_MOVE | F_ROLL) and p.pos.distance_to(d.pos) < Tuning.REVIVE_RANGE:
 			if _nearest_down(p) == d:
 				return p
@@ -927,8 +960,18 @@ func _check_wipe() -> void:
 	phase = WIPE
 	Net.legacy.secs = int(clock_s)
 	Net.legacy.push()
-	Net.erase_progress()
+	Net.keep_votes(diff)
 	Net.send_event(["phase", phase, round_no, stats()])
+
+## Thua tầng này thì về phòng nghỉ trước nó: đồ và tiền như lúc bước vào tầng, đầy máu, ai cũng có ít nhất 1 Medkit.
+## Những gì kiếm được trong lượt thua không còn, trừ bản vẽ, tài liệu và mẫu vật đã ghi vào tiến trình.
+func again() -> Dictionary:
+	var o: Dictionary = check.duplicate(true) if check.has("players") else snapshot_for(round_no)
+	o.next = round_no
+	for d: Dictionary in o.players:
+		d.hp = 999
+		d.bag[Items.MEDKIT] = maxi(1, d.bag[Items.MEDKIT])
+	return o
 
 func _bullets(dt: float) -> void:
 	var keep: Array[B] = []
@@ -998,7 +1041,7 @@ func _hit(z: Z, b: B) -> void:
 	if b.gun == Items.SHOTGUN and z.prey:  # hất Kẻ Vồ khỏi người đang bị đè
 		_release(z, true)
 	Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
-	harm(z, maxi(1, _power(b) - Tuning.PLATE) if z.kind == 7 else _power(b), b.slot, b.vel.angle(), b.pos)
+	harm(z, maxi(1, _power(b) - Tuning.PLATE[b.gun]) if z.kind == 7 else _power(b), b.slot, b.vel.angle(), b.pos)
 
 ## Mọi sát thương lên zombie đi qua đây. slot = -1 nghĩa là không ai được tính.
 func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2) -> void:
@@ -1108,7 +1151,7 @@ func burn(at: Vector2) -> void:
 func _hit_gen(dmg: float) -> void:
 	if not gen_on or phase != PLAY:
 		return
-	gen.hp -= dmg * by_team(Tuning.GEN_TAKEN_K)
+	gen.hp -= dmg * by_team(Tuning.GEN_TAKEN_K) * Tuning.DIFF_GEN[diff]
 	if gen.hp <= 0.0:
 		gen.hp = 0.0
 		phase = LOST
@@ -1245,6 +1288,8 @@ func _zombies(dt: float) -> void:
 		if z.state == WALK:
 			if (_tick + z.id) % 5 == 0:
 				_think(z, foes)
+			if (_tick + z.id) % 30 == 0:
+				_unjam(z)
 			_walk(z, dt)
 		elif z.t <= 0.0:
 			if z.state == WINDUP:
@@ -1253,6 +1298,29 @@ func _zombies(dt: float) -> void:
 				z.state = WALK
 				_think(z, foes)  # chọn lại mục tiêu sau mỗi đòn
 		_push(z, dt)
+
+## Con bị hất vào góc, không đi nổi: nhấc ra chỗ trống gần nhất, vẫn kẹt thì cho chui lên từ cửa khác.
+## Không có việc này thì tầng 4 có thể còn đúng một con không ai với tới.
+func _unjam(z: Z) -> void:
+	if z.pos.distance_to(z.rut) > 6.0 or z.kind == 5 or z.lure or z.slow > 0.0 or z.foe == null or z.foe.pos.distance_to(z.pos) < 60.0 \
+			or z.kind in [3, 6] and arena.sees(z.pos, z.foe.pos):  # hai loại bắn xa thì đứng yên là chuyện thường
+		z.rut = z.pos
+		z.rut_t = 0.0
+		return
+	z.rut_t += 0.5
+	if z.rut_t < 3.0:
+		return
+	z.rut_t = 0.0
+	z.ruts += 1
+	var best := Vector2.INF
+	if z.ruts < 3:
+		var c := Vector2i(z.pos / Arena.T)
+		for y in range(maxi(1, c.y - 3), mini(Arena.H - 1, c.y + 4)):
+			for x in range(maxi(1, c.x - 3), mini(Arena.W - 1, c.x + 4)):
+				var v := (Vector2(x, y) + Vector2(0.5, 0.5)) * Arena.T
+				if _flow[arena.cell(v)] < 9999 and not arena.blocked(v.x, v.y, 5.0) and v.distance_to(z.pos) > 8.0 and v.distance_to(z.pos) < best.distance_to(z.pos):
+					best = v
+	z.pos = best if best != Vector2.INF else _open_gates().pick_random()
 
 ## Kẻ Vồ đang bay, hoặc đang đè lên một người.
 func _pounce(z: Z, dt: float) -> void:
@@ -1550,7 +1618,7 @@ func _begin_round(n: int) -> void:
 	gen_on = Tuning.DEFEND[n - 1]
 	hold = Dev.num("hold", roundf(Tuning.HOLD_TIME[n - 1] * by_team(Tuning.HOLD_TIME_K)))
 	var k := crowd()
-	pay_left = roundi(Tuning.PAID[n - 1] * k * by_team(Tuning.PAID_K))
+	pay_left = roundi(Tuning.PAID[n - 1] * k / by_team(Tuning.PLAYER_FACTOR) * by_team(Tuning.PAY_FACTOR) * by_team(Tuning.PAID_K))
 	to_spawn = int(Dev.num("zombies", Tuning.ROUND_ZOMBIES[n - 1] * k))
 	alive_cap = int(Dev.num("zombies", Tuning.ROUND_ALIVE[n - 1] * k))
 	switches.clear()
@@ -1603,14 +1671,24 @@ func _rounds(dt: float) -> void:
 ## Thả zombie: đàn đang kéo tới, rồi số rải đều, rồi lai rai cho tới khi xong nhiệm vụ.
 func _pour(dt: float) -> void:
 	_surge_t -= dt
-	if surge > 0 and _surge_t <= 0.0 and zs.size() < Tuning.MAX_Z:
+	breath = maxf(0.0, breath - dt)
+	if surge > 0 and _surge_t <= 0.0 and zs.size() < room():
 		_surge_t = 0.16
 		surge -= 1
+		_horde += 1
+		breath = 0.0
 		_spawn_at_gate(-1, true)
 	if rush.size() > 0 and _surge_t <= 0.0 and zs.size() < Tuning.MAX_Z:
 		_surge_t = 0.14
 		spawn(rush.pop_front())
 	if boss or gen_on or job.call_t >= 0.0:
+		return
+	if _horde >= maxi(3, roundi(Tuning.HORDE_BIG * by_team(Tuning.PLAYER_FACTOR))):  # đang có đàn lớn thì không rải thêm, dọn xong được nghỉ một nhịp
+		if surge == 0 and zs.size() <= maxi(2, roundi(alive_cap * Tuning.HORDE_DONE)):
+			_horde = 0
+			breath = Tuning.BREATHER
+		return
+	if breath > 0.0:
 		return
 	_spawn_t -= dt
 	if _spawn_t > 0.0:

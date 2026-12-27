@@ -73,7 +73,7 @@ func _guns() -> void:
 				z.knock = Vector2.ZERO
 			s.step(1.0 / 60.0)
 		if g == Items.SNIPER:
-			ok(a.hp == 4890 and b.hp == 5000 - int(110 * 0.65), "Súng ngắm xuyên qua, con sau ăn ít hơn")
+			ok(a.hp == 4875 and b.hp == 5000 - int(125 * 0.65), "Súng ngắm xuyên qua, con sau ăn ít hơn")
 		elif g == Items.SHOTGUN:
 			ok(5000 - a.hp >= 60, "Shotgun: nhiều viên trúng ở gần (%d)" % (5000 - a.hp))
 		else:

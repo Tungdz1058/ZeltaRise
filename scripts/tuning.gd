@@ -23,7 +23,7 @@ const KNOCKBACK := 95.0
 # --- Bốn loại súng: [súng trường, shotgun, tiểu liên, súng ngắm] ---
 const GUNS := ["Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
 const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ Vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm"]
-const G_DMG := [24, 20, 15, 110]
+const G_DMG := [24, 22, 15, 125]
 const G_PELLETS := [1, 8, 1, 1]
 const G_DELAY := [0.115, 0.75, 0.07, 0.8]
 const G_MAG := [30, 5, 40, 5]
@@ -96,20 +96,24 @@ const MINE_ARM := 1.0
 
 # --- Downed / Medkit ---
 const BLEED := [30.0, 22.0, 15.0]  # thời gian chờ cứu ở lần gục 1, 2, 3 trở đi
-const REVIVE_TIME := 3.0
+const REVIVE_TIME := 4.0       # cứu đồng đội bằng tay không, không tốn Medkit
 const REVIVE_RANGE := 26.0
-const REVIVE_HP := 35
+const REVIVE_HP := 50
+const SELF_TIME := 3.0         # chơi một mình: gục thì dùng Medkit tự đứng dậy
+const HEAL_TIME := 2.0         # tự dùng Medkit để hồi máu: đi chậm được, bị đánh thì khựng lại chứ không mất
+const HEAL_HP := 60
+const HEAL_MOVE := 0.45
 const RETURN_HP := 30          # HP khi Eliminated trở lại ở Round sau
 const MEDKIT_START := 1
 const MEDKIT_MAX := 3
 
 # --- Zombie: [thường, nhanh, nổ, phun axit, vồ, tha đồ, nhả tơ, mặc giáp vụn] ---
 const Z_HP := [64, 38, 90, 58, 72, 100, 60, 100]
-const PLATE := 8                   # Kẻ mặc giáp vụn: mỗi viên đạn bị trừ bấy nhiêu sát thương
+const PLATE := [8, 4, 8, 8]        # Kẻ mặc giáp vụn: mỗi viên đạn bị trừ bấy nhiêu sát thương, theo loại súng. Shotgun bắn 8 viên một phát nên trừ ít hơn
 const PLATE_CAP := [2, 4, 5, 6]    # số con cùng lúc, theo số người
 const Z_SPEED_MIN := [48.0, 96.0, 44.0, 50.0, 84.0, 90.0, 52.0, 50.0]
 const Z_SPEED_MAX := [76.0, 112.0, 54.0, 60.0, 98.0, 90.0, 62.0, 60.0]
-const Z_DMG := [13, 9, 0, 10, 6, 0, 4, 15]
+const Z_DMG := [14, 10, 0, 11, 7, 0, 4, 16]
 const Z_WINDUP := [0.34, 0.26, 0.8, 0.65, 0.5, 0.3, 0.6, 0.38]  # báo trước khi đánh, nổ, phun hoặc chồm, là lúc để né
 const Z_RECOVER := [0.5, 0.36, 0.1, 0.5, 0.9, 0.3, 0.5, 0.5]
 const Z_REACH := 21.0
@@ -143,7 +147,7 @@ const PIN_TAPS := [7, 14, 18, 18]  # bấm phím dùng bao nhiêu lần để t�
 
 # --- Kẻ Bọc Giáp (tinh anh) ---
 const ELITE_HP := [2200.0, 4200.0, 7000.0, 10500.0]
-const ELITE_BOSS_K := [0.55, 0.5, 0.42, 0.6]         # con ra cùng Boss chỉ có bấy nhiêu phần máu
+const ELITE_BOSS_K := [0.6, 0.4, 0.42, 0.6]         # con ra cùng Boss chỉ có bấy nhiêu phần máu
 const ELITE_SPEED := 40.0
 const ELITE_TURN := [1.9, 2.2, 2.4, 2.5]   # tốc độ xoay người (radian/giây)
 const ELITE_LOCK := 0.3            # vệt báo bám theo người chơi, còn bấy nhiêu giây thì khóa lại
@@ -214,16 +218,23 @@ const FLOORS := ["Phòng nghỉ", "Kho hàng", "Dây chuyền", "Phòng máy", "
 const ROUND_ZOMBIES := [42, 22, 0, 40, 0]      # số zombie rải đều khi đủ 4 người, chưa tính các đàn
 const SPAWN_GAP := [0.43, 0.8, 0.0, 0.75, 0.0] # giây giữa hai zombie khi đủ 4 người
 const ROUND_ALIVE := [28, 28, 0, 20, 0]        # số zombie cùng lúc khi đủ 4 người
-const PLAYER_FACTOR := [0.39, 0.8, 1.15, 1.5]  # 1, 2, 3, 4 người
+const PLAYER_FACTOR := [0.36, 0.72, 1.04, 1.36]  # 1, 2, 3, 4 người
+const PAY_FACTOR := [0.39, 0.8, 1.15, 1.5]     # số zombie được trả tiền: giữ như lúc quái còn đông hơn
+const HORDE_CAP := 1.25                        # đàn kéo tới cũng phải chờ khi đã đông gấp bấy nhiêu lần mức thường
+const HORDE_MIN := 10
+const HORDE_BIG := 7                           # đàn từ bấy nhiêu con thì tính là đàn lớn (4 người)
+const HORDE_DONE := 0.3                        # còn bấy nhiêu phần mức thường là đã dọn xong
+const BREATHER := 7.0                          # dọn xong một đàn lớn thì được nghỉ bấy nhiêu giây
 
 # --- Độ khó: [Thường, Khó, Ác mộng] ---
 const DIFFS := ["Thường", "Khó", "Ác mộng"]
 const DIFF_TEXT := ["Dành cho lần đầu qua Region", "Đông hơn, đánh nhanh hơn. Tiền x1,2 và thêm 1 món ở phòng nghỉ", "Nhiều zombie đặc biệt, thêm tinh anh. Tiền x1,35 và thêm 2 món"]
-const DIFF_COUNT := [1.0, 1.25, 1.45]      # số zombie
+const DIFF_COUNT := [1.0, 1.18, 1.25]      # số zombie
 const DIFF_SPEED := [1.0, 1.06, 1.12]
 const DIFF_QUICK := [1.0, 0.88, 0.78]      # thời gian báo đòn và nghỉ giữa các đòn
-const DIFF_DMG := [1.0, 1.12, 1.25]
-const DIFF_SPECIAL := [1.0, 1.4, 1.9]      # tỷ lệ zombie phun axit và vồ
+const DIFF_DMG := [1.0, 1.1, 1.12]
+const DIFF_GEN := [1.0, 0.64, 0.57]         # máy phát điện chịu đòn nhẹ hơn, vì quái đã đông hơn
+const DIFF_SPECIAL := [1.0, 1.3, 1.45]      # tỷ lệ zombie phun axit và vồ
 const DIFF_PC := [1.0, 1.2, 1.35]          # tổng tiền của cả tầng, không tăng theo số zombie
 const DIFF_GIFT := [0, 1, 2]               # số món thêm ở phòng nghỉ
 const DIFF_BOSS := [1.0, 1.1, 1.2]
@@ -236,12 +247,12 @@ const WORK_GUARD := 1.0
 const MAX_Z := 100                         # chặn trên số zombie cùng lúc, để máy yếu không giật
 
 # --- MC tăng áp lực: chỉ tăng trong một tầng, không giảm ---
-const HYPE_MAX := 3
-const HYPE_EVERY := 30.0                   # xét mỗi bấy nhiêu giây
+const HYPE_MAX := 2
+const HYPE_EVERY := 40.0                   # xét mỗi bấy nhiêu giây
 const HYPE_CALM := 0.15                    # cả đội mất ít hơn bấy nhiêu phần máu, không ai gục thì khán giả chán
-const HYPE_K := [0.2, 0.2, 0.08, 0.1, 0.1] # mỗi mức thêm bấy nhiêu phần zombie, theo tầng. Tầng 3 vốn đã khó nhất
-const HYPE_BURST := 5                      # và một đàn nhỏ tới ngay (4 người)
-const HYPE_TF := 6                         # thưởng TF mỗi mức khi xong tầng
+const HYPE_K := [0.12, 0.12, 0.06, 0.08, 0.08] # mỗi mức thêm bấy nhiêu phần zombie, theo tầng. Tầng 3 vốn đã khó nhất
+const HYPE_BURST := 4                      # và một đàn nhỏ tới ngay (4 người)
+const HYPE_TF := 9                         # thưởng TF mỗi mức khi xong tầng
 
 # --- Nhiệm vụ ---
 const SIREN_LEAD := 10.0                   # còi hú xong bao lâu thì thang máy mới bắt đầu đếm
@@ -259,7 +270,7 @@ const KNEEL_CD := 4.0
 const RED_HITS := [2, 2, 2, 3]             # máy dập phải nghiền mấy lần
 const VALVE_N := 7                         # đàn nhắm vào người vặn van
 const PAID := [40, 62, 72, 66, 28]         # số zombie được trả tiền ở mỗi tầng khi đủ 4 người
-const LAZY_GAP := 2.2                      # hết zombie dự kiến mà nhiệm vụ chưa xong thì vẫn lai rai
+const LAZY_GAP := 2.9                      # hết zombie dự kiến mà nhiệm vụ chưa xong thì vẫn lai rai
 const SIREN := 24                          # đàn kéo tới khi còi hú (4 người)
 const AMBUSHES := 4
 const AMBUSH_N := 5
@@ -333,11 +344,11 @@ const GEN_BOOM := 90.0         # mỗi vụ nổ cạnh máy
 const GEN_SIEGE := [0.65, 0.15, 1.0, 0.7, 0.0, 0.0, 0.0, 0.35]  # tỷ lệ từng loại zombie nhắm vào máy
 const GEN_DISTRACT := 46.0     # người chơi đứng gần hơn mức này thì zombie bỏ máy để đánh người
 # Theo số người chơi [1, 2, 3, 4]: ít người thì máy bị vây nhẹ hơn, dễ sửa hơn
-const HOLD_K := [0.35, 0.46, 0.62, 0.74]       # số zombie và tốc độ xuất hiện
+const HOLD_K := [0.33, 0.41, 0.545, 0.635]       # số zombie và tốc độ xuất hiện
 const HOLD_TIME_K := [0.85, 0.9, 1.0, 1.0]
 const BOOM_K := [0.6, 0.8, 0.9, 1.0]           # tỷ lệ zombie nổ, áp dụng cho mọi tầng
 const BOOM_SIEGE_K := [0.58, 0.85, 1.0, 1.0]   # tỷ lệ zombie nổ nhắm vào máy
-const GEN_TAKEN_K := [0.36, 0.5, 0.55, 0.55]     # sát thương máy phải nhận
+const GEN_TAKEN_K := [0.36, 0.48, 0.42, 0.47]     # sát thương máy phải nhận
 const FIX_K := [1.1, 1.0, 1.0, 1.0]
 const FIX_RATE := 24.0         # HP máy hồi mỗi giây khi có người sửa
 const FIX_KENZA := 1.4         # Kenza sửa nhanh hơn
@@ -358,7 +369,7 @@ const PRESS_GOAL := 4.0                        # giữ đủ bao nhiêu giây �
 const PRESS_BONUS := 30.0
 
 # --- Boss: The Furnace Warden (số liệu cho 4 người, nhân với BOSS_FACTOR) ---
-const BOSS_FACTOR := [0.26, 0.55, 0.72, 1.05]
+const BOSS_FACTOR := [0.235, 0.43, 0.7, 1.0]
 const BOSS_HP := 20000.0
 const BOSS_OPEN := 12.0            # lộ lõi bao lâu
 const BOSS_FLOOR := [0.82, 0.64, 0.42]  # mức máu tối thiểu sau lộ lõi lần 1, lần 2 (giai đoạn 1) và lần 3 (giai đoạn 2)
@@ -369,7 +380,7 @@ const BOSS_SUMMON := [7, 8, 12]   # số zombie gọi thêm khi gầm, theo giai
 const BOSS_TRICKLE := [7.0, 6.0, 8.0]  # cứ bấy nhiêu giây lại có một nhóm nhỏ
 const BOSS_TRICKLE_N := 4
 const BOSS_CROWD := 26             # có từng này zombie thì ngừng gọi thêm
-const BOSS_ADD_K := [0.48, 0.65, 0.65, 0.9]  # số zombie phụ theo số người
+const BOSS_ADD_K := [0.48, 0.53, 0.63, 0.82]  # số zombie phụ theo số người
 const BOSS_ROAR := 1.4
 const BOSS_ROAR_LONG := [5.5, 2.6, 1.4, 1.4]  # gầm sau lần lộ lõi đầu: một mình thì đủ giờ chạy tới hộp điện
 const BOSS_SLAM_AT := 48.0
@@ -390,8 +401,8 @@ const BOSS_ROCK_RADIUS := 30.0
 const BOSS_ROCK_DMG := 15
 const BOSS_ROCK_CD := 5.0
 const BOSS_JOLT_CD := 9.0          # bẫy xung chỉ làm khựng Boss một lần mỗi 9 giây
-const BOSS_PACE := [2.0, 1.2, 1.0, 1.0]   # đòn mới thưa hơn khi ít người
-const BOSS_SLOW := [1.15, 1.05, 1.0, 1.0]  # và báo trước lâu hơn
+const BOSS_PACE := [2.0, 1.5, 1.2, 1.1]   # đòn mới thưa hơn khi ít người
+const BOSS_SLOW := [1.15, 1.1, 1.05, 1.0]  # và báo trước lâu hơn
 const BOSS_LEAP_CD := [11.0, 12.0, 13.0]
 const BOSS_LEAP_MIN := 150.0
 const BOSS_CROUCH := 0.45
@@ -435,7 +446,7 @@ const WORK_SWITCH := 8.0                       # bật cầu dao, hồi cột đ
 const WORK_FIX := 0.07                         # mỗi HP máy phát điện sửa được
 const SHOP := ["Medkit", "Áo giáp", "Lựu đạn"]
 const SHOP_COST := [40, 55, 30]
-const SHOP_TEXT := ["Cứu đồng đội, mang tối đa 3", "Đỡ thay 50 sát thương. Đang mặc giáp nặng thì vá thêm 50", "Nổ diện rộng, mang tối đa 3"]
+const SHOP_TEXT := ["Tự hồi 60 HP, mang tối đa 3", "Đỡ thay 50 sát thương. Đang mặc giáp nặng thì vá thêm 50", "Nổ diện rộng, mang tối đa 3"]
 const KENZA_CRAFT := 0.8                      # Kenza chế tạo rẻ hơn
 const VEST_MAX := 50
 const VEST_HEAVY := 100
@@ -444,7 +455,7 @@ const NADE_RANGE := 200.0
 const NADE_DMG_PLAYER := 16
 const UPG := ["Súng cả đội", "Máy phát điện", "Túi cứu thương", "Kho chung"]
 const UPG_COST := [[70, 110, 150], [50, 80], [60, 90], [30, 50, 80]]
-const UPG_TEXT := ["Đạn mạnh hơn 15% mỗi cấp", "Máy thêm 25% máu mỗi cấp", "Cứu nhanh hơn 20%, hồi thêm 15 HP mỗi cấp", "Từ 20 ô lên 30, 45, 60 ô"]
+const UPG_TEXT := ["Đạn mạnh hơn 15% mỗi cấp", "Máy thêm 25% máu mỗi cấp", "Cứu và dùng Medkit nhanh hơn 20%, hồi thêm 15 HP mỗi cấp", "Từ 20 ô lên 30, 45, 60 ô"]
 const UPG_GUN := 0.15
 const UPG_GEN := 0.25
 const UPG_REVIVE := 0.2

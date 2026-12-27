@@ -202,7 +202,7 @@ func _zombies() -> void:
 func _settings() -> void:
 	Settings.path = "user://test_settings.cfg"
 	Settings.reset(["keys", "music", "fps"])
-	ok(Settings.rebind("skill", "k%d" % KEY_F) == "" and Settings.key_name("skill") == "F", "Đổi phím kỹ năng sang F")
+	ok(Settings.rebind("skill", "k%d" % KEY_T) == "" and Settings.key_name("skill") == "T", "Đổi phím kỹ năng sang T")
 	ok(Settings.rebind("reload", "k%d" % KEY_E) == "use" and Settings.keys.use == "k%d" % KEY_R, "Gán trùng thì hai việc đổi phím cho nhau")
 	var e := InputEventKey.new()
 	e.physical_keycode = KEY_E

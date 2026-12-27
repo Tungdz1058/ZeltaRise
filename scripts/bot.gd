@@ -22,6 +22,43 @@ var _steer_t := 0.0
 var _clock := 0.0
 var _nerve := {}           # đòn đã thấy: có kịp né không
 
+## Máu thấp thì dùng Medkit: bị vây thì lùi ra trước, đã bắt đầu thì làm cho xong.
+var _mending := false
+var _jam_at := Vector2.INF # kẹt góc: đứng quanh một chỗ từ lúc nào
+var _jam_t := 0.0
+var _flee := 0.0           # còn lùi bao lâu nữa thì thôi, quay lại đánh
+func wants_heal(o: Dictionary) -> bool:
+	var me := g.mine()
+	_flee = maxf(-6.0, _flee - g.get_process_delta_time())
+	if not g.can_heal() or g.hooked >= 0 or me_pinned() or o.use or g.puzzle:
+		_mending = false
+		return false
+	var near := 1e9
+	var away := Vector2.ZERO
+	var foes: Array = g.zv.values().map(func(v: Game.ZV) -> Array: return [v.node.position, 0.0])
+	foes.append_array(g.elites.values().map(func(w: EliteView) -> Array: return [w.position, 35.0]))
+	if g.boss:
+		foes.append([g.boss.position, 45.0])
+	for f: Array in foes:
+		var d: float = maxf(1.0, f[0].distance_to(g.pos) - f[1])
+		near = minf(near, d)
+		if d < 150.0:
+			away += (g.pos - f[0]).normalized() / d
+	if _mending:
+		_mending = near > 22.0 and me.hp <= me.max_hp * 0.85
+	else:
+		var low := me.hp <= maxf(me.max_hp * 0.5, 45.0)
+		_mending = low and near > 58.0
+		if low and not _mending and _good:  # chạy ra chỗ thoáng, tối đa 5 giây mỗi lần
+			if _flee <= -6.0:
+				_flee = 5.0
+			if _flee > 0.0 and not o.dodge:
+				o.move = _steer(away.normalized(), 44.0)
+				o.shoot = o.shoot and near < 45.0
+	if _mending and away != Vector2.ZERO and not o.dodge and _good:
+		o.move = _steer(away.normalized(), 44.0)
+	return _mending
+
 func think() -> Dictionary:
 	_t += 1
 	var dt := g.get_process_delta_time()
@@ -100,7 +137,7 @@ func think() -> Dictionary:
 		return o
 	var goal := Vector2.INF
 	for a: Actor in g.actors.values():
-		if a != me and a.state == Sim.DOWNED and a.on and me.medkits > 0:
+		if a != me and a.state == Sim.DOWNED and a.on:
 			goal = a.position
 	if goal != Vector2.INF and goal.distance_to(g.pos) < 20.0:
 		o.use = true
@@ -132,7 +169,7 @@ func think() -> Dictionary:
 			goal = g.arena.lift.position + Vector2(16 + Net.my_slot * 11, 26)
 			if goal.distance_to(g.pos) < 7.0:
 				return o
-		if g.phase == Sim.PLAY and g.round_no == 1 and (bd > 110.0 or g.left_n == 0):
+		if g.phase == Sim.PLAY and g.round_no == 1 and (bd > (110.0 if _clock < 150.0 else 65.0) or g.left_n == 0):
 			var at := g.arena.spots_of(Arena.SWITCH)
 			for i in 3:
 				var k := (i + Net.my_slot) % 3
@@ -269,7 +306,14 @@ func _finish(o: Dictionary, near_d: float) -> Dictionary:
 	if _steer_t <= 0.0:
 		_steer_t = 0.06
 		_went = _steer(o.move, 44.0)
-	o.move = _went
+	if g.pos.distance_to(_jam_at) > 30.0 or o.move.length() < 0.2 or o.use:
+		_jam_at = g.pos
+		_jam_t = 0.0
+	_jam_t += g.get_process_delta_time()
+	if _jam_t < 3.0:  # quẩn mãi ở góc bàn thì đi thẳng theo đường tìm được
+		o.move = _went
+	elif _jam_t > 5.0:
+		_jam_t = 0.0
 	o.dodge = false
 	if _dodge <= 0 and _must_roll():
 		_dodge = 70
@@ -437,7 +481,7 @@ func _cellar_goal(o: Dictionary, bd: float) -> Vector2:
 					_seen_notes[k] = true
 			for i in g.arena.notes.size():
 				var k := (i + Net.my_slot * 5 + int(g.code) % 10) % g.arena.notes.size()
-				if not _seen_notes.has(k) or g.aux[7] & 4 and k in [g.aux[5] - 1, g.aux[6] - 1]:
+				if not _seen_notes.has(k) or g.aux[7] & 4 and (k == g.aux[5] - 1 and not g.aux[7] & 1 or k == g.aux[6] - 1 and not g.aux[7] & 2):
 					return g.arena.notes[k]
 			_seen_notes.clear()
 			return Vector2.INF
@@ -548,7 +592,7 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 	o.nade = g.my_bank()[2] > 0 and d < 150.0 and d > 80.0 and _t % 50 == 0
 	o.skill = me.ready_skill() and d < 170.0 and _t % 30 == 0
 	for a: Actor in g.actors.values():
-		if a != me and a.state == Sim.DOWNED and a.on and me.medkits > 0 and near_d > 40.0 \
+		if a != me and a.state == Sim.DOWNED and a.on and near_d > 40.0 \
 				and a.position.distance_to(g.boss.position) > 130.0 and _mine_to_do(a.position):  # Boss còn ở cạnh thì kéo nó đi trước
 			if a.position.distance_to(g.pos) < 20.0:
 				o.use = true

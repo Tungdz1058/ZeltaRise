@@ -11,6 +11,7 @@ func _ready() -> void:
 	_nag_test()
 	_audience_test()
 	_economy()
+	_jams()
 	print("%d/%d đạt" % [n - bad, n])
 	get_tree().quit(bad)
 
@@ -40,7 +41,7 @@ func _power_fall() -> void:
 		b.dmg = Tuning.G_DMG[1]
 		b.life = Tuning.G_LIFE[1] - far / Tuning.G_SPEED[1]
 		got.append(s._power(b))
-	ok(got[0] == 20 and got[1] < 11, "Shotgun gần thì đủ lực, xa thì yếu %s" % [got])
+	ok(got[0] == 22 and got[1] < 11, "Shotgun gần thì đủ lực, xa thì yếu %s" % [got])
 	ok(Tuning.G_MAG[1] * Tuning.G_PELLETS[1] * Tuning.G_DMG[1] * Tuning.G_ARMOR[1] * 4.0 < Tuning.ELITE_HP[0], "Bốn băng Shotgun không đủ hạ tinh anh khi chơi một mình")
 	ok(Tuning.G_DMG[3] * Tuning.G_ARMOR[3] * Tuning.G_MAG[3] < Tuning.ELITE_HP[0] * Tuning.ELITE_BOSS_K[0], "Một băng súng ngắm không đủ hạ tinh anh ra cùng Boss")
 
@@ -57,7 +58,7 @@ func _plates() -> void:
 		var z := zed(s, p.pos + Vector2(60, 0), 7, 5000)
 		s.shoot(0, p.pos, 0.0, g)
 		run(s, 0.3)
-		ok(5000 - z.hp == Tuning.G_DMG[g] - Tuning.PLATE, "%s bắn Kẻ mặc giáp vụn: trừ %d" % [Tuning.GUNS[g], Tuning.PLATE])
+		ok(5000 - z.hp == Tuning.G_DMG[g] - Tuning.PLATE[g], "%s bắn Kẻ mặc giáp vụn: trừ %d" % [Tuning.GUNS[g], Tuning.PLATE[g]])
 	var z := zed(s, p.pos + Vector2(100, 0), 7, 5000)
 	s.harm(z, 50, 0, 0.0, z.pos)
 	ok(z.hp == 4950, "Nổ và gai không bị giáp vụn cản")
@@ -216,22 +217,22 @@ func _audience_test() -> void:
 	var s := arena_of(1, 2)
 	s.job.siren_t = 999.0
 	var base := s.crowd()
-	for i in 3 * 30 * 10:
+	for i in 2 * 40 * 10 + 5:
 		s._audience(0.1)
-	ok(s.hype == 3, "Không mất máu: cứ 30 giây tăng một mức")
+	ok(s.hype == 2, "Không mất máu: cứ 40 giây tăng một mức")
 	for i in 400:
 		s._audience(0.1)
-	ok(s.hype == 3 and s.crowd() > base * 1.5, "Tối đa 3 mức, zombie đông hơn")
+	ok(s.hype == 2 and s.crowd() > base * 1.15 and s.crowd() < base * 1.25, "Tối đa 2 mức, zombie đông hơn khoảng một phần năm")
 	for p in s.ps:
 		p.hp = 5
 		p.lost += 500
 	for i in 400:
 		s._audience(0.1)
-	ok(s.hype == 3, "Gặp khó thì giữ nguyên, không giảm")
+	ok(s.hype == 2, "Gặp khó thì giữ nguyên, không giảm")
 	s = arena_of(1, 2)
 	for p in s.ps:
 		p.hp = 5  # máu thấp sẵn, nhưng không mất thêm
-	for i in 305:
+	for i in 405:
 		s._audience(0.1)
 	ok(s.hype == 1, "Cố tình giữ máu thấp không ngăn được MC")
 	s = arena_of(1, 2)
@@ -265,3 +266,31 @@ func _economy() -> void:
 		s.act(0, ["craft", 4])
 	ok(p.bag[Items.AMMO] == Tuning.AMMO_CRAFT[0] * 2 and p.packs == 2, "Mỗi phòng nghỉ chỉ chế được 2 gói đạn")
 	ok(p.pc == 1000.0 - 2 * Tuning.RECIPES[4][0], "Bấm thừa không mất tiền")
+
+## Zombie bị hất vào góc hay vào tường thì phải tự thoát ra, không thì tầng 4 không bao giờ dọn sạch được.
+func _jams() -> void:
+	var tot := 0
+	var bads: Array = []
+	for fl in [1, 2, 4, 5]:
+		var s := arena_of(fl, 1)
+		if fl == 4:
+			s.arena.open_bars()
+		s.job = null
+		s.boss = null
+		var spot := s.ps[0].pos
+		s._flow = s.arena.flow([spot])
+		for i in 300:
+			var q := Vector2(randf() * Arena.W, randf() * Arena.H) * Arena.T
+			var c := s.arena.cell(q)
+			if s._flow[c] < 9999 or i % 10 == 0 and s.arena.is_solid(q.x, q.y) and q.distance_to(spot) < 600.0:  # cứ mười con thì một con bị nhét thẳng vào tường
+				s.spawn(q, 0 if s.arena.is_solid(q.x, q.y) else [0, 4, 7][i % 3])
+		for z in s.zs:
+			z.hp = 99999
+		for t in 80 * 60:
+			s._tick += 1
+			s._zombies(1.0 / 60.0)
+		for z in s.zs:
+			tot += 1
+			if z.pos.distance_to(spot) > 220.0:
+				bads.append([fl, z.kind, z.pos.round(), z.ruts])
+	ok(tot > 200 and bads.is_empty(), "Không con zombie nào kẹt lại trong góc (%d con, %s)" % [tot, bads.slice(0, 4)])

@@ -1,5 +1,36 @@
 # Nhật ký thay đổi
 
+## 1.1.2 (2026-12-28): Bớt quái chồng đàn, Medkit tự hồi máu, chơi lại đúng tầng vừa thua, tăng Shotgun và súng ngắm
+
+### Thêm
+- **Dùng Medkit cho mình:** giữ F trong 2 giây để hồi 60 HP. Đi chậm được, không bắn được. Trúng đòn thì khựng lại, chưa xong thì không mất Medkit. Đổi phím được trong cài đặt.
+- **Chơi lại đúng tầng vừa thua:** cả đội gục thì về phòng nghỉ trước tầng đó, đầy máu, đồ và tiền như lúc bước vào tầng, ai cũng có ít nhất 1 Medkit. Bầu lại độ khó ngay trên màn hình thua. File lưu không còn bị xóa khi thua.
+- **Nhịp nghỉ:** dọn xong một đàn lớn thì khoảng 7 giây không có quái mới.
+- Boss: đội 2 người cũng được tiếp tế Medkit mỗi giai đoạn, như các đội khác.
+
+### Sửa
+- **Số quái:** đội 2 tới 4 người bớt khoảng 10% ở mức Thường, 15% ở mức Khó, 22% ở mức Ác mộng; chơi một mình bớt khoảng 8%. Tiền kiếm được giữ nguyên.
+- **Khán giả chê chán:** tối đa 2 mức thay vì 3, mỗi mức thêm 12% quái thay vì 20%, xét mỗi 40 giây thay vì 30.
+- **Các đàn nối nhau chứ không đè lên nhau:** đang quá đông thì đàn sau phải chờ.
+- **Cứu đồng đội bằng tay không,** giữ E 4 giây, đứng dậy với 50 HP thay vì 35. Chơi một mình thì vẫn dùng Medkit để tự đứng dậy.
+- **Shotgun:** sát thương mỗi viên 20 lên 22, Kẻ mặc giáp vụn chỉ trừ 4 mỗi viên thay vì 8. Bắn sát thì 1 phát là hạ, trước đây còn đúng 4 máu.
+- **Súng ngắm:** 110 lên 125, con thứ hai bị xuyên cũng chết nếu là Kẻ Vồ.
+- Zombie đánh đau hơn 1 HP mỗi đòn, để game không thành quá dễ khi đã có Medkit tự hồi.
+- Khó và Ác mộng: đánh đau hơn một chút thay vì đông hơn nhiều, máy phát điện chịu đòn tốt hơn, bớt zombie đặc biệt.
+- Boss ít máu hơn, nhất là với đội 2 người. Đội 2 người còn được Boss ra đòn thưa hơn, tinh anh đi cùng yếu hơn.
+- Máy phát điện bị phá thì cũng về phòng nghỉ với đầy máu.
+- **Lỗi có từ trước:** zombie bị hất kẹt vào góc hay vào tường, làm tầng 4 còn đúng một con không với tới. Giờ nó tự thoát ra.
+
+### Xóa
+- Luật cả đội gục thì chơi lại từ đầu khu vực. Nút chơi lại từ đầu vẫn còn cho ai muốn.
+- Việc cứu đồng đội tốn Medkit.
+- Mức chán thứ ba của khán giả.
+
+### Cách sử dụng
+- Máu thấp: lùi ra chỗ thoáng rồi giữ F. Đồng đội gục: tới gần, đứng yên giữ E.
+- Thua: host bấm **Chơi lại tầng**. File lưu và tiến trình của bản 1.1.1 dùng tiếp được.
+- Cả nhóm phải cùng bản 1.1.2.
+
 ## 1.1.1 (2026-12-27): Kịch bản 1.5, cảnh Boss xuất hiện, mở tầng có dừng trận, khung thoại góc trái
 
 ### Thêm

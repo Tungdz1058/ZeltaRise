@@ -410,8 +410,7 @@ func _close(s: Sim) -> void:
 		open = 1.0  # không đếm ngược ở giai đoạn 3
 		var low: float = Tuning.BOSS_FLOOR[2]
 		fury = clampf((hp / hp_max - low) / (1.0 - low), 0.0, 1.0)
-	if _team != 1:  # đội 3, 4 người bị bào mòn lâu hơn, còn một mình thì không ai cứu: tiếp tế 1 Medkit mỗi giai đoạn
-		s.drop(1, s.arena.supply + Vector2(0, -20))
+	s.drop(1, s.arena.supply + Vector2(0, -20))  # tiếp tế 1 Medkit mỗi giai đoạn
 	if stage == 2 or s.diff == 2:
 		var e := s.spawn_elite()
 		e.hp_max *= s.by_team(Tuning.ELITE_BOSS_K)

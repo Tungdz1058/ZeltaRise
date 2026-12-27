@@ -45,4 +45,4 @@ func _process(_d: float) -> void:
 			get_tree().quit()
 		if Dev.has("replay") and Net.sim.phase in [Sim.WIPE, Sim.WIN]:
 			Dev.a.erase("replay")
-			Net.start_game()
+			Net.retry() if Net.sim.phase == Sim.WIPE else Net.start_game()

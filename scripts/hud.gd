@@ -150,7 +150,8 @@ func _draw_hud() -> void:
 	_txt(Vector2(36, y - 23), "HP %d/%d" % [me.hp, me.max_hp], 16, UI.TEXT)
 	_bar(Rect2(28, y - 8, 260, 9), game.stamina / game.max_stamina(), Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
 	_c.draw_texture_rect_region(_items, Rect2(302, y - 46, 42, 42), Rect2(14, 0, 14, 14))
-	_txt(Vector2(350, y - 16), "x%d" % me.medkits, 24, UI.TEXT if me.medkits > 0 else UI.RED)
+	_txt(Vector2(350, y - 4), "x%d" % me.medkits, 21, UI.TEXT if me.medkits > 0 else UI.RED)
+	_txt(Vector2(350, y - 26), Settings.key_name("heal"), 16, UI.GREEN if me.medkits > 0 and me.hp < me.max_hp else UI.DIM)
 	if me.marks & Skills.M_CORE:
 		_c.draw_texture_rect_region(_items, Rect2(28, y - 90, 35, 35), Rect2(28, 0, 14, 14))
 		_txt(Vector2(70, y - 66), "Phoenix Core", 17, UI.HOT)
@@ -392,22 +393,25 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		c = UI.RED
 	elif me.state == Sim.DOWNED:
 		if alone:
-			t = "%s để tự dùng Medkit (còn %d giây)" % [_use_text(), me.bleed]
+			t = "%s để dùng Medkit tự đứng dậy (còn %d giây)" % [_use_text(), me.bleed]
 		else:
-			t = "Bạn bị hạ gục. Chờ đồng đội dùng Medkit cứu (còn %d giây)" % me.bleed
+			t = "Bạn bị hạ gục. Chờ đồng đội tới cứu (còn %d giây)" % me.bleed
 		prog = me.prog
 	elif me.state == Sim.OUT:
 		t = "Bạn sẽ trở lại với %d HP nếu đội qua tầng này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
 		c = UI.DIM
+	elif game.healing:
+		t = "Đang dùng Medkit. Không bắn được, lăn thì phải làm lại"
+		prog = me.prog
+		c = UI.GREEN
 	else:
 		var h := game._helping()
-		if h:
-			if me.medkits > 0:
-				t = "%s và đứng yên để cứu %s" % [_use_text(), h.who]
-				prog = h.prog
-			else:
-				t = "Không có Medkit để cứu %s" % h.who
-				c = UI.RED
+		if me.hp <= me.max_hp * 0.4 and me.medkits > 0 and h == null and game.use_target() in ["", "wait", "shop"]:
+			t = "%s %s để dùng Medkit hồi máu" % ["Bấm" if Settings.v.use_toggle else "Giữ", Settings.key_name("heal")]
+			c = UI.GREEN
+		elif h:
+			t = "%s và đứng yên để cứu %s. Không tốn Medkit" % [_use_text(), h.who]
+			prog = h.prog
 		elif game.use_target() == "core":
 			t = "%s để nhận Phoenix Core. Bàn với đồng đội trước" % _use_text()
 			c = UI.HOT
@@ -790,10 +794,14 @@ func _open_panel(kind: int) -> void:
 		v.add_child(_kept)
 		_seen = ""
 		if kind == Sim.WIPE or kind == Sim.WIN:
-			v.add_child(UI.label("Bầu độ khó cho lần chơi lại", 17, UI.DIM))
+			v.add_child(UI.label("Về phòng nghỉ trước tầng %d, đầy máu, giữ đồ như lúc bước vào. Độ khó khi chơi lại:" % game.round_no if kind == Sim.WIPE else "Bầu độ khó cho lần chơi lại", 17, UI.DIM))
 			v.add_child(VoteRow.new())
 		if Net.is_host():
-			var again := UI.button("Chơi lại từ đầu khu vực", true)
+			if kind == Sim.WIPE:
+				var retry := UI.button("Chơi lại tầng %d" % game.round_no, true)
+				retry.pressed.connect(Net.retry)
+				v.add_child(retry)
+			var again := UI.button("Chơi lại từ đầu khu vực", kind == Sim.WIN)
 			again.pressed.connect(func() -> void: Net.start_game())
 			v.add_child(again)
 		else:
@@ -804,7 +812,7 @@ func _open_panel(kind: int) -> void:
 		var k := func(a: String) -> String: return Settings.key_name(a)
 		for l: String in ["%s %s %s %s: di chuyển      %s: bắn" % [k.call("up"), k.call("left"), k.call("down"), k.call("right"), k.call("shoot")],
 				"%s: né      %s: nạp đạn      %s: %s" % [k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
-				"%s: cứu, sửa, dùng đồ      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("nade"), k.call("shop")],
+				"%s: cứu, sửa, dùng đồ      %s: hồi máu      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("heal"), k.call("nade"), k.call("shop")],
 				"%s, %s hoặc lăn chuột: đổi súng      %s: túi đồ      %s: bẫy gai      %s: mìn" % [k.call("gun1"), k.call("gun2"), k.call("bag"), k.call("spike"), k.call("mine")]]:
 			v.add_child(UI.label(l, 18, UI.DIM))
 		var back := UI.button("Tiếp tục", true)
