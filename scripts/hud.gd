@@ -75,11 +75,13 @@ func _process(dt: float) -> void:
 	_fit()
 	_ban_t -= dt
 	talk.size = _c.size
-	_c.visible = game.story == null
+	var cut := is_instance_valid(game.intro)
+	_c.visible = game.story == null or cut and game.intro.over()
+	_c.modulate.a = game.intro.shown() if cut else 1.0
 	var dark := game.ride >= 0.0 and game.ride < 0.5
 	_fade = move_toward(_fade, 1.0 if dark else 0.0, dt * (2.2 if dark else 1.6))
 	_dim.color.a = _fade
-	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1) * (0.0 if talk.mc_busy() else 0.35 if talk.bubbling() else 1.0)  # đang có người nói thì chữ lớn nhường chỗ
+	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1)
 	_sub.modulate.a = _big.modulate.a
 	pain = maxf(0.0, pain - dt * 2.0)
 	_toast_t -= dt
@@ -240,7 +242,7 @@ func _draw_hud() -> void:
 	for w: EliteView in game.elites.values():
 		_pointer(w.position, s, UI.RED, "Bọc Giáp")
 	for d: Sprite2D in game.drops.values():
-		if d.frame == Sim.D_SAFE and game.phase == Sim.PLAY and d.position.distance_to(game.pos) < 460.0:
+		if d.frame == Sim.D_SAFE and (game.phase == Sim.CLEAR or game.phase == Sim.PLAY and d.position.distance_to(game.pos) < 460.0):
 			_pointer(d.position, s, Color("7be0ff"), "Két")
 		elif d.frame > Sim.D_SAFE:
 			_pointer(d.position, s, Color("d79bff"), "Bản vẽ" if d.frame == Sim.D_PRINT else "Mẫu vật")
@@ -466,7 +468,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 					t = "Bấm %s để mở thùng đồ" % Settings.key_name("use")
 					c = Color("f0c04a")
 				"safe":
-					t = "%s và đứng yên để mở két. Tiếng khoan kéo zombie tới" % _use_text()
+					t = "%s và đứng yên để mở két%s" % [_use_text(), ". Tiếng khoan kéo zombie tới" if game.phase == Sim.PLAY else " lấy bản vẽ"]
 					prog = maxf(0.01, game.safe_k)
 					c = Color("7be0ff")
 				"shop":

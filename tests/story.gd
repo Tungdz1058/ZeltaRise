@@ -41,6 +41,8 @@ func _ready() -> void:
 	_boss_scene()
 	_memory()
 	_lines()
+	_safe()
+	_talk()
 	_told()
 	print("%d/%d đạt" % [n - bad, n])
 	get_tree().quit(bad)
@@ -66,7 +68,7 @@ func _text() -> void:
 		for e: Array in Lines.SCENES[sc]:
 			words += e[3] + e[4]
 			late += e[3] + e[4] if sc != "MD1" else ""
-			if not e[1] in ["", "Flash", "Screen", "Doc", "Back"] and not StoryView.COL.has(e[1]):
+			if not e[1] in ["", "Flash", "Doc", "Back", "Carve", "Shot", "Big", "Voice", "Ông lão", "Gã buôn người", "Gã vest trắng", "Gã lính", "Bà"] and not StoryView.COL.has(e[1]):
 				ok(false, "Nhân vật lạ: %s" % e[1])
 	for k: String in Lines.TALK:
 		words += Lines.TALK[k][2]
@@ -74,14 +76,41 @@ func _text() -> void:
 	ok(["vesper", "eternum", "cassian", "terminated", "lv0", "lv1", "lv3", "maestro"].all(func(w: String) -> bool: return not w in words.to_lower()), "Region 1 không lộ tên và bí mật của phần sau")
 	ok(not "virus" in late.to_lower(), "Chỉ lời dẫn mở đầu nhắc tới virus")
 	ok("3067" in words and not "2067" in words, "Mốc thời gian là năm 3067")
-	ok(Lines.TALK.values().all(func(l: Array) -> bool: return l[2].length() <= 92), "Câu trong trận đủ ngắn để đọc lúc đang đánh")
+	ok(Lines.TALK.values().all(func(l: Array) -> bool: return l[2].length() <= 170), "Câu trong trận vừa một khung nhỏ")
+	ok(Lines.TALK.keys().filter(func(k: String) -> bool: return k.begins_with("T")).all(func(k: String) -> bool: return Lines.TALK[k][2].length() <= 95), "Câu chỉ nhiệm vụ đủ ngắn để đọc lúc đang đánh")
 	ok(Tale.ORDER.all(func(k: String) -> bool: return Tale.NAMES.has(k) and Tale.lines(k, 15).size() > 0) and Tale.NAMES.size() == Tale.ORDER.size(), "Mục xem lại có đủ mọi cảnh")
 	ok(StoryView.BG.values().all(func(b: String) -> bool: return b == "" or ResourceLoader.exists("res://assets/story/%s.png" % b)), "Tranh nền nào được gọi cũng có")
+	ok(StoryView.BG.keys().all(func(k: String) -> bool: return Lines.SCENES[k.get_slice("-", 0)].any(func(e: Array) -> bool: return e[0] == k)), "Mốc đổi tranh nào cũng là câu có thật")
+	_boxes()
+
+## Khung chữ của mọi câu có tranh phải nằm dưới tranh, và không câu nào tràn khỏi khung.
+func _boxes() -> void:
+	var v := StoryView.new()
+	v.world = false
+	add_child(v)
+	var over: Array = []
+	var small: Array = []
+	for sc: String in Lines.SCENES:
+		var l := Tale.lines(sc, 31) + Tale.lines(sc, 15).filter(func(e: Array) -> bool: return e[0] == "X3-06")
+		for i in l.size():
+			v.show_line(l, i)
+			if l[i][1] in ["Doc", "Carve", "Big", "Shot"]:
+				continue
+			for c in v._box.get_children():
+				if c is Panel and (c.position.y < StoryView.PIC.end.y - 0.5 or c.position.y + c.size.y > 720.0):
+					over.append(l[i][0])
+			if v._type and v._type.get_theme_font_size("normal_font_size") < 20:
+				small.append(l[i][0])
+	ok(over.is_empty(), "Khung chữ không che tranh %s" % [over])
+	ok(small.is_empty(), "Chữ không bị thu nhỏ quá mức %s" % [small])
+	v.free()
 
 func _scenes() -> void:
-	ok(not "P1-16" in ids("P1", 0) and "P1-19" in ids("P1", 0) and "P1-16" in ids("P1", 1), "Chưa nhặt tài liệu thì không đọc tài liệu")
-	ok("X3-04" in ids("X3", 0) and not "X3-05" in ids("X3", 0) and "X3-05" in ids("X3", 16) and not "X3-04" in ids("X3", 16), "Bucker được cứu thì đổi câu")
-	ok(ids("D3", 0) == ["P3-08", "P3-09", "P3-10", "P3-11"] and not "P3-07" in ids("P3", 15), "Cảnh tài liệu chỉ có phần tài liệu, câu Phoenix Core để riêng")
+	ok(not "P1-23" in ids("P1", 0) and "P1-22" in ids("P1", 0) and "P1-26" in ids("P1", 1), "Chưa nhặt tài liệu thì không đọc tài liệu")
+	ok("X3-06" in ids("X3", 0) and not "X3-07" in ids("X3", 0) and "X3-07" in ids("X3", 16) and not "X3-06" in ids("X3", 16), "Bucker được cứu thì đổi câu")
+	ok(ids("D3", 4) == ["P3-08", "P3-09"] and ids("D3", 5) == ["P3-08", "P3-09", "P3-10", "P3-11", "P3-12"], "So nét chữ thì phải có thêm một tài liệu trước đó")
+	ok(ids("C5", 0) == ["BS-10", "BS-15", "BS-16", "CV-05", "BS-20"] and ids("C2", 0) == ["CV-02"], "Từ lần sau: mở tầng bằng một câu, Boss còn bản ngắn")
+	ok(not "P3-07" in ids("P3", 15), "Cảnh tài liệu chỉ có phần tài liệu, câu Phoenix Core để riêng")
 	fresh()
 	var s := play(1)
 	ok(s.tale.on() and s.tale.queue == Tale.INTRO and s.tale.view().i == 0, "Lần đầu chơi: chiếu mở đầu")
@@ -101,7 +130,7 @@ func _scenes() -> void:
 	heard.clear()
 	s = play(1)
 	run(s, 2.0)
-	ok(not s.tale.on() and heard == ["P0-02"], "Lần sau không chiếu lại, Mister V chỉ nhắc mục tiêu")
+	ok(not s.tale.on() and heard.is_empty(), "Lần sau không chiếu lại mở đầu")
 	Settings.v.replay = true
 	s = play(1)
 	ok(s.tale.queue == Tale.INTRO, "Bật chiếu lại thì xem lại từ đầu")
@@ -109,7 +138,7 @@ func _scenes() -> void:
 	s = play(1)
 	s.act(0, ["skip", 0])
 	run(s, 1.0)
-	ok(not s.tale.on() and "MD4" in Net.legacy.seen and spoken("P0-02"), "Bỏ qua thì bỏ cả chuỗi, vẫn được nhắc mục tiêu")
+	ok(not s.tale.on() and "MD4" in Net.legacy.seen, "Bỏ qua thì bỏ cả chuỗi")
 
 func _team() -> void:
 	fresh()
@@ -138,6 +167,10 @@ func _lift_talk() -> void:
 		Net.legacy.seen.append("P%d" % k)
 	Net.legacy.seen.append_array(Tale.INTRO)
 	var s := play(2, {"next": 1}, true)
+	ok(s.tale.queue == ["V1"] and s.clock_s == 0.0, "Vào tầng 1 lần đầu: Mister V mở tầng, trận đứng yên")
+	for i in 10:
+		all(s)
+	ok(not s.tale.on() and "V1" in Net.legacy.seen, "Đọc xong thì vào trận")
 	s.job.plain = true
 	clear(s)
 	s._round_cleared()
@@ -159,12 +192,16 @@ func _boss_scene() -> void:
 	fresh()
 	var s := play(1, {"next": 5}, true)
 	var at := s.boss.pos
-	run(s, 3.0)
-	ok(s.tale.queue == ["T5"] and s.boss.pos == at and s.clock_s == 0.0, "Trước trận Boss: hai lời dẫn, Boss đứng yên")
-	all(s)
-	all(s)
+	run(s, 4.0)
+	ok(s.tale.queue == ["BS"] and s.tale.at == 1 and s.boss.pos == at and s.clock_s == 0.0, "Cảnh Boss xuất hiện tự chạy cả khi chơi một mình, trận đứng yên")
+	var long := 0.0
+	for e: Array in Tale.lines("BS", 0):
+		long += Tale.seconds(e)
+	ok(long > 45.0 and long < 110.0, "Cảnh Boss dài vừa phải nếu không bấm gì (%d giây)" % long)
+	run(s, long)
+	ok(not s.tale.on() and "BS" in Net.legacy.seen, "Hết cảnh thì vào trận")
 	run(s, 15.0)
-	ok(not s.tale.on() and spoken("CV-05") and spoken("T5-04"), "Không ai bắn thì Kenza vẫn chỉ cách phá giáp")
+	ok(spoken("T5-04"), "Không ai bắn thì Kenza vẫn chỉ cách phá giáp")
 	s.boss_down()
 	ok(s.phase == Sim.WIN and s.tale.queue == ["KT"], "Hạ Boss thì chiếu đoạn kết")
 	s.act(0, ["reward", 1])
@@ -176,10 +213,10 @@ func _boss_scene() -> void:
 
 func _memory() -> void:
 	fresh()
-	Net.legacy._take({"people": {}, "seen": ["MD1", "P1", "lạ", 5.0]})
-	ok(Net.legacy.seen == ["MD1", "P1"], "Đọc file: chỉ nhận tên cảnh có thật")
+	Net.legacy._take({"people": {}, "seen": ["P2", "KT"], "seen2": ["MD1", "P1", "CG-16", "lạ", 5.0]})
+	ok(Net.legacy.seen == ["MD1", "P1", "CG-16"], "Đọc file: chỉ nhận tên cảnh có thật, bỏ dấu đã xem của kịch bản cũ")
 	Net.legacy._take({"people": {}})
-	ok(Net.legacy.seen.size() == 2, "File của bản 1.0 chưa có mục này vẫn đọc được")
+	ok(Net.legacy.seen.size() == 3, "File của bản 1.0 chưa có mục này vẫn đọc được")
 	Net.watched = []
 	Net.watch(["MD1", "MD1", "D0"])
 	ok(Net.watched.size() >= 1 and not "D0" in Net.watched, "Máy nhớ cảnh đã xem để mở mục xem lại")
@@ -191,8 +228,10 @@ func _lines() -> void:
 	Dev.a["god"] = "1"
 	var s := play(2, {"next": 1}, true)
 	s.to_spawn = 0
+	ok(s.tale.queue == ["C1"] and s.tale.now()[0][0] == "CV-01", "Vào lại tầng 1: Mister V chỉ nói một câu")
+	all(s)
 	run(s, 9.0)
-	ok(heard.slice(0, 3) == ["CV-01", "T1-01", "T1-02"], "Vào tầng 1: Mister V mở màn rồi Renna, Bucker")
+	ok(heard.slice(0, 2) == ["T1-01", "T1-02"], "Vào tầng 1: Renna rồi Bucker")
 	run(s, 8.0)
 	ok(spoken("T1-03"), "15 giây chưa có cầu dao nào thì Kenza chỉ")
 	s.voice.hear(s, ["siren", Vector2.ZERO])
@@ -205,6 +244,7 @@ func _lines() -> void:
 	s.voice.hear(s, ["pin", 0, 1])
 	ok(spoken("T1-13") and spoken("T1-14"), "Bị đè: có đồng đội và một mình là hai câu khác nhau")
 	s = play(4, {"next": 2}, true)
+	all(s)
 	heard.clear()
 	for k in 4:
 		s.voice.hear(s, ["take", 0, k, 5])
@@ -220,10 +260,58 @@ func _lines() -> void:
 	s.voice.hear(s, ["down", 2])
 	ok(heard.count("CG-03") == 2, "Hết thời gian chờ thì nói lại được")
 
+## Két mở được sau trận, và lần đầu nhặt gì thì có người nói dùng vào đâu.
+func _safe() -> void:
+	fresh()
+	Net.legacy.seen = Tale.NAMES.keys()
+	var s := play(1, {"next": 1}, true)
+	all(s)
+	s.job.plain = true
+	clear(s)
+	var at := Vector2.INF
+	for d: Array in s.drops.values():
+		if d[0] == Sim.D_SAFE:
+			at = d[1]
+	s._round_cleared()
+	run(s, 8.0)
+	ok(at != Vector2.INF and s.phase == Sim.CLEAR and spoken("CG-19"), "Xong tầng mà két chưa mở thì Renna nhắc")
+	s.ps[0].pos = at
+	s.ps[0].flags = Sim.F_USE
+	var had := Net.legacy.found()
+	run(s, 5.0)
+	ok(s.safe_k >= 1.0 and Net.legacy.found() == had + 1 and s.looted & Sim.L_SAFE, "Hết zombie vẫn mở được két và nhận bản vẽ")
+	ok(spoken("CG-17") and "CG-17" in Net.legacy.seen, "Mở két đầu tiên: Renna nói bản vẽ dùng ở bàn chế tạo")
+	s._place(Sim.D_DOC, s.ps[0].pos)
+	run(s, 1.5)
+	ok(spoken("CG-16"), "Tài liệu đầu tiên: Kenza nói mang về nghiên cứu")
+	s = play(1, {"next": 1}, true)
+	all(s)
+	heard.clear()
+	s._place(Sim.D_DOC, s.ps[0].pos)
+	run(s, 1.5)
+	ok(not spoken("CG-16"), "Lần sau không dạy lại")
+
+func _talk() -> void:
+	var t := Talk.new()
+	add_child(t)
+	t.size = Vector2(1280, 720)
+	for id: String in ["T1-01", "T1-02", "CG-01"]:
+		t.push(id)
+	ok(t._wait.map(func(x: Array) -> String: return x[0]) == ["CG-01", "T1-01", "T1-02"], "Câu gục chen lên đầu hàng")
+	t._process(0.1)
+	ok(t._now and t._now.position.x < 40.0 and t.get_child_count() == 1, "Mỗi lần một khung, nằm ở góc trái")
+	for i in 90:
+		t._process(0.1)
+		if t._now:
+			t._now._process(0.1)
+	ok(t._wait.is_empty(), "Câu chờ quá lâu thì bỏ")
+	t.free()
+
 func _told() -> void:
 	fresh()
 	Net.legacy.seen = Tale.NAMES.keys()
 	var s := play(1, {"next": 5}, true)
+	s.act(0, ["skip", 0])
 	s.voice.hear(s, ["bhit", Vector2.ZERO, 0.0, true])
 	run(s, 4.0)
 	ok("T5-04" in s.full_state(0).told, "Người vào lại biết Kenza đã nói gì")

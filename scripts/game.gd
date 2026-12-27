@@ -34,6 +34,9 @@ var nags: Array = []       # chỗ zombie quấy nhiễu sắp chui lên: [vị 
 var hype := 0              # MC đã tăng áp lực mấy mức
 var told := {}             # câu nào đã được nói ở tầng này: dòng mục tiêu chỉ hiện cách làm sau khi Kenza nói
 var story: StoryView       # cảnh truyện đang chiếu
+var intro: BossIntro       # Boss đang xuất hiện
+var furnace: Fixture.Furnace   # tầng 5: cửa lò và cửa thang máy
+var lights: Array = []     # đèn của tầng: [đèn, độ sáng gốc]
 var _story_t := 0.0        # câu này còn bao lâu thì tự chuyển
 var _rolled := 9.0         # lăn xong được bao lâu
 var crane := Fixture.Crane.new()
@@ -93,6 +96,7 @@ var _empty_t := 0.0
 var _use_on := false
 var _fix_t := 0.0
 var _dark := CanvasModulate.new()
+var _day := Color.WHITE      # độ sáng thường của tầng này
 var web_t := 0.0             # dính tơ: đi chậm, không lăn được
 var gear := Sprite2D.new()   # tầng 2: bánh răng trôi trên băng chuyền
 var gone_elites := {}
@@ -161,6 +165,15 @@ func _ready() -> void:
 		st.z_index = 6
 		add_child(st)
 		stamps = st
+	if arena.zone != Vector2.ZERO:
+		furnace = Fixture.Furnace.new()
+		furnace.game = self
+		furnace.position.y = 85
+		world.add_child(furnace)
+		var sh := Fixture.Shutter.new()
+		sh.game = self
+		sh.z_index = -5
+		add_child(sh)
 	gear.texture = load("res://assets/img/items.png")
 	gear.hframes = Sim.D_KINDS
 	gear.frame = 5
@@ -193,6 +206,7 @@ func _ready() -> void:
 		p.color = l[2]
 		p.texture_scale = l[3]
 		add_child(p)
+		lights.append([p, l[1]])
 	cam.zoom = Vector2(2, 2)
 	cam.position = pos
 	cam.limit_left = 0
@@ -214,12 +228,14 @@ func _ready() -> void:
 	stamina = max_stamina()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
-	Sfx.mood("battle" if phase == Sim.PLAY else "calm")
+	if boot.tale.is_empty():
+		Sfx.mood("battle" if phase == Sim.PLAY else "calm")
 	if Dev.has("bot"):
 		bot = Bot.new()
 		bot.g = self
 	if phase == Sim.PLAY:
-		_announce()
+		if boot.tale.is_empty():  # đang chiếu cảnh mở tầng thì đợi xong mới hiện tên tầng
+			_announce()
 	elif phase == Sim.CLEAR:
 		hud.banner("TẦNG %d ĐÃ XONG" % round_no, "Mọi người cùng lên thang máy")
 	elif phase == Sim.REST:
@@ -252,6 +268,11 @@ func _tale(v: Dictionary) -> void:
 			Dev.say("tale end")
 			story.queue_free()
 			story = null
+			Sfx.mood("battle" if phase == Sim.PLAY else "calm")
+			if is_instance_valid(intro):
+				intro.finish()
+			elif phase == Sim.PLAY and round_no < Tuning.ROUNDS:
+				_announce()
 		return
 	var l := Tale.lines(v.scene, v.flags)
 	if v.i >= l.size():
@@ -264,6 +285,7 @@ func _tale(v: Dictionary) -> void:
 		story.next.connect(func(i: int) -> void: Net.act(["next", i]))
 		story.skip.connect(func(i: int) -> void: Net.act(["skip", i]))
 		add_child(story)
+		Sfx.mood("calm")
 	if v.i == 0 or not v.scene in Net.watched:
 		var list := [v.scene]
 		if v.scene.begins_with("P") and v.scene != "P0" and v.flags & 1 << int(v.scene.right(1)) - 1:
@@ -273,6 +295,12 @@ func _tale(v: Dictionary) -> void:
 		_story_t = Tale.seconds(l[v.i]) - v.t
 		Dev.say("tale %s" % l[v.i][0])
 	story.show_line(l, v.i)
+	if v.scene in Tale.AUTO and was != "%s%d" % [v.scene, v.i]:
+		if not is_instance_valid(intro):
+			intro = BossIntro.new()
+			intro.game = self
+			add_child(intro)
+		intro.go(l[v.i][0], Tale.seconds(l[v.i]), v.t)
 
 func _story_info() -> String:
 	var all := online()
@@ -286,10 +314,15 @@ func defending() -> bool:
 
 func _apply_settings() -> void:
 	var b: float = Settings.v.bright / 100.0
-	_dark.color = Color(0.13 * b, 0.14 * b, 0.2 * b) if arena.dark else Color(0.56 * b, 0.59 * b, 0.7 * b)
+	_day = Color(0.13 * b, 0.14 * b, 0.2 * b) if arena.dark else Color(0.56 * b, 0.59 * b, 0.7 * b)
+	_dark.color = _day
 	if DisplayServer.get_name() != "headless":
 		var c := Settings.cursor()
 		DisplayServer.cursor_set_custom_image(c, DisplayServer.CURSOR_ARROW, c.get_size() * 0.5)
+
+## Cảnh cắt chỉnh độ sáng của sân: k = 1 là sáng như thường.
+func dim(k: float, night := Color.BLACK) -> void:
+	_dark.color = (night * (Settings.v.bright / 100.0)).lerp(_day, k)
 
 func max_stamina() -> float:
 	return Net.legacy.stamina(Net.my_slot, mine().chr)
@@ -375,7 +408,7 @@ func _process(dt: float) -> void:
 	if story:
 		story.visible = not hud.menu_open
 		story.info = _story_info()
-		if bot and Engine.get_process_frames() % 20 == 0:
+		if bot and not (Dev.has("sit") and _story.get("scene", "") in Tale.AUTO) and Engine.get_process_frames() % 20 == 0:
 			Net.act(["next" if Dev.has("read") else "skip", _story.get("i", 0)])
 	if phase == Sim.PLAY and not told.has("CG-14") and mine().state == Sim.NORMAL and low_ammo():
 		told["CG-14"] = true
@@ -779,7 +812,7 @@ func use_target() -> String:
 	for s: Sprite2D in drops.values():
 		if s.frame == Sim.D_CRATE and s.position.distance_to(pos) < Tuning.USE_RANGE and not a.marks & Skills.M_CARRY:
 			return "crate"
-		if s.frame == Sim.D_SAFE and phase == Sim.PLAY and s.position.distance_to(pos) < Tuning.USE_RANGE and not a.marks & Skills.M_CARRY:
+		if s.frame == Sim.D_SAFE and phase in [Sim.PLAY, Sim.CLEAR] and s.position.distance_to(pos) < Tuning.USE_RANGE and not a.marks & Skills.M_CARRY:
 			return "safe"
 	if defending() and gen.frac < 0.995 and arena.gen_dist(pos) < 2.4:
 		return "fix"
@@ -833,6 +866,18 @@ func _helping() -> Actor:
 	return null
 
 func _camera(dt: float) -> void:
+	var v: Array = intro.shot() if is_instance_valid(intro) else []
+	if v.size() > 0:
+		cam.limit_top = -400
+		cam.limit_bottom = 1400
+		var cut := cam.position.distance_to(v[0]) > 160.0  # đổi chỗ xa thì cắt cảnh, gần thì lướt
+		cam.position = v[0] if cut else cam.position.lerp(v[0], minf(1.0, dt * 6.0))
+		cam.zoom = Vector2.ONE * (v[1] if cut else lerpf(cam.zoom.x, v[1], minf(1.0, dt * 6.0)))
+		_rattle(dt)
+		return
+	cam.limit_top = -12
+	cam.limit_bottom = Arena.H * Arena.T
+	cam.zoom = cam.zoom.lerp(Vector2(2, 2), minf(1.0, dt * 5.0))
 	var to := pos
 	var a := mine()
 	if a.state == Sim.OUT:
@@ -843,9 +888,14 @@ func _camera(dt: float) -> void:
 			to = alive[watch % alive.size()].position
 	elif not bot:
 		to += (get_global_mouse_position() - pos).limit_length(260.0) * 0.16
+	if story and phase != Sim.REST:  # khung chữ nằm ở dưới nên nhìn thấp xuống
+		to = pos + Vector2(0, 40)
 	if phase == Sim.REST:  # phòng nghỉ nhỏ hơn màn hình nên camera đứng yên ở giữa
 		to = Vector2(32, 21) * Arena.T
 	cam.position = cam.position.lerp(to + Vector2(0, -8), minf(1.0, dt * 9.0))
+	_rattle(dt)
+
+func _rattle(dt: float) -> void:
 	shake = maxf(0.0, shake - dt * 14.0)
 	cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 0.6 * Settings.v.shake / 100.0
 	Sfx.ear = cam.position
@@ -1224,8 +1274,10 @@ func _on_event(e: Array) -> void:
 			safe_k = e[1]
 		"rp":
 			hud.feed("%s: +%d RP" % [e[2], e[1]] if e[1] > 0 else e[2], Color("d79bff"))
+			if phase in [Sim.PLAY, Sim.CLEAR] and e[1] > 0 and not e[2].begins_with("Xong"):
+				hud.feed("RP dùng ở phòng nghỉ, mục Nghiên cứu", UI.DIM)
 		"print":
-			hud.banner("BẢN VẼ MỚI: %s" % Tuning.PRINT_NAME[e[1]].to_upper(), "Cả đội chế tạo được ở phòng nghỉ, giữ vĩnh viễn")
+			hud.banner("BẢN VẼ MỚI: %s" % Tuning.PRINT_NAME[e[1]].to_upper(), "Chế tạo ở bàn chế tạo trong phòng nghỉ. Cả đội giữ vĩnh viễn")
 			Sfx.play("upgrade")
 		"lab":
 			hud.feed("Nghiên cứu %s lên cấp %d" % [Tuning.LABS[e[1]].to_lower(), e[2]], UI.GREEN)

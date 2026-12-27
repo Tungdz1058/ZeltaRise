@@ -1,6 +1,6 @@
-# ZeltaRise 1.1.0
+# ZeltaRise 1.1.1
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.0**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -20,7 +20,9 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 Lần đầu chơi, game chiếu mở đầu (khoảng 5 tới 6 phút nếu đọc hết). Sau đó truyện nằm xen giữa lúc chơi:
 
 - **Phòng nghỉ:** bốn người nói chuyện, mỗi phòng có một hồi ức. Tài liệu nhặt được ở tầng trước cũng đọc ở đây, không nhặt thì không thấy.
-- **Trong trận:** bong bóng trên đầu nhân vật có mặt, bộ đàm cho người ở lối bên kia. Trận không dừng. Kenza là người chỉ cách làm: dòng mục tiêu phía trên chỉ ghi rõ sau khi anh nói.
+- **Vào mỗi tầng:** trận dừng hẳn để Mister V nói nhiệm vụ. Đọc xong bấm Enter thì trận mới chạy. Từ lần chơi thứ hai chỉ còn một câu ngắn.
+- **Boss xuất hiện:** một cảnh cắt khoảng 1 phút 15 giây, tự chạy, bấm Enter để sang đoạn nhanh hơn. Gặp lại Boss thì chỉ còn bản ngắn.
+- **Trong trận:** lời thoại hiện trong một khung ở góc trái màn hình, mỗi lần một câu. Trận không dừng. Kenza là người chỉ cách làm: dòng mục tiêu phía trên chỉ ghi rõ sau khi anh nói.
 - **Thang máy:** đủ người vào thì có đoạn nói chuyện ngắn rồi thang mới chạy.
 - **Trước và sau Boss.**
 
@@ -226,7 +228,7 @@ Có sẵn: súng trường, mọi loại đạn, bẫy gai, balo cấp 1. Bảy 
 | Balo cấp 3 | Tầng 4 | 70 |
 
 - **Lần đầu chơi**, mở trang Nghiên cứu (phím B) để cả đội chọn miễn phí một trong ba khẩu súng.
-- **Két khóa** có ở tầng 1 tới 4, ánh sáng xanh, tới gần thì có mũi tên chỉ. Đứng yên giữ E khoảng 4 giây. Tiếng khoan kéo zombie tới hai nhịp. Bỏ dở thì tiến độ còn nguyên. Xong tầng thì két không mở được nữa, nên hãy mở trước.
+- **Két khóa** có ở tầng 1 tới 4, ánh sáng xanh, tới gần thì có mũi tên chỉ. Đứng yên giữ E khoảng 4 giây. Tiếng khoan kéo zombie tới hai nhịp. Bỏ dở thì tiến độ còn nguyên. Xong tầng rồi vẫn mở được cho tới khi thang máy chạy, lúc đó có mũi tên chỉ tới két.
 - Đã có hết bản vẽ của két đó thì két cho 12 RP.
 - Tinh anh đầu tiên ở mỗi tầng rơi mẫu vật, đôi khi là một bản vẽ còn thiếu.
 
@@ -325,7 +327,8 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/lines.gd` | Toàn bộ lời thoại, sinh ra từ `design/1.1-kich-ban-region-1.docx` bằng `tools/story/lines.py` |
 | `scripts/tale.gd` | Cảnh truyện: thứ tự, điều kiện từng câu, bấm tiếp và bỏ qua |
 | `scripts/voice.gd` | Trong trận ai nói câu nào, lúc nào |
-| `scripts/talk.gd`, `story_view.gd`, `story_list.gd` | Bong bóng, bộ đàm, khung Mister V; khung thoại lớn; mục xem lại |
+| `scripts/talk.gd`, `story_view.gd`, `story_list.gd` | Khung thoại góc trái trong trận; khung thoại lớn và tranh; mục xem lại |
+| `scripts/boss_intro.gd` | Cảnh cắt lúc Boss xuất hiện |
 | `scripts/fixture.gd` | Hình cầu dao, cột điện, cần cẩu, thang máy |
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |

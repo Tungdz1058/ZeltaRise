@@ -251,8 +251,9 @@ func setup(roster: Array, from := {}, go := false, keep := {}) -> void:
 		check = keep
 	if go:
 		_begin_round(next)
-		if Net.tales and next == Tuning.ROUNDS and _unseen("T5"):
-			tale.start(["T5"], 0, true)
+		if Net.tales:  # Mister V mở tầng, trận đứng yên cho tới khi đọc xong
+			var first := Tale.opening(next, true)
+			tale.start([first if _unseen(first) else Tale.opening(next, false)], 0, true)
 		voice.enter(self)
 		return
 	phase = REST
@@ -583,7 +584,7 @@ func _loot_mark(bit: int) -> void:
 	check.looted = check.get("looted", 0) | looted
 	Net.save_progress(check)
 
-## Mở két: đứng yên giữ phím dùng. Tiến độ còn nguyên khi bỏ dở, và chỉ mở được khi tầng còn đang đánh.
+## Mở két: đứng yên giữ phím dùng. Tiến độ còn nguyên khi bỏ dở, và mở được cả lúc đang đánh lẫn lúc chờ thang máy.
 func _crack(dt: float) -> void:
 	if safe_k >= 1.0:
 		return
@@ -596,7 +597,7 @@ func _crack(dt: float) -> void:
 				continue
 			p.duty = 0.4
 			safe_k = minf(1.0, safe_k + dt / by_team(Tuning.SAFE_TIME))
-			if job:
+			if job and phase == PLAY:
 				job.nag(self, "safe", 0, safe_k, drops[id][1])
 			if _tick % 10 == 0:
 				Net.send_fx(["safe", safe_k])
@@ -1146,7 +1147,7 @@ func _pickups() -> void:
 					continue
 				elif d[0] > D_SAFE or d[0] == D_DOC:
 					drops.erase(id)
-					Net.send_event(["found", id])
+					Net.send_event(["found", id, d[0]])
 					if d[0] == D_DOC:
 						_loot_mark(L_DOC)
 						Net.legacy.add_rp(Tuning.RP_DOC, "Tài liệu nghiên cứu")
@@ -1588,6 +1589,8 @@ func aux() -> PackedByteArray:
 
 func _rounds(dt: float) -> void:
 	if phase != PLAY:
+		if phase == CLEAR:
+			_crack(dt)
 		_lift(dt)
 		return
 	_audience(dt)

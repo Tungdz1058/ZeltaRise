@@ -123,7 +123,7 @@ func add_xp(s: Sim, n: int) -> void:
 
 func see(list: Array) -> void:
 	for k: String in list:
-		if not k in seen:
+		if not k in seen and (Tale.NAMES.has(k) or k in Tale.ONCE):
 			seen.append(k)
 	save()
 
@@ -329,7 +329,7 @@ static func path(alone: bool) -> String:
 func save() -> void:
 	if not stored or not Net.saving:
 		return
-	var o := {"v": VERSION, "rp": rp, "prints": prints, "lab": lab, "gift": gift, "runs": runs, "wins": wins, "haul": haul, "seen": seen, "people": people}
+	var o := {"v": VERSION, "rp": rp, "prints": prints, "lab": lab, "gift": gift, "runs": runs, "wins": wins, "haul": haul, "seen2": seen, "people": people}
 	if not SaveGame.put(path(solo), o, true):
 		Net.event.emit(["nosave"])
 
@@ -353,8 +353,8 @@ func _take(d: Dictionary) -> void:
 	wins = SaveGame._int(d, "wins", 0, 99999, 0)
 	haul = SaveGame._int(d, "haul", 0, 99999, 0)
 	gift = d.get("gift") == true
-	if d.get("seen") is Array:
-		seen = d.seen.filter(func(k: Variant) -> bool: return k is String and Tale.NAMES.has(k))
+	if d.get("seen2") is Array:  # "seen" là của kịch bản cũ ở bản 1.1.0: truyện đã viết lại nên chiếu lại từ đầu
+		seen = d.seen2.filter(func(k: Variant) -> bool: return k is String and (Tale.NAMES.has(k) or k in Tale.ONCE))
 	prints = _ints(d.get("prints"), PRINTS, 1)
 	lab = _ints(d.get("lab"), 3, Tuning.LAB_COST.size())
 	for id: Variant in d.people:

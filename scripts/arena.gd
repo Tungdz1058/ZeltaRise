@@ -265,6 +265,9 @@ func _cellar() -> void:  # Tầng hầm: phòng nhỏ, hành lang, tối
 func _yard() -> void:  # Trạm biến áp: sân Boss
 	_rect(7, 5, 50, 34, FLOOR)
 	_lifts(Vector2i(30, 35), Vector2i(30, 35))
+	starts.clear()  # cả đội đã bước ra ngoài khi cửa thang máy đóng lại
+	for x: float in [492, 511, 530, 549]:
+		starts.append(Vector2(x, 548 if starts.size() % 2 else 541))
 	for b: Array in [[24, 6, 0], [36, 6, 1], [8, 20, 1], [52, 20, 0], [18, 36, 0], [42, 36, 1]]:
 		_box(b[0], b[1], b[2])
 	_spot(POLE_AT, 18, 13)

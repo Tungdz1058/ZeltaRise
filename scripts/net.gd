@@ -63,7 +63,7 @@ func _load_profile() -> void:
 	my_vote = clampi(int(Dev.a.get("diff", c.get_value("me", "vote", 0))), 0, 2)
 	open_all = Dev.has("open")
 	last_ip = c.get_value("me", "ip", "")
-	watched = Array(str(c.get_value("me", "watched", "")).split(",", false))
+	watched = Array(str(c.get_value("me", "watched2", "")).split(",", false))
 	token = c.get_value("me", "token", "")
 	if token.length() != 32:
 		token = Crypto.new().generate_random_bytes(16).hex_encode()
@@ -76,7 +76,7 @@ func save_profile() -> void:
 	c.set_value("me", "rig", my_rig)
 	c.set_value("me", "vote", my_vote)
 	c.set_value("me", "ip", last_ip)
-	c.set_value("me", "watched", ",".join(watched))
+	c.set_value("me", "watched2", ",".join(watched))
 	c.set_value("me", "token", token)
 	c.save(_cfg_path())
 

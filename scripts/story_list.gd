@@ -67,9 +67,13 @@ func flags() -> int:
 			f |= 1 << k
 	return f
 
+## Ở menu không có sân đấu để dựng cảnh cắt, nên chỉ chiếu những đoạn có chữ.
+func _lines() -> Array:
+	return Tale.lines(_scene, flags()).filter(func(e: Array) -> bool: return e[1] != "Shot")
+
 func _turn(by: int) -> void:
 	_i += by
-	var l := Tale.lines(_scene, flags())
+	var l := _lines()
 	if _i >= l.size():
 		if _more.is_empty():
 			_view.queue_free()
@@ -77,5 +81,5 @@ func _turn(by: int) -> void:
 			return
 		_scene = _more.pop_front()
 		_i = 0
-		l = Tale.lines(_scene, flags())
+		l = _lines()
 	_view.show_line(l, _i)

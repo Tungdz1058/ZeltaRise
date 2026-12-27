@@ -192,7 +192,7 @@ func _safe() -> void:
 	s.ps[0].pos = s.drops[id][1]
 	s.ps[0].flags = Sim.F_USE
 	run(s, 1.0)
-	ok(s.safe_k == 0.0, "Xong tầng rồi thì két không mở được nữa")
+	ok(s.safe_k > 0.0, "Xong tầng rồi vẫn mở được két")
 
 func _elite() -> void:
 	var l := new_legacy()

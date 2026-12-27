@@ -2,6 +2,7 @@ class_name Actor
 extends Node2D
 ## Hình của một người chơi (mình hoặc đồng đội).
 var slot := 0
+static var plain := false   # đang dựng cảnh cắt: không hiện tên và thanh máu
 var who := ""
 var chr := 0
 var me := false
@@ -108,6 +109,8 @@ func hurt() -> void:
 	_flash = 1.0
 
 func _process(dt: float) -> void:
+	if _tag:
+		_tag.visible = not plain
 	_t += dt
 	_flash = maxf(0.0, _flash - dt * 6.0)
 	_kick = maxf(0.0, _kick - dt * 12.0)
@@ -159,7 +162,7 @@ func _draw() -> void:
 			draw_arc(Vector2(0, -22), 7, -PI / 2, -PI / 2 + TAU * clampf(bleed / 30.0, 0, 1), 24, UI.RED, 2.5)
 		draw_rect(Rect2(-1, -26, 2, 8), Color.WHITE)
 		draw_rect(Rect2(-4, -23, 8, 2), Color.WHITE)
-	elif state == 0 and not me:
+	elif state == 0 and not me and not plain:
 		draw_rect(Rect2(-9, -28, 18, 3), Color("101218"))
 		draw_rect(Rect2(-8, -27, 16.0 * hp / max_hp, 1), UI.GREEN if hp > max_hp * 0.35 else UI.RED)
 	if state == 0 and flags & Sim.F_DUTY:  # đang làm nhiệm vụ: cả đội nhìn vào mà bảo vệ

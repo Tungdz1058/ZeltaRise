@@ -9,6 +9,7 @@ var hp := 1.0
 var armor := 1.0
 var stage := 1
 var ang := 0.0
+var still := false        # cảnh cắt: đứng yên, không bước
 var _t := 0.0
 var _flash := 0.0
 var _slam := 0.0
@@ -59,7 +60,7 @@ func _process(dt: float) -> void:
 		Brute.ROAR:
 			f = 4 if fmod(_t, 0.3) < 0.15 else 7
 		_:
-			f = 5 if _slam > 0.0 else int(_t * (5.0 + stage)) % 4
+			f = 5 if _slam > 0.0 else 0 if still else int(_t * (5.0 + stage)) % 4
 	_spr.frame = f + (8 if open else 0)
 	_spr.flip_h = left if not state in [Brute.AIM, Brute.CHARGE] else cos(ang) < 0.0
 	_spr.position.x = randf_range(-1.2, 1.2) if state in [Brute.SLAM, Brute.AIM, Brute.ROAR, Brute.CROUCH] else 0.0

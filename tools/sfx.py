@@ -67,3 +67,6 @@ a=t(.12); sv("smg",lp(N(a),2)*np.exp(-a*52)+.6*sw(a,260,80)*np.exp(-a*38),.55)
 a=t(.6); sv("sniper",lp(N(a),2)*np.exp(-a*20)+.9*sw(a,260,35)*np.exp(-a*12)+.35*lp(N(a),14)*np.exp(-a*6),.85)
 a=t(.16); sv("spike",(np.sin(2*np.pi*1900*a)+.6*np.sin(2*np.pi*3100*a))*np.exp(-a*36)+.7*lp(N(a),4)*np.exp(-a*40),.4)
 a=t(.16); sv("swap",.8*N(a)*np.exp(-a*120)+.5*np.sin(2*np.pi*900*a)*np.exp(-a*60)+.4*np.roll(N(a)*np.exp(-a*120),int(.08*R)),.35)
+# 1.1.1: hơi thở trong bóng tối, lúc Boss xuất hiện
+a=t(1.9); e=np.sin(np.pi*np.clip(a/.8,0,1))**2+.8*np.sin(np.pi*np.clip((a-.95)/.95,0,1))**2
+sv("breath",(lp(N(a),18)*1.6+.25*sw(a,70,46)*lp(np.abs(N(a)),300)*2)*e,.75)

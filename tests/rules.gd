@@ -209,7 +209,7 @@ func _maps() -> void:
 		for i in Arena.W * Arena.H:
 			if a.solid[i] == 0 and f[i] > 9999:
 				cut += 1
-		var fit := a.starts.all(func(q: Vector2) -> bool: return not a.blocked(q.x, q.y, 5.0) and a.entry.has_point(q))
+		var fit := a.starts.all(func(q: Vector2) -> bool: return not a.blocked(q.x, q.y, 5.0) and (a.entry.has_point(q) or no == Tuning.ROUNDS and a.entry.grow(24).has_point(q)))  # tầng Boss: đứng ngay ngoài cửa thang máy
 		var reach := func(q: Vector2) -> bool:
 			return [Vector2(0, 16), Vector2(16, 0), Vector2(-16, 0), Vector2(0, -16)].any(func(o: Vector2) -> bool: return not a.is_solid(q.x + o.x, q.y + o.y))
 		var use := a.spots.all(func(c: Array) -> bool: return reach.call(c[1]))

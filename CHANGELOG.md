@@ -1,5 +1,32 @@
 # Nhật ký thay đổi
 
+## 1.1.1 (2026-12-27): Kịch bản 1.5, cảnh Boss xuất hiện, mở tầng có dừng trận, khung thoại góc trái
+
+### Thêm
+- **Cảnh Boss xuất hiện:** đèn tắt dần theo tiếng chân, zombie bỏ chạy, cửa lò nổ tung, The Furnace Warden bước ra, thang máy đóng sập. Lần đầu khoảng 1 phút 15 giây nếu không bấm gì, gặp lại thì còn khoảng 15 giây.
+- **Mister V mở tầng** (tầng 1 tới 4): trận dừng hẳn để đọc nhiệm vụ. Từ lần sau chỉ còn một câu.
+- **18 tranh mới** cho hồi ức và manh mối: xe bánh, quán rượu, hồ sơ "Hủy/Giữ", nhà kho, bà của Kenza, mảnh giáp 08, vết khắc trên tường, phòng theo dõi, "NHÓM 04".
+- **Lời chỉ dẫn lần đầu:** nhặt tài liệu, mở két, nhặt mẫu vật thì nhân vật nói dùng để làm gì. Màn hình ghi thêm bản vẽ và RP dùng ở đâu.
+- Cửa lò ở tầng 5, tiếng thở, bút tích chữ nghiêng trên bốn tài liệu.
+
+### Sửa
+- **Lời thoại theo kịch bản 1.5** của tác giả: 374 câu, hồi ức kể chậm và liền mạch hơn, manh mối do bốn nhân vật tự nhận ra.
+- **Chuyển tranh không còn lộ phòng nghỉ phía sau.** Tranh mới hiện dần trên tranh cũ.
+- **Khung chữ không che tranh.** Tranh nằm trên, chữ nằm ở dải bên dưới.
+- **Két mở được sau khi xong tầng,** cho tới lúc thang máy chạy. Renna nhắc nếu còn quên, có mũi tên chỉ đường.
+- **Thoại trong trận nằm trong một khung ở góc trái,** mỗi lần một câu. Câu gục và cứu nhau được nói trước.
+- Tầng 5: cả đội đứng ngay ngoài cửa thang máy khi bắt đầu.
+- Cảnh truyện được chiếu lại từ đầu một lần vì lời đã viết lại. Bản vẽ, RP và nâng cấp giữ nguyên.
+
+### Xóa
+- Bong bóng trên đầu nhân vật, khung bộ đàm và khung Mister V giữa màn hình.
+- Lời nhắc của Mister V trong phòng nghỉ, hai lời dẫn cũ trước trận Boss, các manh mối do tổ chức tự để lộ.
+
+### Cách sử dụng
+- Vào tầng: đọc xong bấm Enter để bắt đầu. Cảnh Boss tự chạy, Enter để nhanh hơn, giữ Enter để bỏ qua.
+- Cả nhóm phải cùng bản 1.1.1.
+- Xem lại các cảnh đã gặp: menu, nút **Cốt truyện**.
+
 ## 1.1.0 (2026-12-26): Cốt truyện Region 1: mở đầu năm 3067, hồi ức bốn nhân vật, thoại trong trận, Mister V và The Furnace Warden
 
 ### Thêm

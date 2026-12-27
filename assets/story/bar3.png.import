@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c36l12n5r2qqn"
-path="res://.godot/imported/bucker.png-d0fad2a4b4d0373d30c6c569ffa413f3.ctex"
+uid="uid://dx22hpugsvoes"
+path="res://.godot/imported/bar3.png-da06b980cb9aeb91d982349871abb5d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/story/bucker.png"
-dest_files=["res://.godot/imported/bucker.png-d0fad2a4b4d0373d30c6c569ffa413f3.ctex"]
+source_file="res://assets/story/bar3.png"
+dest_files=["res://.godot/imported/bar3.png-da06b980cb9aeb91d982349871abb5d2.ctex"]
 
 [params]
 

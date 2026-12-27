@@ -336,3 +336,65 @@ class Notes extends Node2D:
 				var g := 5.0 + 5.0 * absf(sin(_t * 3.0))
 				for d: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
 					draw_line(at + Vector2(5, -6) - d * g, at + Vector2(5, -6) + d * g, Color(1, 1, 0.85, 0.9), 1.5)
+
+## Tầng 5: cửa lò ở vách trên, nơi Boss bước ra, và cửa thang máy khép lại trong lúc đánh.
+class Furnace extends Node2D:
+	const W := 60.0
+	const H := 46.0
+	var game: Game
+	var open := true
+	var shut := 1.0
+	var pulse := 1.0
+	var _t := 0.0
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+	func _draw() -> void:
+		var o := Vector2(520 - W * 0.5, 84 - H) - position
+		draw_rect(Rect2(o - Vector2(7, 7), Vector2(W + 14, H + 9)), Color("15131c"))
+		draw_rect(Rect2(o - Vector2(5, 5), Vector2(W + 10, H + 6)), Color("4c5562"))
+		draw_rect(Rect2(o - Vector2(5, 5), Vector2(W + 10, 2)), Color("8d97a4"))
+		for i in 5:
+			for x: float in [o.x - 4, o.x + W + 1]:
+				draw_rect(Rect2(x, o.y + i * 10, 2, 2), Color("20242b"))
+		draw_rect(Rect2(o, Vector2(W, H)), Color("170a0a"))
+		if open:  # lòng lò cháy đỏ
+			for i in 5:
+				var g := 1.0 - i * 0.17
+				draw_rect(Rect2(o.x + W * 0.5 * (1.0 - g), o.y + H * (1.0 - g), W * g, H * g), Color("7a1c10").lerp(Color("ffd070"), i / 5.0))
+			for i in 7:
+				var h := 10.0 + 9.0 * absf(sin(_t * (3.0 + i * 0.7) + i * 1.9))
+				var x := o.x + 4 + i * 8.0
+				draw_colored_polygon(PackedVector2Array([Vector2(x - 5, o.y + H), Vector2(x, o.y + H - h), Vector2(x + 5, o.y + H)]), Color("ff8a30") if i % 2 else Color("ffc858"))
+			draw_colored_polygon(PackedVector2Array([o + Vector2(0, 0), o + Vector2(8, 4), o + Vector2(3, 17), o + Vector2(7, 30), o + Vector2(0, H)]), Color("39424e"))  # bản lề còn dính mảnh cửa rách
+			draw_colored_polygon(PackedVector2Array([o + Vector2(W, 0), o + Vector2(W - 6, 9), o + Vector2(W - 9, 20), o + Vector2(W, 28)]), Color("39424e"))
+		else:
+			for k in 2:
+				var x := o.x + k * (W * 0.5 + 1.0)
+				draw_rect(Rect2(x, o.y, W * 0.5 - 1.0, H), Color("39424e"))
+				draw_rect(Rect2(x + 3, o.y + 4, W * 0.5 - 7, 15), Color("2b323c"))
+				draw_rect(Rect2(x + 3, o.y + 25, W * 0.5 - 7, 16), Color("2b323c"))
+				draw_rect(Rect2(x, o.y + 21, W * 0.5 - 1.0, 2), Color("59626f"))
+			var a := pulse * (0.75 + 0.25 * sin(_t * 2.6))
+			draw_rect(Rect2(o.x + W * 0.5 - 1.5, o.y, 3, H), Color(1.0, 0.25, 0.12, a))
+			draw_rect(Rect2(o.x + W * 0.5 - 0.5, o.y, 1, H), Color(1.0, 0.8, 0.5, a))
+			draw_rect(Rect2(o.x + W * 0.5 - 6, o.y, 12, H), Color(1.0, 0.2, 0.1, 0.18 * a))
+
+## Cửa thang máy của tầng 5, khép từ hai bên vào giữa.
+class Shutter extends Node2D:
+	var game: Game
+	func _process(_dt: float) -> void:
+		queue_redraw()
+	func _draw() -> void:
+		var r := game.arena.lift
+		var k := game.furnace.shut
+		if k <= 0.0 or game.phase != Sim.PLAY:
+			return
+		for side in 2:
+			var w := r.size.x * 0.5 * k
+			var x := r.position.x if side == 0 else r.end.x - w
+			draw_rect(Rect2(x, r.position.y, w, r.size.y), Color("39424e"))
+			for i in 6:
+				draw_rect(Rect2(x, r.position.y + i * 8, w, 1.5), Color("2b323c"))
+			draw_rect(Rect2(x + (w - 3.0 if side == 0 else 0.0), r.position.y, 3, r.size.y), Color("c29a35"))
+		draw_rect(r.grow(1), Color(1.0, 0.25, 0.2, 0.55 + 0.35 * sin(Time.get_ticks_msec() * 0.006)), false, 2.0)

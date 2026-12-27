@@ -4,8 +4,6 @@ extends RefCounted
 ## Lời thoại nằm ở lines.gd. Mỗi câu nhiệm vụ nói một lần mỗi tầng, câu gục và cứu nhau thì có thời gian chờ.
 const GAP := 3.4           # khoảng cách giữa hai câu đối đáp
 const AGAIN := 28.0        # câu gục, cứu nhau được nói lại sau bao lâu
-## Người đã xem cảnh phòng nghỉ thì Mister V chỉ nhắc ngắn mục tiêu của tầng.
-const RECAP := {0: ["P0-02"], 1: ["P1-19"], 2: ["P2-20"], 3: ["P3-19", "P3-20"], 4: ["P4-21"]}
 
 var said := {}             # mã câu: lúc nói
 var clock := 0.0
@@ -37,12 +35,14 @@ func again(id: String, wait := 0.0) -> void:
 		say(id, wait)
 
 func enter(s: Sim) -> void:
-	if s.phase == Sim.REST:
-		if not s.tale.on():
-			chain(RECAP.get(s.round_no, []), 0.6)
-		return
-	chain(["CV-0%d" % s.round_no], 0.8)
-	chain({1: ["T1-01", "T1-02"], 2: ["T2-01"], 3: ["T3-01"], 4: ["T4-01"]}.get(s.round_no, []), 5.0)
+	if s.phase == Sim.PLAY:  # Mister V đã nói trong cảnh mở tầng, lúc đó trận còn đứng yên
+		chain({1: ["T1-01", "T1-02"], 2: ["T2-01"], 3: ["T3-01"], 4: ["T4-01"]}.get(s.round_no, []), 1.2)
+
+## Câu chỉ dạy một lần cho mỗi tiến trình.
+func once(id: String, wait := 0.6) -> void:
+	if not id in Net.legacy.seen:
+		Net.legacy.see([id])
+		say(id, wait)
 
 func step(s: Sim, dt: float) -> void:
 	clock += dt
@@ -171,6 +171,14 @@ func hear(s: Sim, e: Array) -> void:
 				say("T3-07", 0.4)
 		"ehook":
 			say("T3-13")
+		"found":
+			if e[2] == Sim.D_DOC:
+				once("CG-16")
+			elif e[2] == Sim.D_SAMPLE:
+				once("CG-18")
+		"print":
+			if s.phase in [Sim.PLAY, Sim.CLEAR]:
+				once("CG-17")
 		"note":
 			if e[3] > 1:
 				say("T4-03")
@@ -219,8 +227,11 @@ func hear(s: Sim, e: Array) -> void:
 			_later.clear()
 			match e[1]:
 				Sim.CLEAR:
+					var left := s.drops.values().any(func(d: Array) -> bool: return d[0] == Sim.D_SAFE)
+					if left:  # nhắc trước, vì cả đội có thể vào thang máy ngay
+						say("CG-19", 0.6)
 					if s.round_no in [1, 3]:
-						say("CV-06" if s.round_no == 1 else "CV-07", 0.6)
+						say("CV-06" if s.round_no == 1 else "CV-07", 6.5 if left else 0.6)
 				Sim.LOST:
 					say("CV-12")
 				Sim.WIPE:
