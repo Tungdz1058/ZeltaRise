@@ -32,6 +32,7 @@ func _shot(t: String) -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 6:
 		await RenderingServer.frame_post_draw
+	say("ve %d lenh, %d vat the, %.0f MB hinh, den %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, get_tree().root.find_children("*", "PointLight2D", true, false).size()])
 	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [a["shots"], t])
 	RenderingServer.render_loop_enabled = false
 

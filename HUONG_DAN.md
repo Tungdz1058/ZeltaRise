@@ -1,6 +1,6 @@
-# ZeltaRise 1.2
+# ZeltaRise 1.2.1
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.2**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.2.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -15,6 +15,12 @@ Lần đầu tạo phòng, Windows hỏi về tường lửa: hãy cho phép c�
 
 Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt game, mở lại và vào phòng bằng IP cũ: bạn nhận lại đúng nhân vật, máu, súng và túi đồ.
 
+## Hình ảnh và âm thanh
+
+- Máy bị giật thì vào **Cài đặt, Hình ảnh**, tắt **Bóng đổ của đèn**. Màn hình quá tối thì tăng **Độ sáng trong trận** ở cùng chỗ.
+- Nhạc và hiệu ứng chỉnh âm lượng riêng ở **Cài đặt, Âm thanh**.
+- Nên đeo tai nghe: nhạc dồn lên khi đàn đang tới gần, và mỗi loại zombie kêu một kiểu.
+
 ## Cốt truyện
 
 Lần đầu chơi, game chiếu mở đầu (khoảng 5 tới 6 phút nếu đọc hết). Sau đó truyện nằm xen giữa lúc chơi:
@@ -22,7 +28,7 @@ Lần đầu chơi, game chiếu mở đầu (khoảng 5 tới 6 phút nếu đ�
 - **Phòng nghỉ:** bốn người nói chuyện, mỗi phòng có một hồi ức. Tài liệu nhặt được ở tầng trước cũng đọc ở đây, không nhặt thì không thấy.
 - **Vào mỗi tầng:** trận dừng hẳn để Mister V nói nhiệm vụ. Đọc xong bấm Enter thì trận mới chạy. Từ lần chơi thứ hai chỉ còn một câu ngắn.
 - **Boss xuất hiện:** một cảnh cắt khoảng 1 phút 15 giây, tự chạy, bấm Enter để sang đoạn nhanh hơn. Gặp lại Boss thì chỉ còn bản ngắn.
-- **Trong trận:** lời thoại hiện trong một khung ở góc trái màn hình, mỗi lần một câu. Trận không dừng. Kenza là người chỉ cách làm: dòng mục tiêu phía trên chỉ ghi rõ sau khi anh nói.
+- **Trong trận:** lời thoại hiện trong một khung ở góc trái màn hình, mỗi lần một câu. Trận không dừng, và khung tự mờ đi khi nhân vật của bạn đứng dưới nó. Kenza là người chỉ cách làm: dòng mục tiêu phía trên chỉ ghi rõ sau khi anh nói.
 - **Thang máy:** đủ người vào thì có đoạn nói chuyện ngắn rồi thang mới chạy.
 - **Trước và sau Boss.**
 
@@ -183,7 +189,7 @@ Dầu đặc và Chất nhầy thay cho Hóa chất.
 
 Bản vẽ súng phun lửa nằm ở két phòng 1, hoặc mua bằng 60 RP. Lựu đạn mua ở xưởng cũng là lựu đạn lửa.
 
-Bản 1.2 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản sau. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
+Bản 1.2.1 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản sau. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
 
 ## Boss The Furnace Warden
 
@@ -406,6 +412,9 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/talk.gd`, `story_view.gd`, `story_list.gd` | Khung thoại góc trái trong trận; khung thoại lớn và tranh; mục xem lại |
 | `scripts/boss_intro.gd` | Cảnh cắt lúc Boss xuất hiện |
 | `scripts/fixture.gd` | Hình cầu dao, cột điện, cần cẩu, thang máy |
+| `scripts/art.gd`, `fx.gd`, `ui.gd` | Nạp hình độ nét cao; hiệu ứng; khung, nút và chữ của giao diện |
+| `scripts/sfx.gd` | Âm thanh, nhạc nhiều lớp, tiếng nền |
+| `tools/art2/`, `tools/audio/` | Mã vẽ toàn bộ hình và tạo toàn bộ âm thanh, nhạc |
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 

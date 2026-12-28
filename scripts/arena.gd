@@ -651,6 +651,7 @@ func next_step(f: PackedInt32Array, p: Vector2, for_big := false) -> Vector2:
 	return cell_pos(to)
 
 # ---------- Phần nhìn ----------
+const WALL_RISE := 36.0          # tường cao hơn chân tường bao nhiêu
 func draw_into(world: Node2D) -> void:
 	z_index = -10
 	for cy in 4:
@@ -658,65 +659,187 @@ func draw_into(world: Node2D) -> void:
 			var ch := FloorChunk.new()
 			ch.arena = self
 			ch.at = Vector2i(cx * 16, cy * 11)
+			ch.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 			add_child(ch)
 	if floor_no == 2:
 		var bl := Belts.new()
 		bl.arena = self
 		add_child(bl)
+	add_child(Litter.new(self))
 	var two := "2" if floor_no >= 6 else ""
-	var props: Texture2D = load("res://assets/img/props%s.png" % two)
+	for y in H:
+		var x := 0
+		while x < W:
+			if grid[y * W + x] != WALL:
+				x += 1
+				continue
+			var front := y < H - 1 and grid[(y + 1) * W + x] != WALL
+			var n := x
+			while n < W and grid[y * W + n] == WALL and (y < H - 1 and grid[(y + 1) * W + n] != WALL) == front:
+				n += 1
+			var s := WallRun.new()
+			s.name_ = "wall" + two
+			s.front = front
+			s.at = Vector2i(x, y)
+			s.n = n - x
+			if y > 0:
+				s.edges = grid
+			s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			s.position = Vector2(x * T, (y + 1) * T)
+			world.add_child(s)
+			_block(world, Rect2(x * T, y * T - 8, (n - x) * T, 7 if front else T))
+			x = n
 	for i in W * H:
 		var g := grid[i]
-		if not g in [WALL, CRATE, RED, BLUE, MACHINE]:
+		if not g in [CRATE, RED, BLUE, MACHINE]:
 			continue
-		var x := i % W
-		var y := i / W
-		var k := 0
-		if g == WALL:
-			k = 1 if y < H - 1 and grid[i + W] != WALL else 0
+		var at := Vector2((i % W + 0.5) * T, (i / W + 1) * T)
+		var mix := (i * 7 + i / W * 13) % 10
+		var s: Sprite2D
+		if g == CRATE:
+			s = Art.pic("crates", 6, 1, Vector2(0, -17))
+			s.frame = 3 if two != "" else [0, 0, 1, 2, 0, 0, 2, 0, 0, 0][mix]
+		elif g == MACHINE:
+			s = Art.pic("crates", 6, 1, Vector2(0, -17))
+			s.frame = 5 if two != "" else 4
 		else:
-			k = g
-		var s := Sprite2D.new()
-		s.texture = props
-		s.region_enabled = true
-		s.region_rect = Rect2(k * 16, 0, 16, 28)
-		s.centered = false
-		s.offset = Vector2(0, -28)
-		s.position = Vector2(x * T, (y + 1) * T)
+			s = Art.pic("barrels", 5, 1, Vector2(0, -12))
+			s.frame = (3 if g == RED else 4) if two != "" else 0 if g == RED else 1
+		s.position = at + Vector2(0, -1)
+		var sh := Art.shadow(1.05)
+		sh.position.y = -2
+		s.add_child(sh)
 		world.add_child(s)
-	var ct: Texture2D = load("res://assets/img/containers.png")
+		_block(world, Rect2(at.x - 6, at.y - 14, 12, 6))
 	for b: Array in boxes:
-		var s := Sprite2D.new()
-		s.texture = ct
-		s.region_enabled = true
-		s.region_rect = Rect2(b[2] * 64, 0, 64, 44)
-		s.centered = false
-		s.offset = Vector2(0, -44)
-		s.position = Vector2(b[0] * T, (b[1] + 2) * T)
+		var s := Art.pic("containers", 3, 2, Vector2(0, -28))
+		var mix: int = (b[0] / 4 + b[1] * 3) % 7
+		s.frame = (2 if mix == 0 else b[2]) + (0 if mix in [2, 5] else 3)   # hàng dưới là thùng không dính máu
+		s.position = Vector2((b[0] + 2) * T, (b[1] + 2) * T)
 		world.add_child(s)
+		_block(world, Rect2(b[0] * T + 1, b[1] * T - 4, 62, 14))
+
+## Khối cản ánh sáng: đèn pin và đèn trần chiếu vào sẽ đổ bóng ra sau.
+func _block(world: Node2D, r: Rect2) -> void:
+	if not Settings.v.shadow or DisplayServer.get_name() == "headless":
+		return
+	var o := LightOccluder2D.new()
+	var p := OccluderPolygon2D.new()
+	p.polygon = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	o.occluder = p
+	world.add_child(o)
+
+## Một dãy tường liền nhau trên cùng hàng ô.
+class WallRun extends Node2D:
+	var name_ := ""
+	var front := false
+	var at := Vector2i.ZERO
+	var n := 1
+	var edges := PackedByteArray()   # ô của tầng, để kẻ mép sáng ở tường trên cùng
+	func _ready() -> void:
+		if front and DisplayServer.get_name() != "headless" and Art.has(name_ + "_e"):
+			var g := WallRun.new()
+			g.name_ = name_ + "_e"
+			g.at = at
+			g.n = n
+			g.front = true
+			g.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+			g.material = Art.bright()
+			add_child(g)
+	func _draw() -> void:
+		if front:
+			draw_texture_rect_region(Art.tex(name_), Rect2(0, -WALL_RISE, n * T, WALL_RISE), Rect2(at.x * T, 0, n * T, WALL_RISE))
+		else:
+			draw_texture_rect_region(Art.tex(name_ + "_top"), Rect2(0, -28, n * T, 28), Rect2(at.x * T, at.y * T, n * T, 28))
+			for k in n:
+				if edges.is_empty() or edges[at.y * W + at.x + k - W] != WALL:
+					draw_rect(Rect2(k * T, -28, T, 1), Color(0.42, 0.46, 0.54, 0.4))
 
 class FloorChunk extends Node2D:
 	var arena: Arena
 	var at: Vector2i
-	var tex: Texture2D
 	func _draw() -> void:
-		tex = load("res://assets/img/floor2.png" if arena.floor_no >= 6 else "res://assets/img/floor.png")
+		var no := arena.floor_no
+		var two := no >= 6
+		var pen: Color = PENS[no]
+		pen = Color(pen.r * 1.5, pen.g * 1.5, pen.b * 1.5)
+		var tex := Art.tex(("floor2_plate" if no in [9, 10] else "floor2") if two else "floor_plate" if no in [2, 3, 5] else "floor")
+		var deco := Art.tex("deco")
+		for y in range(at.y, at.y + 11):
+			var x := at.x
+			while x < at.x + 16:
+				if not _open(x, y):
+					x += 1
+					continue
+				var n := x
+				while n < at.x + 16 and _open(n, y):
+					n += 1
+				draw_texture_rect_region(tex, Rect2(x * T, y * T, (n - x) * T, T), Rect2(x * T, y * T, (n - x) * T, T), pen)
+				for k in range(x, n):
+					var d := arena.deco[y * W + k]
+					if d in [3, 4]:
+						draw_texture_rect_region(deco, Rect2(k * T, y * T, T, T), Rect2((d - 3) * T, 0, T, T), pen)
+				x = n
+		# Bóng tối tụ dưới chân tường và hai bên
 		for y in range(at.y, at.y + 11):
 			for x in range(at.x, at.x + 16):
-				var i := y * W + x
-				if arena.grid[i] != VOID and arena.belt[i] == 0:
-					draw_texture_rect_region(tex, Rect2(x * T, y * T, T, T), Rect2(arena.deco[i] * T, 0, T, T), PENS[arena.floor_no])
+				if not _open(x, y):
+					continue
+				if y > 0 and arena.grid[(y - 1) * W + x] in [WALL, VOID]:
+					for k in 6:
+						draw_rect(Rect2(x * T, y * T + k * 2, T, 2), Color(0, 0, 0, 0.55 * (1.0 - k / 6.0)))
+				for s: int in [-1, 1]:
+					if x + s >= 0 and x + s < W and arena.grid[y * W + x + s] in [WALL, VOID]:
+						for k in 4:
+							draw_rect(Rect2(x * T + (k * 2 if s < 0 else T - 2 - k * 2), y * T, 2, T), Color(0, 0, 0, 0.38 * (1.0 - k / 4.0)))
+	func _open(x: int, y: int) -> bool:
+		var i := y * W + x
+		return arena.grid[i] != VOID and arena.belt[i] == 0
+
+## Vết máu cũ, xương, giấy, dây cáp, vũng nước: rải theo số tầng nên máy nào cũng giống nhau.
+class Litter extends Node2D:
+	var _list: Array = []
+	func _init(a: Arena) -> void:
+		var r := RandomNumberGenerator.new()
+		r.seed = 4000 + a.floor_no * 17
+		var two := a.floor_no >= 6
+		var safe := a.floor_no in [0, REST2]
+		for i in 40 if safe else 130:
+			var c := r.randi_range(0, W * H - 1)
+			var x := c % W
+			var y := c / W
+			if x < 3 or x > W - 4 or y < 2 or y > H - 3:
+				continue
+			var ok := true
+			for dy in [-1, 0, 1]:
+				for dx in [-2, -1, 0, 1, 2]:
+					var k: int = (y + dy) * W + x + dx
+					ok = ok and a.grid[k] == FLOOR and a.belt[k] == 0 and a.deco[k] != 3 and (a.mire.is_empty() or a.mire[k] == DRY)
+			if not ok:
+				continue
+			var kinds := [5, 7, 8, 6, 5, 8] if safe and not two else [9, 11, 8, 9, 5] if safe else [0, 1, 2, 3, 4, 5, 6, 7, 8, 5, 6, 0, 2] if not two else [9, 9, 10, 11, 11, 0, 3, 4, 6, 10, 9]
+			_list.append([a.cell_pos(c), kinds[r.randi() % kinds.size()], r.randf() < 0.5, r.randf_range(0.7, 1.0)])
+			if _list.size() >= (10 if safe else 42):
+				break
+	func _draw() -> void:
+		var t := Art.tex("decals")
+		for d: Array in _list:
+			var z := Vector2(160, 112) / 3.0
+			var to := Rect2(d[0] - z * 0.5, z)
+			if d[2]:
+				to.size.x = -to.size.x
+			draw_texture_rect_region(t, to, Rect2(Vector2(d[1] % 6, d[1] / 6) * z, z), Color(1, 1, 1, d[3]))
 
 ## Mặt băng chuyền, vẽ lại mỗi khung hình vì nó chạy.
 class Belts extends Node2D:
 	var arena: Arena
-	var tex: Texture2D = load("res://assets/img/belt.png")
 	var _t := 0.0
 	func _process(dt: float) -> void:
 		_t += dt * Tuning.BELT_SPEED
 		queue_redraw()
 	func _draw() -> void:
-		var o := int(_t) % 16
+		var tex := Art.tex("belt")
+		var o := fmod(_t, 16.0)
 		for y in H:
 			var x := 0
 			while x < W:
@@ -731,5 +854,5 @@ class Belts extends Node2D:
 				var row := 0 if arena.belt[(y - 1) * W + x] == 0 else 16
 				for k in range(x, n):
 					var at := Rect2(k * T, y * T, T, T) if go > 0 else Rect2(k * T, y * T, -T, T)  # rộng âm: lật ngang
-					draw_texture_rect_region(tex, at, Rect2(16 - o, row, T, T))
+					draw_texture_rect_region(tex, at, Rect2(16 - o, row, T, T), Color(1.3, 1.3, 1.3))
 				x = n

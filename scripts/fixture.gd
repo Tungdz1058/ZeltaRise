@@ -12,12 +12,10 @@ func setup(i: int) -> void:
 	kind = game.arena.spots[i][0]
 	position = game.arena.spots[i][1] + Vector2(0, 6)
 	idx = game.arena.spots_of(kind).find(game.arena.spots[i][1])
-	_spr.texture = load("res://assets/img/fixtures.png")
-	_spr.hframes = 21
 	if kind >= Arena.LOCKER:
-		_spr.texture = load("res://assets/img/fixtures2.png")
-		_spr.hframes = 12
-	_spr.offset = Vector2(0, -34)
+		Art.put(_spr, "fixtures2", 6, 2, Vector2(0, -39))
+	else:
+		Art.put(_spr, "fixtures", 7, 3, Vector2(0, -39))
 	add_child(_spr)
 	_light.texture = load("res://assets/img/light.png")
 	_light.texture_scale = 0.45
@@ -136,17 +134,17 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if kind == Arena.PURIFIER and game.phase == Sim.PLAY:  # ba ngăn bình lọc
 		for i in 3:
-			var r := Rect2(-10 + i * 7, -31, 6, 14)
+			var r := Rect2(-10 + i * 7, -38, 6, 16)
 			if game.aux[0] & 15 > i:
 				draw_rect(r, Color("8fd8e8") if game.aux[4] != i + 1 or fmod(_t, 0.4) < 0.2 else Color("ff5a4a"))
 	if live() and kind != Arena.POLE_AT and (kind != Arena.PYLON or game.swamp.near(position)):  # mũi tên nhấp nhô báo chỗ có thể dùng
-		var y := -58.0 + sin(_t * 4.0) * 2.5
+		var y := (-92.0 if kind == Arena.PYLON else -76.0 if kind in [Arena.PURIFIER, Arena.STATION] else -58.0) + sin(_t * 4.0) * 2.5
 		draw_colored_polygon(PackedVector2Array([Vector2(-5, y), Vector2(5, y), Vector2(0, y + 6)]), Color("ffe07a"))
 	if kind == Arena.SWITCH and game.phase == Sim.PLAY and game.aux[idx] > 0 and game.aux[idx] < 255:
-		draw_rect(Rect2(-11, -50, 22, 4), Color("101218"))
-		draw_rect(Rect2(-10, -49, 20.0 * game.aux[idx] / 255.0, 2), Color("7bd88f"))
+		draw_rect(Rect2(-11, -46, 22, 4), Color("101218"))
+		draw_rect(Rect2(-10, -45, 20.0 * game.aux[idx] / 255.0, 2), Color("7bd88f"))
 	if kind == Arena.POLE_AT and live() and fmod(_t, 1.1) < 0.12:
-		draw_line(Vector2(randf_range(-9, 9), -50), Vector2(randf_range(-9, 9), -40), Color("d8fbff"), 1.0)
+		draw_line(Vector2(randf_range(-12, 12), -76), Vector2(randf_range(-12, 12), -66), Color("d8fbff"), 1.0)
 
 ## Sàn thang máy và ô đánh dấu dưới cần cẩu, vẽ sát mặt đất.
 class Pads extends Node2D:
@@ -160,22 +158,14 @@ class Pads extends Node2D:
 		draw_circle(Vector2.ZERO, Tuning.FIRE_RADIUS, Color(0.55, 0.16, 0.05, 0.6 * k))
 		draw_set_transform(Vector2.ZERO)
 		for i in 5:
-			var g := fmod(_t * 1.8 + i * 0.37 + at.x * 0.01, 1.0)
-			var b := at + Vector2((i - 2) * 6.0 + sin(_t * 7.0 + i) * 2.0, 4.0 - g * 15.0)
-			draw_circle(b, 5.0 * (1.0 - g) + 1.0, Color(1.0, 0.75 - g * 0.5, 0.2, (1.0 - g * 0.6) * k))
+			var z := Vector2(22, 32) * (0.55 + 0.2 * (i % 2)) * k
+			Fx.flame(self, at + Vector2((i - 2) * 7.0, 5.0 - absf(i - 2) * 2.0), z, _t + i * 0.23)
 	func _plate(r: Rect2, c: Color, a: float) -> void:
-		draw_rect(r, Color("2c3038"))
-		for i in 3:
-			draw_rect(Rect2(r.position + Vector2(3, 4 + i * 15), Vector2(r.size.x - 6, 11)), Color("3b414b"))
-		for i in 8:  # viền sọc vàng đen
-			for y: float in [r.position.y, r.end.y - 3]:
-				draw_rect(Rect2(r.position.x + i * 8, y, 8, 3), Color("c29a35") if i % 2 else Color("2f2d31"))
-		draw_rect(r.grow(1), Color(c, a), false, 2.0)
+		draw_texture_rect_region(Art.tex("lift"), r, Rect2(0, 0, 64, 48), Color(1.5, 1.5, 1.5))
+		draw_rect(r.grow(1), Color(c, a), false, 1.5)
 	func _mat(r: Rect2, c: Color, a: float) -> void:  # bậc thềm trước cửa lớn
-		draw_rect(r, Color("2a302b"))
-		for i in 4:
-			draw_rect(Rect2(r.position + Vector2(2, 2 + i * 11.5), Vector2(r.size.x - 4, 9)), Color("39423b"))
-		draw_rect(r.grow(1), Color(c, a), false, 2.0)
+		draw_texture_rect_region(Art.tex("lift"), r, Rect2(64, 0, 64, 48), Color(1.5, 1.5, 1.5))
+		draw_rect(r.grow(1), Color(c, a), false, 1.5)
 	func _draw() -> void:
 		var ar := game.arena
 		if ar.entry != ar.lift:
@@ -258,7 +248,7 @@ class Pads extends Node2D:
 ## Container treo trên cần cẩu giữa sân Boss.
 class Crane extends Node2D:
 	var game: Game
-	var _tex: Texture2D = load("res://assets/img/containers.png")
+	var _tex: Texture2D = Art.tex("containers")
 	var _at := Vector2.ZERO
 	var _drop := -1.0     # đã rơi bao lâu, âm là chưa rơi
 	func drop(at: Vector2) -> void:
@@ -292,7 +282,7 @@ class Crane extends Node2D:
 			for x: float in [8.0, 56.0]:
 				draw_line(top + Vector2(x, 2), top + Vector2(32, -26), Color(0.1, 0.1, 0.12, a), 1.5)
 			draw_line(top + Vector2(32, -26), top + Vector2(32, -300), Color(0.1, 0.1, 0.12, a), 2.0)
-		draw_texture_rect_region(_tex, Rect2(top, Vector2(64, 44)), Rect2(0, 0, 64, 44), Color(1, 1, 1, a))
+		draw_texture_rect_region(_tex, Rect2(top, Vector2(64, 56)), Rect2(0, 0, 64, 56), Color(1, 1, 1, a))
 
 ## Máy dập nhỏ trên băng chuyền và máy dập lớn ở tầng 2.
 class Stamps extends Node2D:
@@ -318,36 +308,44 @@ class Stamps extends Node2D:
 		draw_circle(Vector2.ZERO, w * 0.62, Color(0, 0, 0, 0.32))
 		draw_set_transform(Vector2.ZERO)
 		var y := at.y - h
-		draw_rect(Rect2(at.x - w * 0.18, y - 190, w * 0.36, 172), Color("6a6f78", 0.55))
-		draw_rect(Rect2(at.x - w * 0.5 - 1, y - 23, w + 2, 26), Color("15131c"))
-		draw_rect(Rect2(at.x - w * 0.5, y - 22, w, 24), c)
-		draw_rect(Rect2(at.x - w * 0.5, y - 22, w, 3), c.lightened(0.35))
-		for i in int(w / 6):
-			draw_rect(Rect2(at.x - w * 0.5 + i * 6, y - 3, 3, 5), Color("c29a35"))
+		for i in 6:
+			draw_texture_rect(Art.tex("piston"), Rect2(at.x - w * 0.12, y - 26 - i * 32 - 32, w * 0.24, 32), false, Color(1, 1, 1, 0.75 - i * 0.1))
+		draw_texture_rect(Art.tex("press_big" if w > 40.0 else "press"), Rect2(at.x - w * 0.5, y - 27, w, 30), false, c)
 	func _draw() -> void:
 		for at in game.arena.stamps:
 			var t: float = _down.get(at, 0.7)
-			_head(at, 62.0 * clampf((t - 0.18) / 0.5, 0.0, 1.0), 30.0, Color("59626f"))
+			_head(at, 62.0 * clampf((t - 0.18) / 0.5, 0.0, 1.0), 30.0, Color.WHITE)
 		var h := 74.0
 		if _big >= 0.0:
 			h = 74.0 * (1.0 - pow(minf(1.0, _big / Tuning.PRESS_TIME), 3.0)) if _big < Tuning.PRESS_TIME + 0.35 else 74.0 * clampf((_big - Tuning.PRESS_TIME - 0.35) / 0.6, 0.0, 1.0)
 		var on := game.aux[0] >= 2
-		_head(game.arena.press, h, 62.0, Color("a83a2e") if on else Color("5a4a4a"))
+		_head(game.arena.press, h, 62.0, Color(1.35, 1.1, 1.1) if on else Color(0.75, 0.75, 0.8))
 
 ## Cổng laser chắn khu trạm điện ở tầng hầm.
 class Bars extends Node2D:
 	var game: Game
 	var _t := 0.0
+	func _ready() -> void:
+		material = Art.bright()
+		for b in game.arena.bars:
+			var l := PointLight2D.new()
+			l.texture = load("res://assets/img/light.png")
+			l.texture_scale = 0.45
+			l.color = Color("ff3a2a")
+			l.energy = 0.7
+			l.position = b
+			add_child(l)
 	func _process(dt: float) -> void:
 		_t += dt
 		queue_redraw()
 	func _draw() -> void:
 		for b in game.arena.bars:
-			draw_rect(Rect2(b.x - 8, b.y - 10, 16, 16), Color("2c3038"))
 			for i in 3:
 				var x := b.x - 5 + i * 5
-				draw_rect(Rect2(x - 1.5, b.y - 24, 3, 28), Color(1.0, 0.25, 0.2, 0.35 + 0.15 * sin(_t * 9.0 + i)))
-				draw_rect(Rect2(x - 0.5, b.y - 24, 1, 28), Color(1.0, 0.75, 0.65, 0.95))
+				draw_rect(Rect2(x - 2.0, b.y - 38, 4, 40), Color(1.0, 0.16, 0.12, 0.28 + 0.12 * sin(_t * 9.0 + i)))
+				draw_rect(Rect2(x - 1.0, b.y - 38, 2, 40), Color(1.0, 0.3, 0.2, 0.7))
+				draw_rect(Rect2(x - 0.33, b.y - 38, 0.67, 40), Color(1.0, 0.86, 0.78))
+			draw_texture_rect(Art.tex("laser"), Rect2(b.x - 9, b.y - 24, 18, 32), false)
 
 ## Mảnh giấy ghi mã ở tầng hầm: gần như không thấy, chỉ lóe lên khi đèn pin quét qua.
 class Notes extends Node2D:
@@ -387,45 +385,36 @@ class Notes extends Node2D:
 ## Tầng 5: cửa lò ở vách trên, nơi Boss bước ra, và cửa thang máy khép lại trong lúc đánh.
 class Furnace extends Node2D:
 	const W := 60.0
-	const H := 46.0
+	const H := 78.0
 	var game: Game
 	var open := true
 	var shut := 1.0
 	var pulse := 1.0
 	var _t := 0.0
+	var _spr := Sprite2D.new()
+	var _fires: Array[Sprite2D] = []
+	func _ready() -> void:
+		Art.put(_spr, "furnace", 2, 1, Vector2(0, -44))
+		_spr.position = Vector2(520, 84) - position
+		add_child(_spr)
+		for i in 9:
+			var f := Art.pic("fire", 8, 1, Vector2(0, -15), false)
+			f.material = Art.bright()
+			f.position = _spr.position + Vector2(-36 + i * 9, 1)
+			f.scale = Vector2(1.0, 0.9 + 0.7 * absf(sin(i * 2.3)))
+			add_child(f)
+			_fires.append(f)
 	func _process(dt: float) -> void:
 		_t += dt
+		_spr.frame = 0 if open else 1
+		for i in _fires.size():
+			_fires[i].visible = open
+			_fires[i].frame = int(_t * 12.0 + i * 2.7) % 8
 		queue_redraw()
 	func _draw() -> void:
-		var o := Vector2(520 - W * 0.5, 84 - H) - position
-		draw_rect(Rect2(o - Vector2(7, 7), Vector2(W + 14, H + 9)), Color("15131c"))
-		draw_rect(Rect2(o - Vector2(5, 5), Vector2(W + 10, H + 6)), Color("4c5562"))
-		draw_rect(Rect2(o - Vector2(5, 5), Vector2(W + 10, 2)), Color("8d97a4"))
-		for i in 5:
-			for x: float in [o.x - 4, o.x + W + 1]:
-				draw_rect(Rect2(x, o.y + i * 10, 2, 2), Color("20242b"))
-		draw_rect(Rect2(o, Vector2(W, H)), Color("170a0a"))
-		if open:  # lòng lò cháy đỏ
-			for i in 5:
-				var g := 1.0 - i * 0.17
-				draw_rect(Rect2(o.x + W * 0.5 * (1.0 - g), o.y + H * (1.0 - g), W * g, H * g), Color("7a1c10").lerp(Color("ffd070"), i / 5.0))
-			for i in 7:
-				var h := 10.0 + 9.0 * absf(sin(_t * (3.0 + i * 0.7) + i * 1.9))
-				var x := o.x + 4 + i * 8.0
-				draw_colored_polygon(PackedVector2Array([Vector2(x - 5, o.y + H), Vector2(x, o.y + H - h), Vector2(x + 5, o.y + H)]), Color("ff8a30") if i % 2 else Color("ffc858"))
-			draw_colored_polygon(PackedVector2Array([o + Vector2(0, 0), o + Vector2(8, 4), o + Vector2(3, 17), o + Vector2(7, 30), o + Vector2(0, H)]), Color("39424e"))  # bản lề còn dính mảnh cửa rách
-			draw_colored_polygon(PackedVector2Array([o + Vector2(W, 0), o + Vector2(W - 6, 9), o + Vector2(W - 9, 20), o + Vector2(W, 28)]), Color("39424e"))
-		else:
-			for k in 2:
-				var x := o.x + k * (W * 0.5 + 1.0)
-				draw_rect(Rect2(x, o.y, W * 0.5 - 1.0, H), Color("39424e"))
-				draw_rect(Rect2(x + 3, o.y + 4, W * 0.5 - 7, 15), Color("2b323c"))
-				draw_rect(Rect2(x + 3, o.y + 25, W * 0.5 - 7, 16), Color("2b323c"))
-				draw_rect(Rect2(x, o.y + 21, W * 0.5 - 1.0, 2), Color("59626f"))
+		if not open:  # ánh lửa thở qua khe cửa
 			var a := pulse * (0.75 + 0.25 * sin(_t * 2.6))
-			draw_rect(Rect2(o.x + W * 0.5 - 1.5, o.y, 3, H), Color(1.0, 0.25, 0.12, a))
-			draw_rect(Rect2(o.x + W * 0.5 - 0.5, o.y, 1, H), Color(1.0, 0.8, 0.5, a))
-			draw_rect(Rect2(o.x + W * 0.5 - 6, o.y, 12, H), Color(1.0, 0.2, 0.1, 0.18 * a))
+			draw_rect(Rect2(520 - position.x - 9, 84 - H - position.y, 18, H), Color(1.0, 0.2, 0.1, 0.2 * a))
 
 ## Cửa thang máy của tầng 5, khép từ hai bên vào giữa.
 class Shutter extends Node2D:
@@ -441,7 +430,6 @@ class Shutter extends Node2D:
 			var w := r.size.x * 0.5 * k
 			var x := r.position.x if side == 0 else r.end.x - w
 			draw_rect(Rect2(x, r.position.y, w, r.size.y), Color("39424e"))
-			for i in 6:
-				draw_rect(Rect2(x, r.position.y + i * 8, w, 1.5), Color("2b323c"))
-			draw_rect(Rect2(x + (w - 3.0 if side == 0 else 0.0), r.position.y, 3, r.size.y), Color("c29a35"))
+			var full := r.size.x * 0.5
+			draw_texture_rect_region(Art.tex("shutter"), Rect2(x, r.position.y, w if side == 0 else -w, r.size.y), Rect2(32.0 * (1.0 - w / full), 0, 32.0 * w / full, 48), Color(1.5, 1.5, 1.5))
 		draw_rect(r.grow(1), Color(1.0, 0.25, 0.2, 0.55 + 0.35 * sin(Time.get_ticks_msec() * 0.006)), false, 2.0)

@@ -62,9 +62,21 @@ func _process(dt: float) -> void:
 		add_child(_now)
 	if _now:
 		_now.position = Vector2(24, size.y * 0.36)  # dưới danh sách đồng đội
+		_now.ghost = move_toward(_now.ghost, 0.22 if _covers() else 1.0, dt * 5.0)
+
+## Khung đang nằm đè lên nhân vật mình điều khiển, hoặc lên chỗ sát bên.
+func _covers() -> bool:
+	if game == null or not game.is_inside_tree() or game.mine() == null:
+		return false
+	var k := get_global_transform_with_canvas().affine_inverse() * game.get_global_transform_with_canvas()
+	var a := k * (game.mine().position + Vector2(-13, -40))
+	var b := k * (game.mine().position + Vector2(13, 5))
+	return Rect2(_now.position, _now.box).grow(18).intersects(Rect2(a, b - a))
 
 class Say extends Control:
 	var left := 3.0
+	var ghost := 1.0          # khung mờ đi khi nhân vật đứng phía sau
+	var box := Vector2(W, 98)
 	var _t := 0.0
 	var _l: RichTextLabel
 
@@ -74,6 +86,7 @@ class Say extends Control:
 		left = 1.9 + l[2].length() * 0.052
 		var w := W - 116.0
 		var h := maxf(98.0, StoryView.tall(l[2], 17, w) * 1.12 + 46.0)
+		box = Vector2(W, h)
 		var mc: bool = l[0] == "Mister V"
 		var p := StoryView.panel(Rect2(0, 0, W, h), Color(0.17, 0.06, 0.08, 0.94) if mc else Color(0.05, 0.065, 0.085, 0.92), c, 3)
 		add_child(p)
@@ -91,7 +104,7 @@ class Say extends Control:
 	func _process(dt: float) -> void:
 		_t += dt
 		left -= dt
-		modulate.a = clampf(minf(_t * 8.0, left * 5.0), 0.0, 1.0)
+		modulate.a = clampf(minf(_t * 8.0, left * 5.0), 0.0, 1.0) * ghost
 		_l.visible_characters = int(_t * 60.0)
 		if int(_t * 60.0) < _l.get_total_character_count() and int(_t * 15.0) != int((_t - dt) * 15.0):
 			Sfx.play("blip", Vector2.INF, -13.0, 0.16)

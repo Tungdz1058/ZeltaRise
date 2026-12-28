@@ -7,20 +7,57 @@ var _name: LineEdit
 var _ip: LineEdit
 var _note: Label
 var _busy := false
+var _scene := Scene.new()
+
+## Tranh nền: Boss của khu vực đang chọn, lửa chập chờn và tàn tro bay lên.
+class Scene extends Control:
+	var _t := 0.0
+	var _k := 0.0
+	var _bits: Array = []
+	var _pics := [load("res://assets/img/menu.png"), load("res://assets/img/menu2.png")]
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		mouse_filter = MOUSE_FILTER_IGNORE
+		for i in 70:
+			_bits.append([randf(), randf(), randf_range(0.02, 0.09), randf() * TAU, randf_range(1.4, 3.4)])
+		_k = float(Net.start_reg)
+	func _process(dt: float) -> void:
+		_t += dt
+		_k = move_toward(_k, float(Net.start_reg), dt * 2.5)
+		texture_filter = TEXTURE_FILTER_NEAREST if absf(fmod(get_viewport().get_screen_transform().get_scale().x * size.x / 960.0, 1.0) - 0.5) > 0.45 else TEXTURE_FILTER_LINEAR
+		queue_redraw()
+	func _draw() -> void:
+		var s := size
+		var z := Vector2(960, 540) * maxf(s.x / 960.0, s.y / 540.0)
+		var at := (s - z) * Vector2(1.0, 0.5)
+		var glow := 0.93 + 0.05 * sin(_t * 7.0) + 0.03 * sin(_t * 17.3)
+		for i in 2:
+			var a := _k if i == 1 else 1.0
+			if a > 0.0:
+				draw_texture_rect(_pics[i], Rect2(at, z), false, Color(glow, glow, glow, a))
+		for i in 24:   # bên trái tối lại cho dễ đọc
+			draw_rect(Rect2(i * 32.0, 0, 32.0, s.y), Color(0.012, 0.014, 0.03, 0.72 * (1.0 - i / 24.0)))
+		for b: Array in _bits:
+			b[1] = fposmod(b[1] - b[2] * get_process_delta_time(), 1.0)
+			var p := Vector2(b[0] * s.x + sin(_t * 0.9 + b[3]) * 26.0, b[1] * s.y)
+			var c := Color("ff9a3c").lerp(Color("a8f07a"), _k)
+			draw_rect(Rect2(p, Vector2(b[4], b[4])), Color(c, 0.75 * sin(b[1] * PI) * (0.6 + 0.4 * sin(_t * 5.0 + b[3]))))
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = UI.BG
-	bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(bg)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	add_child(cc)
+	add_child(_scene)
+	var t := UI.pic("title", Rect2(0, 0, 492, 113), Vector2(452, 104))
+	t.position = Vector2(34, 10)
+	add_child(t)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.86), UI.LINE, 2, 14))
+	frame.position = Vector2(28, 116)
+	add_child(frame)
 	_root = VBoxContainer.new()
-	_root.custom_minimum_size.x = 760
-	_root.add_theme_constant_override("separation", 8)
-	cc.add_child(_root)
+	_root.custom_minimum_size.x = 590
+	_root.add_theme_constant_override("separation", 6)
+	frame.add_child(_root)
+	add_child(UI.blood(1, Vector2(596, 78), 110.0))
 	var ver := UI.label("Phiên bản %s" % Door.version(), 16, UI.DIM)
 	ver.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
 	ver.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -31,6 +68,7 @@ func _ready() -> void:
 		if Net.mode != Net.OFF:
 			_lobby())
 	_home()
+	Sfx.place(-1)
 	Sfx.mood("calm")
 	if Dev.has("settings"):
 		add_child(SettingsPanel.new())
@@ -41,16 +79,11 @@ func _clear() -> void:
 		c.queue_free()
 
 func _title(sub: String) -> void:
-	var t := UI.label("ZELTARISE", 40, UI.HOT)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_root.add_child(t)
-	var s := UI.label(sub, 18, UI.DIM)
-	s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_root.add_child(s)
+	_root.add_child(UI.label(sub, 17, UI.DIM))
 
 func _cards(in_lobby: bool) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 8)
 	_root.add_child(row)
 	for c in 4:
 		var who := ""
@@ -65,7 +98,7 @@ func _cards(in_lobby: bool) -> void:
 			mine = c == Net.my_char
 		var b := Button.new()
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.custom_minimum_size.y = 140 if in_lobby else 116
+		b.custom_minimum_size.y = 134 if in_lobby else 114
 		var st := UI.box(UI.PANEL, Tuning.COLORS[c] if mine else UI.LINE, 3 if mine else 2)
 		for n: String in ["normal", "disabled"]:
 			b.add_theme_stylebox_override(n, st)
@@ -84,9 +117,11 @@ func _cards(in_lobby: bool) -> void:
 		v.alignment = BoxContainer.ALIGNMENT_CENTER
 		v.mouse_filter = MOUSE_FILTER_IGNORE
 		b.add_child(v)
-		var pic := UI.portrait(c, 3)
+		var pic := UI.portrait(c, 80.0)
+		pic.modulate = Color(0.62, 0.62, 0.68) if not mine and not in_lobby else Color.WHITE
 		v.add_theme_constant_override("separation", 0)
-		pic.modulate = Color.WHITE if who != "" or not in_lobby else Color(1, 1, 1, 0.35)
+		if in_lobby and who == "":
+			pic.modulate = Color(0.3, 0.3, 0.36)
 		v.add_child(pic)
 		var names: Array = [UI.label(Tuning.CHARS[c], 19, Tuning.COLORS[c])]
 		if in_lobby:
@@ -99,7 +134,7 @@ func _cards(in_lobby: bool) -> void:
 ## Mô tả kỹ năng của nhân vật mình đang chọn; Kenza chọn thêm thiết bị.
 func _skill_info(in_lobby: bool) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 2, 10))
+	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 2, 8))
 	_root.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
@@ -133,6 +168,12 @@ func _keep() -> void:
 		Net.last_ip = _ip.text
 	Net.save_profile()
 
+## Menu dày chữ nên nút ở đây thấp hơn một chút.
+func _tight() -> void:
+	for b: Control in _root.find_children("*", "Button", true, false) + _root.find_children("*", "LineEdit", true, false):
+		if b.custom_minimum_size.y == 46.0:
+			b.custom_minimum_size.y = 40.0
+
 func _home() -> void:
 	_clear()
 	_busy = false
@@ -147,7 +188,7 @@ func _home() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	row0.add_child(_name)
 	var se := UI.button("Cài đặt")
-	se.custom_minimum_size.x = 170
+	se.custom_minimum_size.x = 120
 	se.pressed.connect(func() -> void:
 		_keep()
 		var p := SettingsPanel.new()
@@ -155,7 +196,7 @@ func _home() -> void:
 		add_child(p))
 	row0.add_child(se)
 	var st := UI.button("Cốt truyện")
-	st.custom_minimum_size.x = 170
+	st.custom_minimum_size.x = 140
 	st.pressed.connect(func() -> void:
 		_keep()
 		add_child(StoryList.new()))
@@ -168,7 +209,7 @@ func _home() -> void:
 	_ip.text_submitted.connect(func(_t: String) -> void: _join())
 	row.add_child(_ip)
 	var j := UI.button("Vào phòng")
-	j.custom_minimum_size.x = 170
+	j.custom_minimum_size.x = 140
 	j.pressed.connect(_join)
 	row.add_child(j)
 	var row2 := HBoxContainer.new()
@@ -202,6 +243,7 @@ func _home() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_root.add_child(_note)
 	_say(note)
+	_tight()
 
 ## Tiến trình lâu dài đang có, nút mở hết công thức để thử nghiệm và nút xóa.
 func _progress(alone: bool) -> Control:
@@ -342,3 +384,4 @@ func _lobby() -> void:
 	x.custom_minimum_size.x = 170
 	x.pressed.connect(Net.leave)
 	row.add_child(x)
+	_tight()

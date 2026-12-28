@@ -13,13 +13,12 @@ var _light := PointLight2D.new()
 
 func _ready() -> void:
 	position = Arena.GEN
-	_spr.texture = load("res://assets/img/generator.png")
-	_spr.hframes = 3
-	_spr.offset = Vector2(0, -13)
+	Art.put(_spr, "generator", 3, 1, Vector2(0, -26))
 	add_child(_spr)
 	_light.texture = load("res://assets/img/light.png")
 	_light.texture_scale = 0.9
-	_light.position.y = -20
+	_light.position.y = -30
+	_light.texture_scale = 1.3
 	add_child(_light)
 
 func _process(dt: float) -> void:
@@ -51,4 +50,4 @@ func _draw() -> void:
 	if broken or (on and frac < 0.5):  # khói
 		for i in 4:
 			var k := fmod(_t * 0.7 + i * 0.25, 1.0)
-			draw_circle(Vector2(-6 + i * 4 + sin(_t + i) * 3.0, -34 - k * 26), 2.0 + k * 4.0, Color(0.16, 0.16, 0.18, 0.55 * (1.0 - k)))
+			draw_circle(Vector2(-6 + i * 4 + sin(_t + i) * 3.0, -52 - k * 30), 2.0 + k * 4.0, Color(0.16, 0.16, 0.18, 0.55 * (1.0 - k)))

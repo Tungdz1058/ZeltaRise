@@ -18,8 +18,15 @@ func _ready() -> void:
 	cc.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(cc)
 	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.97), UI.LINE, 2, 20))
+	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.97), UI.LINE, 3, 20))
+	(frame.get_theme_stylebox("panel") as UI.Frame).shade = 1.0
 	cc.add_child(frame)
+	for b: Array in [[0, Vector2(-52, -50)], [3, Vector2(930, 498)]]:
+		var hold := Control.new()   # vết máu đè lên góc khung
+		hold.mouse_filter = MOUSE_FILTER_IGNORE
+		hold.z_index = 1
+		frame.add_child(hold)
+		hold.add_child(UI.blood(b[0], b[1], 96.0))
 	_box = VBoxContainer.new()
 	_box.custom_minimum_size = Vector2(980, 540)
 	_box.add_theme_constant_override("separation", 12)
@@ -63,25 +70,10 @@ func _process(_dt: float) -> void:
 
 ## i từ 0: shop.png, từ -1 trở xuống: bag.png ô thứ -1 - i.
 func _icon(i: int, size := 40) -> TextureRect:
-	var a := AtlasTexture.new()
-	a.atlas = load("res://assets/img/shop.png" if i >= 0 else "res://assets/img/bag.png")
-	a.region = Rect2((i if i >= 0 else -1 - i) * 16, 0, 16, 16)
-	return _pic(a, Vector2(size, size))
-
-func _pic(a: Texture2D, size: Vector2) -> TextureRect:
-	var t := TextureRect.new()
-	t.texture = a
-	t.custom_minimum_size = size
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.mouse_filter = MOUSE_FILTER_IGNORE
-	return t
+	return UI.pic("shop" if i >= 0 else "bag", Rect2((i if i >= 0 else -1 - i) * 16, 0, 16, 16), Vector2(size, size))
 
 func _gun_pic(g: int, w := 90.0) -> TextureRect:
-	var a := AtlasTexture.new()
-	a.atlas = load("res://assets/img/guns.png")
-	a.region = Rect2(g * 30, 0, 30, 9)
-	return _pic(a, Vector2(w, w * 0.4))
+	return UI.pic("guns", Rect2(g * 30, 0, 30, 10), Vector2(w, w * 0.4))
 
 ## Hình của vật phẩm i.
 func _item_pic(i: int, size := 40) -> TextureRect:
@@ -158,7 +150,7 @@ func _trade(cols: Control) -> void:
 			bt.pressed.connect(func() -> void:
 				Sfx.play("vote")
 				Net.act(["vote", u]))
-		_line(r, 3 + u if u < 3 else -12, "%s  (cấp %d/%d)" % ["Thuyền" if u == Bank.GEN and Items.reg else Tuning.UPG[u], lv, top], "Thuyền thêm 25% máu mỗi cấp" if u == Bank.GEN and Items.reg else Tuning.UPG_TEXT[u], bt)
+		_line(r, 3 + u if u < 3 else -14, "%s  (cấp %d/%d)" % ["Thuyền" if u == Bank.GEN and Items.reg else Tuning.UPG[u], lv, top], "Thuyền thêm 25% máu mỗi cấp" if u == Bank.GEN and Items.reg else Tuning.UPG_TEXT[u], bt)
 	r.add_child(UI.label("Bấm để bỏ phiếu, bấm lại để rút. Đủ phiếu thì mua ngay.", 15, UI.DIM))
 
 func _col(parent: Control, t: String, icon: int) -> VBoxContainer:
@@ -549,8 +541,5 @@ func _skill_row(parent: Control, k: int, t: String, text: String, lv: int, left:
 		Net.act(["train", k]))
 	var pic: TextureRect = null
 	if k >= Legacy.FIRST:  # hình của chính kỹ năng đó
-		var a := AtlasTexture.new()
-		a.atlas = load("res://assets/img/skills.png")
-		a.region = Rect2([0, 1, 4, 5][game.mine().chr] * a.atlas.get_height(), 0, a.atlas.get_height(), a.atlas.get_height())
-		pic = _pic(a, Vector2(40, 40))
+		pic = UI.pic("skills", Rect2([0, 1, 4, 5][game.mine().chr] * 16, 0, 16, 16), Vector2(40, 40))
 	_line(parent, [0, 7, -14, 5, 0, 0][k], "%s  (cấp %d/%d)" % [t, lv, Tuning.SK_MAX], text, bt, pic)

@@ -3,8 +3,11 @@ extends Node2D
 ## Trận đấu trên từng máy: điều khiển nhân vật của mình, vẽ những gì host báo về.
 const DELAY := 110.0  # ms: vẽ trễ một chút để chuyển động mượt khi mạng chập chờn
 
+const STRIDE := [15.0, 25.0, 13.0, 14.0, 26.0, 22.0, 24.0, 15.0]   # một vòng bước của từng loại đi được bao xa
+
 class ZV:
 	var node: Sprite2D
+	var last := Vector2.ZERO
 	var trail: Array = []
 	var seen := 0.0
 	var state := 0
@@ -97,6 +100,7 @@ var _send_t := 0.0
 var _groan := 2.0
 var _empty_t := 0.0
 var _use_on := false
+var _mist := Mist.new()
 var _fix_t := 0.0
 var _dark := CanvasModulate.new()
 var _day := Color.WHITE      # độ sáng thường của tầng này
@@ -112,7 +116,7 @@ var safe_k := 0.0            # két đã mở tới đâu
 
 ## Hình vật phẩm: ở khu vực 2 mỗi phòng có một món phải mang riêng.
 static func items_file(n: int) -> String:
-	return "res://assets/img/items%s.png" % ("" if Items.reg == 0 else {8: "7", 9: "8"}.get(n, "6"))
+	return "items%s" % ("" if Items.reg == 0 else {8: "7", 9: "8"}.get(n, "6"))
 
 ## Tên món đang phải mang ở tầng này.
 func load_name() -> String:
@@ -194,8 +198,7 @@ func _ready() -> void:
 		sh.game = self
 		sh.z_index = -5
 		add_child(sh)
-	gear.texture = load(items_file(round_no))
-	gear.hframes = Sim.D_KINDS
+	Art.put(gear, items_file(round_no), Sim.D_KINDS)
 	gear.frame = 5
 	gear.scale = Vector2(1.35, 1.35)
 	gear.visible = false
@@ -222,11 +225,13 @@ func _ready() -> void:
 		var p := PointLight2D.new()
 		p.texture = load("res://assets/img/light.png")
 		p.position = l[0]
-		p.energy = l[1]
+		p.energy = l[1] * 1.35
+		p.shadow_enabled = Settings.v.shadow
+		p.shadow_color = Color(0, 0, 0, 0.6)
 		p.color = l[2]
 		p.texture_scale = l[3]
 		add_child(p)
-		lights.append([p, l[1]])
+		lights.append([p, l[1] * 1.35])
 	cam.zoom = Vector2(2, 2)
 	cam.position = pos
 	cam.limit_left = 0
@@ -235,8 +240,13 @@ func _ready() -> void:
 	cam.limit_bottom = Arena.H * Arena.T
 	add_child(cam)
 	cam.make_current()
+	_mist.z_index = 4
+	_mist.warm = arena.floor_no in [2, 3, 5]
+	_mist.green = arena.floor_no >= 6
+	add_child(_mist)
 	hud.game = self
 	add_child(hud)
+	Sfx.place(round_no if phase != Sim.REST else 0 if Items.reg == 0 else 11)
 	for d: Array in boot.drops:
 		_add_drop(d[0], d[1], d[2])
 	for d: Array in boot.gadgets:
@@ -335,7 +345,8 @@ func defending() -> bool:
 
 func _apply_settings() -> void:
 	var b: float = Settings.v.bright / 100.0
-	_day = Color(0.13 * b, 0.14 * b, 0.2 * b) if arena.dark else Color(0.56 * b, 0.59 * b, 0.7 * b)
+	_day = Color(0.12 * b, 0.13 * b, 0.19 * b) if arena.dark else Color(0.33 * b, 0.36 * b, 0.48 * b) if Items.reg == 0 else Color(0.33 * b, 0.43 * b, 0.4 * b)
+	texture_filter = Art.filter(get_viewport()) as CanvasItem.TextureFilter
 	_dark.color = _day
 	if DisplayServer.get_name() != "headless":
 		var c := Settings.cursor()
@@ -445,14 +456,21 @@ func _process(dt: float) -> void:
 	if _groan <= 0.0 and zv.size() > 0:
 		_groan = randf_range(0.7, 2.6)
 		var z: ZV = zv[zv.keys().pick_random()]
-		Sfx.play("groan%d" % (randi() % 3), z.node.position, -5.0, 0.2)
+		var own: String = (["", "screech", "slime", "gurgle", "slime", "", "", "slime"] if swamp else ["", "screech", "gurgle", "gurgle", "snarl", "", "chitter", "clang"])[z.kind]
+		Sfx.play(own if own != "" and randf() < 0.6 else "groan%d" % (randi() % 6), z.node.position, -5.0 if own != "clang" else -14.0, 0.2)
+	var near := 0.0            # đàn càng đông và càng gần thì nhạc càng dồn
+	for v: ZV in zv.values():
+		var d := v.node.position.distance_to(pos)
+		near += 1.0 if d < 150.0 else 0.45 if d < 300.0 else 0.12
+	Sfx.heat = clampf(near / 13.0 + elites.size() * 0.45, 0.0, 1.0) if phase == Sim.PLAY else 0.0
+	_mist.pos = cam.position
 
 func read_input() -> Dictionary:
 	if bot:
 		var o := bot.think()
 		o.heal = bot.wants_heal(o)
 		return o
-	var gun := pos + Vector2(0, -9)
+	var gun := pos + Fx.UP
 	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
 		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "heal": _heal_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
@@ -958,7 +976,7 @@ func _camera(dt: float) -> void:
 		to = pos + Vector2(0, 40)
 	if phase == Sim.REST:  # phòng nghỉ nhỏ hơn màn hình nên camera đứng yên ở giữa
 		to = Vector2(32, 21) * Arena.T
-	cam.position = cam.position.lerp(to + Vector2(0, -8), minf(1.0, dt * 9.0))
+	cam.position = cam.position.lerp(to + Vector2(0, -14), minf(1.0, dt * 9.0))
 	_rattle(dt)
 
 func _rattle(dt: float) -> void:
@@ -1147,24 +1165,17 @@ func _zv(id: int, kind: int, p: Vector2) -> ZV:
 		return zv[id]
 	var v := ZV.new()
 	v.kind = kind
-	v.look = id % 3 if kind == 0 else kind + 2
+	v.look = [0, 1, 2, 10, 11, 12][id % 6] if kind == 0 else kind + 2
+	v.last = p
 	v.phase = randf() * 4.0
 	v.node = Sprite2D.new()
-	v.node.texture = load("res://assets/img/zombies2.png" if swamp else "res://assets/img/zombies.png")
-	v.node.hframes = 6
-	v.node.vframes = 10
-	v.node.offset = Vector2(0, -12)
+	Art.put(v.node, "zombies2" if swamp else "zombies", 10, 13, Vector2(0, -18.6))
 	v.node.position = p
-	var sh := Sprite2D.new()
-	sh.texture = load("res://assets/img/shadow.png")
-	sh.show_behind_parent = true
-	v.node.add_child(sh)
+	v.node.add_child(Art.shadow([1.0, 1.0, 1.4, 1.0, 1.7, 1.0, 1.8, 1.1][kind] if not swamp else [1.0, 1.7, 1.0, 1.0, 0.1, 1.0, 1.0, 1.7][kind]))
 	if kind == 5:  # zombie tha đồ: món đồ sáng trên lưng để cả đội thấy
-		var it := Sprite2D.new()
-		it.texture = load("res://assets/img/items.png")
-		it.hframes = Sim.D_KINDS
+		var it := Art.pic("items", Sim.D_KINDS)
 		it.frame = 5
-		it.position = Vector2(0, -28)
+		it.position = Vector2(-4, -44)
 		v.node.add_child(it)
 		var l := PointLight2D.new()
 		l.texture = load("res://assets/img/light.png")
@@ -1183,14 +1194,16 @@ func _draw_zombies(dt: float) -> void:
 	for v: ZV in zv.values():
 		if not v.stun:
 			v.haste = maxf(0.0, v.haste - dt)
-			v.phase += dt * (1.45 if v.haste > 0.0 else 1.0) * (11.0 if v.kind == 1 or v.kind == 4 else 4.5 if v.kind == 2 or v.kind == 7 else 6.5) * (0.3 if v.slow else 1.0)
+			var d := v.node.position.distance_to(v.last)
+			v.phase += (d / STRIDE[v.kind] * 8.0 if d < 30.0 else 0.0) + dt * 0.6
+		v.last = v.node.position
 		v.flash = maxf(0.0, v.flash - dt * 9.0)
-		var f := int(v.phase) % 4
+		var f := int(v.phase) % 8
 		if v.state == Sim.WINDUP:
-			f = 4
+			f = 8
 		elif v.state == Sim.RECOVER:
-			f = 5
-		v.node.frame = v.look * 6 + f
+			f = 9
+		v.node.frame = v.look * 10 + f
 		var up := v.state == Sim.RISE
 		v.node.scale.y = move_toward(v.node.scale.y, 0.35 if up else 1.0, dt * (99.0 if up else 5.0))
 		var tint := Color(1 + v.flash * 2.5, 1 + v.flash * 2, 1 + v.flash * 2, 0.7 if up else 1.0)
@@ -1208,7 +1221,7 @@ func _draw_zombies(dt: float) -> void:
 		elif swamp and swamp.hot(v.node.position):
 			tint = Color(1.7, 1.05, 0.6)
 		if v.kind == 2 and v.state == Sim.WINDUP:  # sắp nổ: phồng và nhấp nháy
-			var k := 0.5 + 0.5 * sin(v.phase * 9.0)
+			var k := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
 			v.node.scale = Vector2(1.08 + k * 0.14, 1.04 + k * 0.1)
 			tint = Color(1.0 + k, 1.0 + k * 0.6, 0.8)
 		v.node.self_modulate = tint
@@ -1255,18 +1268,13 @@ func _add_drop(id: int, kind: int, p: Vector2) -> void:
 	if drops.has(id):
 		return
 	var s := Sprite2D.new()
-	s.texture = load(items_file(round_no))
-	s.hframes = Sim.D_KINDS
+	Art.put(s, items_file(round_no), Sim.D_KINDS, 1, Vector2(0, -5))
 	s.frame = kind
-	s.offset = Vector2(0, -5)
 	s.position = p
 	world.add_child(s)
 	drops[id] = s
 	if kind in [Sim.D_CRATE, Sim.D_SAFE]:
-		var c := Sprite2D.new()
-		c.texture = load("res://assets/img/chest.png" if kind == Sim.D_CRATE else "res://assets/img/safe.png")
-		c.offset = Vector2(0, -8)
-		s.add_child(c)
+		s.add_child(Art.pic("chest" if kind == Sim.D_CRATE else "safe", 1, 1, Vector2(0, -10)))
 		var g := PointLight2D.new()
 		g.texture = load("res://assets/img/light.png")
 		g.texture_scale = 0.35
@@ -1322,7 +1330,9 @@ func _on_event(e: Array) -> void:
 		"hit":
 			if zv.has(e[1]):
 				zv[e[1]].flash = 1.0
-			fx.burst(e[2], e[3], 4, Color("8e2a35"))
+			fx.burst(e[2], e[3], 6, Color("8e1a22"), 110.0)
+			if randf() < 0.22:
+				decals.add(e[2] + Vector2.from_angle(e[3]) * randf_range(4, 18), true)
 			Sfx.play("hit", e[2], -6.0)
 		"kill":
 			dead[e[1]] = true
@@ -1333,7 +1343,8 @@ func _on_event(e: Array) -> void:
 			if zv.has(e[1]):
 				at = zv[e[1]].node.position
 				_drop_zv(e[1])
-			fx.burst(at, e[3], 14, Color("8e2a35"), 130.0)
+			fx.burst(at, e[3], 22, Color("8e1a22"), 150.0)
+			fx.burst(at, -PI / 2, 8, Color("5a0c14"), 120.0)
 			decals.add(at)
 			Sfx.play("kill", at, -4.0)
 		"drop":
@@ -1936,3 +1947,32 @@ class Eyes extends Node2D:
 			var y := -11.0 if v.kind == 2 else -16.0
 			draw_rect(Rect2(v.node.position + Vector2(x, y), Vector2(1.5, 1.5)), Color(c, 0.8))
 			draw_rect(Rect2(v.node.position + Vector2(x + 3.0, y), Vector2(1.5, 1.5)), Color(c, 0.8))
+
+
+## Bụi và sương mỏng trôi trong ánh đèn. Chịu ánh sáng của tầng nên chỉ thấy rõ ở chỗ có đèn.
+class Mist extends Node2D:
+	var pos := Vector2.ZERO
+	var warm := false
+	var green := false
+	var _t := 0.0
+	var _dust: Array = []
+	func _ready() -> void:
+		texture_filter = TEXTURE_FILTER_LINEAR
+		for i in 46:
+			_dust.append([Vector2(randf() * 700.0, randf() * 420.0), randf_range(4.0, 14.0), randf() * TAU, randf_range(0.5, 1.1)])
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+	func _draw() -> void:
+		if DisplayServer.get_name() == "headless":
+			return
+		var tex := Art.tex("puff", true)
+		var c := Color("9fb58a") if green else Color("b49a88") if warm else Color("93a2bd")
+		var org := pos - Vector2(350, 210)
+		for i in 14:   # khối sương lớn, rất nhạt
+			var p := Vector2(fposmod(i * 197.0 + _t * (5.0 + i % 4 * 2.0) - org.x, 860.0) - 80.0, fposmod(i * 131.0 + sin(_t * 0.2 + i) * 12.0 - org.y, 520.0) - 50.0) + org
+			var z := 130.0 + 40.0 * (i % 3)
+			draw_texture_rect_region(tex, Rect2(p - Vector2(z, z * 0.6) * 0.5, Vector2(z, z * 0.6)), Rect2(i % 4 * 20, 0, 20, 20), Color(c, 0.10))
+		for d: Array in _dust:
+			var q := Vector2(fposmod(d[0].x + _t * d[1] - org.x, 700.0), fposmod(d[0].y + sin(_t * 0.5 + d[2]) * 16.0 - _t * 3.0 - org.y, 420.0)) + org
+			draw_rect(Rect2(q, Vector2(d[3], d[3])), Color(c.lightened(0.4), 0.25 + 0.2 * sin(_t * 1.7 + d[2])))

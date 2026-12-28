@@ -11,8 +11,11 @@ var _box: Control
 
 func _ready() -> void:
 	layer = 2
-	var bg := ColorRect.new()
-	bg.color = UI.BG
+	var bg := TextureRect.new()
+	bg.texture = load("res://assets/img/menu%s.png" % ("2" if Net.start_reg else ""))
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.modulate = Color(0.22, 0.22, 0.27)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_fill()

@@ -69,11 +69,7 @@ func _ready() -> void:
 	Sfx.mood("")
 
 func _zed(row: int) -> Sprite2D:
-	var s := Sprite2D.new()
-	s.texture = load("res://assets/img/zombies.png")
-	s.hframes = 6
-	s.vframes = 10
-	s.offset = Vector2(0, -12)
+	var s := Art.pic("zombies", 10, 13, Vector2(0, -18.6))
 	s.frame_coords = Vector2i(0, row)
 	s.visible = false
 	game.world.add_child(s)
@@ -219,7 +215,7 @@ func _crowd() -> void:
 			p.x += signf(off.x + 0.01) * clampf((off.y + 70.0) * 0.9, 0.0, 74.0 - absf(off.x))
 		s.visible = run and p.y < 690.0
 		s.position = p
-		s.frame_coords.x = int((past + x[3]) * 11.0) % 4
+		s.frame_coords.x = int((past + x[3]) * 13.0) % 8
 	if _n == 6 and _at(0.1, "run"):
 		for i in 3:
 			Sfx.play("groan%d" % i, Vector2.INF, 1.0, 0.3)
@@ -252,17 +248,17 @@ func _warden() -> void:
 
 ## Con zombie cuối cùng chạy không kịp.
 func _grab(home: Vector2) -> void:
-	var hand := home + Vector2(-30, -58)
-	_boss.left = true
+	var hand := home + Vector2(-50, -82)
+	_boss.left = false
 	_boss.state = Brute.WALK if _t < 0.8 else Brute.SLAM if _t < 2.0 else Brute.WALK
 	_prey.visible = _t < 1.9
-	_prey.frame_coords.x = int(_t * 11.0) % 4
+	_prey.frame_coords.x = int(_t * 13.0) % 8
 	_prey.modulate = Color.WHITE
 	if _t < 0.8:
-		_prey.position = home + Vector2(-92 + 62 * _t / 0.8, 12)
+		_prey.position = home + Vector2(-116 + 66 * _t / 0.8, 12)
 		_prey.z_index = 0
 	else:
-		_prey.position = (home + Vector2(-30, 12)).lerp(hand + Vector2(0, 14), clampf((_t - 0.8) / 0.3, 0, 1)) + Vector2(randf_range(-1, 1), 0) * (1.0 if _t > 1.1 else 0.0)
+		_prey.position = (home + Vector2(-50, 12)).lerp(hand + Vector2(0, 30), clampf((_t - 0.8) / 0.3, 0, 1)) + Vector2(randf_range(-1, 1), 0) * (1.0 if _t > 1.1 else 0.0)
 		_prey.z_index = 1
 		_prey.modulate = Color.WHITE.lerp(Color(0.16, 0.13, 0.13), clampf((_t - 1.2) / 0.6, 0, 1))
 	if _at(0.8, "grab"):
@@ -307,17 +303,17 @@ func shot() -> Array:
 		8, 9:
 			return [_team + Vector2(0, 26), 3.0 + 0.3 * e]
 		10:
-			return [_team + Vector2(0, 6), 2.4] if _t < 1.0 and not _short else [DOOR + Vector2(0, 52), 3.0]
+			return [_team + Vector2(0, 6), 2.4] if _t < 1.0 and not _short else [DOOR + Vector2(0, 30), 2.7]
 		11:
-			return [DOOR + Vector2(0, 68), 3.0 + 0.3 * e]
+			return [DOOR + Vector2(0, 46), 2.7 + 0.3 * e]
 		12:
-			return [home + Vector2(0, -6), 3.8 + 0.5 * e]
+			return [home + Vector2(0, -34), 3.0 + 0.5 * e]
 		13:
-			return [home + Vector2(-20, -26), 3.6]
+			return [home + Vector2(-18, -44), 3.0]
 		14:
-			return [home + Vector2(0, -49), 3.6 + 5.4 * e]
+			return [home + Vector2(0, -44 - 30 * e), 3.0 + 4.0 * e]
 		15, 16:
-			return [home + Vector2(0, -12 if _n == 15 else 4), 3.2]
+			return [home + Vector2(0, -50 if _n == 15 else -30), 2.6]
 		17:
 			return [_team + Vector2(0, 26), 3.2]
 		18, 19:

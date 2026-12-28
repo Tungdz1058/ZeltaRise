@@ -18,10 +18,7 @@ func setup(d: Array) -> void:
 	frac = d[5]
 	fired = d[6]
 	if kind != Skills.SHIELD:
-		_spr = Sprite2D.new()
-		_spr.texture = load("res://assets/img/devices.png")
-		_spr.hframes = 7
-		_spr.offset = Vector2(0, -7)
+		_spr = Art.pic("devices", 7, 1, Vector2(0, -10))
 		add_child(_spr)
 
 func hit(f: float) -> void:
@@ -87,17 +84,13 @@ func _draw_shield() -> void:
 	var side := Vector2.from_angle(ang).orthogonal() * Tuning.SHIELD_LEN * 0.5
 	if side.y > 0.0:
 		side = -side  # vẽ từ trên xuống để tấm trước che tấm sau
-	var steel := Color("c8ced8").lerp(Color("b0555a"), 1.0 - frac)
-	var w := lerpf(6.0, 10.0, absf(side.x) / side.length())
+	var steel := Color.WHITE.lerp(Color(1.0, 0.62, 0.6), 1.0 - frac)
+	var w := lerpf(7.0, 12.0, absf(side.x) / side.length())
 	for i in 5:
 		var p := side.lerp(-side, i / 4.0) + Vector2(randf_range(-1, 1) * _shake * 1.5, 0)
 		p = p.round()
-		var h := 17.0
-		draw_rect(Rect2(p.x - w * 0.5 - 1, p.y - h - 1, w + 2, h + 2), Color("15131c"))
-		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, h), steel)
-		draw_rect(Rect2(p.x - w * 0.5, p.y - h, w, 2), steel.lightened(0.4))
-		draw_rect(Rect2(p.x - w * 0.5, p.y - 3, w, 3), steel.darkened(0.35))
-		draw_rect(Rect2(p.x - w * 0.5, p.y - h * 0.62, w, 3), Color("f08a3c"))
+		var h := 25.0
+		draw_texture_rect_region(Art.tex("shield"), Rect2(p.x - w * 0.5, p.y - h, w, h), Rect2(0 if frac > 0.5 else 12, 0, 12, 26), steel)
 	_bar(-26.0 - absf(side.y))
 
 func _bar(y: float) -> void:

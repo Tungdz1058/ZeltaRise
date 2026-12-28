@@ -54,7 +54,7 @@ func _ready() -> void:
 	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_back)
 	for t: TextureRect in [_wide, _old, _bg]:
-		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,7 +88,9 @@ static func font(italic := false, bold := false) -> Font:
 	if italic and _italic:
 		return _italic
 	var f := FontVariation.new()
-	f.base_font = load("res://assets/font/italic.ttf") if italic else ThemeDB.fallback_font
+	f.base_font = UI.font()
+	if italic:
+		f.variation_transform = Transform2D(Vector2(1, 0), Vector2(0.2, 1), Vector2.ZERO)
 	if bold:
 		f.variation_embolden = 0.7
 	if italic:
@@ -97,11 +99,11 @@ static func font(italic := false, bold := false) -> Font:
 
 static func face(who: String, mood: int, size: float) -> TextureRect:
 	var a := AtlasTexture.new()
-	a.atlas = load("res://assets/img/faces.png")
-	a.region = Rect2(mood * 64, ROW[who] * 64, 64, 64)
+	a.atlas = Art.tex("faces", true)
+	a.region = Rect2(mood * 68, ROW[who] * 68, 68, 68)
 	var t := TextureRect.new()
 	t.texture = a
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.size = Vector2(size, size)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -131,8 +133,7 @@ static func panel(r: Rect2, bg: Color, border: Color, bw := 3) -> Panel:
 	p.size = r.size
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := UI.box(bg, border, bw)
-	s.shadow_color = Color(0, 0, 0, 0.5)
-	s.shadow_size = 6
+	s.shade = 0.8
 	p.add_theme_stylebox_override("panel", s)
 	return p
 
@@ -210,6 +211,7 @@ func _backdrop() -> void:
 func _say(e: Array) -> void:
 	var seen := ROW.has(e[1])
 	var c: Color = COL.get(e[1], DIM)
+	var line := UI.LINE.lerp(c, 0.25)
 	var right: bool = e[1] in RIGHT
 	var act: String = e[3]
 	var room := 140.0 if _pic != "" else 260.0  # có tranh thì khung chữ chỉ được cao bấy nhiêu
@@ -223,22 +225,23 @@ func _say(e: Array) -> void:
 		big -= 1
 	h = maxf(h, 138.0)
 	var y := _strip - h
-	_box.add_child(panel(Rect2(24, y, 1232, h), Color(0.055, 0.065, 0.085, 0.95), UI.LINE))
+	_box.add_child(panel(Rect2(24, y, 1232, h), Color(0.05, 0.055, 0.08, 0.95), line))
 	if seen:
 		var fr := panel(Rect2(1112.0 if right else 24.0, _strip - 144.0, 144, 144), Color("0d1015"), c, 4)
 		_box.add_child(fr)
 		var f := face(e[1], e[2], 136)
 		f.position = Vector2(4, 4)
-		if Tale.core(e[0]).begins_with("V4") or e[0].begins_with("2BS") and e[1] == "Mister V":  # tầng hầm: màn hình không bật, chỉ có giọng nói
-			f.modulate = Color(0.06, 0.05, 0.07)
 		fr.add_child(f)
 	var tx := 56.0 if right or not seen else 192.0
 	var nm: String = "Giọng lạ" if e[1] == "Voice" else e[1]
 	var tag := panel(Rect2(tx - 6, y - 18, 30 + font(false, true).get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x, 32), c, Color("101218"), 3)
-	(tag.get_theme_stylebox("panel") as StyleBoxFlat).shadow_size = 0
+	var ts := tag.get_theme_stylebox("panel") as UI.Frame
+	ts.shade = 0.0
+	ts.plain = true
 	_box.add_child(tag)
 	var n := UI.label(nm, 19, Color("15110d"))
-	n.add_theme_font_override("font", font(false, true))
+	n.add_theme_font_override("font", font(false, false))
+	n.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
 	n.position = Vector2(14, 1)
 	tag.add_child(n)
 	var v := VBoxContainer.new()

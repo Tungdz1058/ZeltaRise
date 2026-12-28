@@ -54,10 +54,10 @@ func _ready() -> void:
 		x[0].z_index = x[1]
 		add_child(x[0])
 	if ar.docks.size() > 0:
-		_boat = _pic("boat", 3, ar.gen_at, Vector2(0, -2))
+		_boat = _pic("boat", 3, ar.gen_at, Vector2(0, -6))
 		_boat.z_index = -3
 	for at in ar.nests:
-		_nests.append(_pic("nest", 3, at + Vector2(0, 8), Vector2(0, -20)))
+		_nests.append(_pic("nest", 3, at + Vector2(0, 8), Vector2(0, -27)))
 	for h: Array in ar.hatches:
 		var g := Gate.new()
 		g.setup(h[0])
@@ -93,10 +93,7 @@ func _quad(tex: Texture2D, shader: String, z: int) -> Sprite2D:
 	return s
 
 func _pic(file: String, frames: int, at: Vector2, off: Vector2) -> Sprite2D:
-	var s := Sprite2D.new()
-	s.texture = load("res://assets/img/%s.png" % file)
-	s.hframes = frames
-	s.offset = off
+	var s := Art.pic(file, frames, 1, off)
 	s.position = at
 	game.world.add_child(s)
 	return s
@@ -104,7 +101,7 @@ func _pic(file: String, frames: int, at: Vector2, off: Vector2) -> Sprite2D:
 func _prop(id: int, kind: int, at: Vector2) -> void:
 	if props.has(id):
 		return
-	var s := _pic("oil" if kind == Hazard.BARREL else "pod", 1 if kind == Hazard.BARREL else 2, at + Vector2(0, 6), Vector2(0, -11))
+	var s := _pic("oil" if kind == Hazard.BARREL else "pod", 1 if kind == Hazard.BARREL else 2, at + Vector2(0, 6), Vector2(0, -12) if kind == Hazard.BARREL else Vector2(0, -14))
 	var l := PointLight2D.new()
 	l.texture = load("res://assets/img/light.png")
 	l.texture_scale = 0.32
@@ -619,14 +616,11 @@ class Over extends Node2D:
 		var t := sw._t
 		for f: Array in sw.fires:
 			var k: float = clampf(f[2], 0.0, 1.0) * clampf(f[3] * 5.0, 0.0, 1.0)
-			var n := int(f[1] * 0.75)
+			var n := int(f[1] * 0.42) + 3
 			for i in n:
 				var a := i * 2.4
 				var p: Vector2 = f[0] + Vector2(cos(a), sin(a) * 0.72) * f[1] * 0.92 * sqrt((i + 0.5) / n)
-				var u := fmod(t * (1.5 + (i % 5) * 0.16) + i * 0.37, 1.0)
-				var q := p - Vector2(sin(t * 6.0 + i) * 2.0, u * 17.0)
-				var z := 5.2 * (1.0 - u) * k
-				draw_rect(Rect2(q - Vector2(z, z) * 0.5, Vector2(z, z)), Color(1.0, 0.92 - u * 0.75, 0.42 - u * 0.36, 0.9 * k))
+				Fx.flame(self, p + Vector2(0, 5), Vector2(22, 32) * (0.62 + 0.13 * (i % 4)) * k, t + i * 0.31)
 
 ## Cửa sập của nhà kho, cổng của con đập.
 class Gate extends Node2D:
@@ -652,18 +646,12 @@ class Gate extends Node2D:
 			for i in int(_r.size.y / 8.0):
 				var y := _r.position.y + 4.0 + i * 8.0
 				var h := tall * shut
-				draw_rect(Rect2(3, y - h, _r.size.x - 6, h + 4), Color("4a5a52"))
-				draw_rect(Rect2(3, y - h, _r.size.x - 6, 2), Color("8aa094"))
-				draw_rect(Rect2(3, y - h + 5, 3, maxf(0.0, h - 5)), Color("2f3a34"))
+				draw_texture_rect_region(Art.tex("piston"), Rect2(2, y - h, _r.size.x - 4, h + 4), Rect2(0, 0, 12, minf(32.0, h + 4)), Color(1.3, 1.4, 1.3))
+				draw_rect(Rect2(2, y - h, _r.size.x - 4, 1.4), Color("a8bcb0"))
 			return
 		var h := (tall + 4.0) * shut
-		draw_rect(Rect2(0, -h, _r.size.x, h), Color("4c5a54"))
-		for i in 5:
-			if i * 6.0 < h:
-				draw_rect(Rect2(0, -h + i * 6.0, _r.size.x, 1.5), Color("2b352f"))
-		if h > 6.0:
-			for i in int(_r.size.x / 8.0):
-				draw_rect(Rect2(i * 8.0, -5, 8, 4), Color("c29a35") if i % 2 else Color("2f2d31"))
+		if h > 0.0:
+			draw_texture_rect_region(Art.tex("gate"), Rect2(0, -h, _r.size.x, h), Rect2(0, 32.0 - minf(32.0, h), minf(64.0, _r.size.x), minf(32.0, h)), Color(1.3, 1.3, 1.3))
 
 ## Cửa lớn nối các phòng.
 class BigDoor extends Node2D:
@@ -678,10 +666,7 @@ class BigDoor extends Node2D:
 		if exit and sw.game.ride >= 0.0:
 			k = 1.0
 		var o := Vector2(-w, -h - 2)
-		draw_rect(Rect2(o - Vector2(6, 6), Vector2(w * 2 + 12, h + 8)), Color("15131c"))
-		draw_rect(Rect2(o - Vector2(4, 4), Vector2(w * 2 + 8, h + 5)), Color("5a665e"))
-		draw_rect(Rect2(o - Vector2(4, 4), Vector2(w * 2 + 8, 2)), Color("93a398"))
-		draw_rect(Rect2(o, Vector2(w * 2, h)), Color("070a08"))
+		draw_texture_rect(Art.tex("door_frame"), Rect2(o - Vector2(6, 7), Vector2(w * 2 + 12, 50)), false, Color(1.3, 1.3, 1.3))
 		if k > 0.0:  # ánh sáng từ phòng bên kia
 			draw_rect(Rect2(o + Vector2(w * (1.0 - k), 0), Vector2(w * 2 * k, h)), Color(0.55, 0.85, 0.65, 0.16))
 			draw_rect(Rect2(o + Vector2(w * (1.0 - k), h - 6), Vector2(w * 2 * k, 6)), Color(0.55, 0.95, 0.7, 0.3))
@@ -691,14 +676,9 @@ class BigDoor extends Node2D:
 			var r := minf(x + w, o.x + w * 2)
 			if r <= l:
 				continue
-			draw_rect(Rect2(l, o.y, r - l, h), Color("44504a"))
-			draw_rect(Rect2(l, o.y, r - l, 2), Color("76867d"))
-			for y: float in [8.0, 20.0, 31.0]:
-				draw_rect(Rect2(l, o.y + y, r - l, 2), Color("2c3630"))
-			var edge := r - 3 if side == 0 else l
-			draw_rect(Rect2(edge, o.y, 3, h), Color("c29a35"))
+			var part := r - l
+			draw_texture_rect_region(Art.tex("door_leaf"), Rect2(l, o.y, part if side == 0 else -part, h), Rect2(36.0 - part, 0, part, 40), Color(1.35, 1.35, 1.35))
 		var c := Color("7bffb8") if exit and k > 0.0 else Color("ff5a4a")
 		draw_circle(Vector2(0, o.y - 9), 4.0, Color("15131c"))
 		draw_circle(Vector2(0, o.y - 9), 3.0, c)
-		for i in 3:
-			draw_line(Vector2(-w + 9 + i * 26, o.y + h), Vector2(-w + 9 + i * 26, o.y + h - 7 - i * 3), Color("4f6f3a"), 2.0)
+		draw_circle(Vector2(-1, o.y - 10), 1.2, Color(1, 1, 1, 0.8))

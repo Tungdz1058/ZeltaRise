@@ -1,5 +1,30 @@
 # Nhật ký thay đổi
 
+## 1.2.1 (2026-12-29): Vẽ lại toàn bộ hình ảnh, nhạc kinh dị, ánh sáng và giao diện mới
+
+### Thêm
+- **Nhạc kinh dị tận thế:** nhạc menu, nhạc phòng nghỉ, nhạc Boss riêng. Nhạc trận đấu có 3 lớp, quái càng đông và càng gần thì nhạc càng dồn dập.
+- **Tiếng nền** riêng cho nhà máy và đầm lầy, thỉnh thoảng có tiếng động xa. Mỗi loại zombie có tiếng kêu riêng. Sắp chết thì nghe tiếng tim đập.
+- **Ánh sáng:** đèn pin và đèn tầng hắt bóng qua tường, thùng, container. Nòng súng, lửa, mắt quái, thân Boss tự phát sáng.
+- **Hiệu ứng:** khói và lửa mới, máu loang giữ lại trên sàn, vỏ đạn văng, bụi và sương trôi trong ánh đèn. Yếu máu thì mép màn hình rỉ máu, nhiễm độc thì ngả xanh.
+- Cài đặt, mục Hình ảnh: **Bóng đổ của đèn**, tắt được cho máy yếu.
+
+### Sửa
+- **Vẽ lại toàn bộ hình** bằng pixel chi tiết gấp 3 lần trước, tỉ lệ người thật: 4 nhân vật, các loại súng, mọi zombie, tinh anh, The Furnace Warden, The Mireborn (có lớp chất nhầy bọc ngoài), bản đồ 10 tầng và phòng nghỉ, vật thể, chân dung, 57 tranh cốt truyện, biểu tượng game.
+- **Giao diện mới:** menu chính, phòng chờ, menu phím B, cài đặt, màn hình thắng thua, thanh máu và đạn trong trận, khung thoại. Nền menu đổi theo khu vực đang chọn. Phông chữ pixel đủ dấu tiếng Việt.
+- **Khung thoại góc trái che nhân vật:** khi nhân vật bạn điều khiển đi vào chỗ khung thoại, khung tự mờ đi, ra khỏi thì rõ lại.
+- **Mất avatar khi nói thoại ở tầng cuối của hai khu vực:** đã hiện lại đủ.
+- Nâng cấp Kho chung và Máy phát điện trong menu phím B có hình đúng món.
+
+### Xóa
+- Toàn bộ hình, nhạc, âm thanh cũ và công cụ vẽ cũ (`tools/art.py`, `tools/swamp.py`, `tools/sfx.py`, `tools/music.py`).
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.2.1. File lưu và tiến trình cũ dùng tiếp được. Luật chơi và độ khó giữ nguyên bản 1.2.
+- Máy bị giật: vào **Cài đặt, Hình ảnh**, tắt **Bóng đổ của đèn**.
+- Trận Boss The Mireborn chưa có trong bản này.
+- Vẽ lại hình: `sh tools/art2/all.sh`. Tạo lại âm thanh: `python3 tools/audio/sfx.py assets/sfx`, nhạc: `python3 tools/audio/music.py assets/music`.
+
 ## 1.2 (2026-12-28): Khu vực 2, Đầm Lầy Độc (bản chơi thử, chưa có trận Boss)
 
 ### Thêm

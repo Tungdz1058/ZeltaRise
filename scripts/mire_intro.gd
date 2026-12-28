@@ -36,16 +36,13 @@ func _ready() -> void:
 	_own.position = _team
 	_own.color = Color("d8f0e0")
 	_own.texture_scale = 2.2
-	_body.texture = load("res://assets/img/mireborn.png")
-	_body.hframes = 2
+	_body.texture = Art.tex("mireborn")
 	_body.region_enabled = true
 	_body.centered = false
 	game.world.add_child(_body)
 	for k in 2:
-		var h := Sprite2D.new()
-		h.texture = load("res://assets/img/mirehand.png")
+		var h := Art.pic("mirehand", 1, 1, Vector2(0, -26))
 		h.flip_h = k == 1
-		h.offset = Vector2(0, -26)
 		h.visible = false
 		game.world.add_child(h)
 		_hands.append(h)
@@ -118,17 +115,15 @@ func _process(dt: float) -> void:
 	_top.queue_redraw()
 
 func _shape() -> void:
-	var h := 150.0 * _up
+	var h := 152.0 * _up
 	var sway := sin(Time.get_ticks_msec() / 700.0) * 2.0
-	var k := 1.55
+	var k := 1.5
 	_body.visible = _up > 0.02 and _n >= 8
-	_body.frame = 0
-	_body.hframes = 1
 	var open := _n >= 12
-	_body.region_rect = Rect2(200 if open else 0, 0, 200, maxf(1.0, h))
+	_body.region_rect = Rect2(int(Time.get_ticks_msec() / 260.0) % 4 * 240, 152 if open else 0, 240, maxf(1.0, h))
 	_body.scale = Vector2(k, k * (1.0 + 0.015 * sin(_t * 2.0)))
 	_body.position = HOME + Vector2(sway, -8)
-	_body.offset = Vector2(-100, -h)
+	_body.offset = Vector2(-120, -h)
 	if _n == 13:
 		_body.position += Vector2(randf_range(-2, 2), randf_range(-2, 2))
 	for i in 2:
@@ -137,8 +132,8 @@ func _shape() -> void:
 		var on := _n > 8 or _n == 8 and _t > when
 		hand.visible = on
 		var fall := clampf((_t - when) / 0.22, 0.0, 1.0) if _n == 8 else 1.0
-		hand.position = Vector2(372 + i * 280, 322) - Vector2(0, (1.0 - fall) * 130.0)
-		hand.scale = Vector2(1.15, 1.15)
+		hand.position = Vector2(356 + i * 312, 326) - Vector2(0, (1.0 - fall) * 130.0)
+		hand.scale = Vector2(1.5, 1.5)
 
 func _noise() -> void:
 	match _n:
@@ -214,11 +209,11 @@ func shot() -> Array:
 		8:
 			return [Vector2(512, 330), 1.75]
 		9, 10:
-			return [HOME + Vector2(0, -46 if _n == 10 else -20), 2.0 + 0.25 * k]
+			return [HOME + Vector2(0, -70 if _n == 10 else -56), 1.75 + 0.2 * k]
 		12:
-			return [HOME + Vector2(0, -132), 3.0 + 1.6 * k]
+			return [HOME + Vector2(0, -122), 2.8 + 1.6 * k]
 		13, 14:
-			return [HOME + Vector2(0, -40), 2.0]
+			return [HOME + Vector2(0, -80), 1.7]
 		16:
 			return [Vector2(512, 330), 1.7]
 	return []
@@ -266,28 +261,26 @@ class Top extends Node2D:
 				draw_rect(Rect2(MireIntro.HOME + Vector2(x, -h), Vector2(9, h)), Color(0.45, 0.8, 0.55, 0.55))
 				draw_rect(Rect2(MireIntro.HOME + Vector2(x, -h), Vector2(9, 5)), Color(0.85, 1.0, 0.9, 0.8))
 		if o._n >= 12 and o._up > 0.95 and o._n < 16:  # con mắt người
-			var at := o._body.position + Vector2(0, -(150.0 - 64.0) * 1.55)
+			var at := o._body.position + Vector2(0.6, -79.0 * 1.5)
 			var w := clampf(o._t * 3.0, 0.06, 1.0) if o._n == 12 else 1.0
-			draw_set_transform(at, 0.0, Vector2(1.0, 0.82 * w))
-			draw_circle(Vector2.ZERO, 27.0, Color("e8e0cc"))
-			draw_arc(Vector2.ZERO, 26.0, 0.3, 1.3, 10, Color("b0504a"), 1.5)
-			draw_arc(Vector2.ZERO, 22.0, 2.4, 3.3, 10, Color("b0504a"), 1.5)
-			var e := o.look()
-			draw_circle(e, 14.0, Color("4f6f3a"))
-			draw_circle(e, 11.5, Color("7fa05a"))
-			draw_circle(e, 6.5, Color("15131c"))
-			draw_circle(e + Vector2(-4, -5), 2.6, Color.WHITE)
+			draw_set_transform(at, 0.0, Vector2(1.5, 1.5 * w))
+			var t2 := Art.tex("mire_eye")
+			draw_texture_rect_region(t2, Rect2(-13, -8, 26, 16), Rect2(0, 0, 26, 16))
+			draw_texture_rect_region(t2, Rect2(o.look() * Vector2(0.62, 0.5) - Vector2(6, 6), Vector2(12, 12)), Rect2(28, 2, 12, 12))
 			draw_set_transform(Vector2.ZERO)
 		if o._up > 0.02 and o._n >= 8:  # nước sủi quanh chân, che mép dưới của thân
-			for i in 40:
-				var a := TAU * i / 40.0
-				var p := MireIntro.HOME + Vector2(cos(a) * 158.0, -8.0 + absf(sin(a)) * 16.0 - 4.0)
-				var r := 9.0 + 4.0 * sin(o._t * 3.0 + i * 1.7)
-				draw_circle(p, r, Color(0.13, 0.36, 0.25))
-			for i in 26:
-				var x := (i - 12.5) * 12.4
-				var y := 6.0 * sqrt(maxf(0.0, 1.0 - pow(x / 165.0, 2.0)))
-				draw_circle(MireIntro.HOME + Vector2(x, y - 3.0 + sin(o._t * 2.6 + i * 2.1) * 2.0), 3.2, Color(0.55, 0.85, 0.6, 0.8))
+			var foam := Art.tex("puff", true)
+			for i in 46:
+				var a := TAU * i / 46.0 + sin(i * 7.3) * 0.05
+				var p := MireIntro.HOME + Vector2(cos(a) * (168.0 + 9.0 * sin(i * 3.1)), -10.0 + absf(sin(a)) * 18.0 + 3.0 * sin(o._t * 1.8 + i * 2.3))
+				var z := 24.0 + 9.0 * sin(i * 5.7) + 4.0 * sin(o._t * 2.6 + i * 1.7)
+				draw_texture_rect_region(foam, Rect2(p - Vector2(z, z * 0.62) * 0.5, Vector2(z, z * 0.62)), Rect2(i % 4 * 20, 0, 20, 20), Color(0.30, 0.66, 0.45, 0.9))
+			for i in 90:   # bọt nhỏ, mọc rồi vỡ mỗi hạt một nhịp
+				var k := fposmod(o._t * (0.5 + 0.4 * absf(sin(i * 2.9))) + i * 0.37, 1.0)
+				var x := sin(i * 12.9898) * 174.0
+				var y := 8.0 * sqrt(maxf(0.0, 1.0 - pow(x / 178.0, 2.0))) + sin(i * 4.1) * 5.0 - 5.0
+				var z := 1.0 + 2.4 * absf(sin(i * 1.3)) * k
+				draw_rect(Rect2(MireIntro.HOME + Vector2(x, y) - Vector2(z, z) * 0.5, Vector2(z, z)), Color(0.62, 0.95, 0.70, 0.75 * (1.0 - k)))
 		for s: Array in o._scars:
 			var r: float = 7.0 * (1.0 - s[1] / 1.1)
 			draw_circle(s[0], r + 1.5, Color("5e3638"))

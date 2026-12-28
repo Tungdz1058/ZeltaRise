@@ -20,15 +20,14 @@ var _light := PointLight2D.new()
 var _cracks := Cracks.new()
 
 func _ready() -> void:
-	_spr.texture = load("res://assets/img/brute.png")
-	_spr.hframes = 8
-	_spr.vframes = 2
-	_spr.offset = Vector2(0, -32)
+	Art.put(_spr, "brute", 7, 4, Vector2(1.4, -52.0))
 	add_child(_spr)
 	_spr.add_child(_cracks)
 	_light.texture = load("res://assets/img/light.png")
-	_light.position.y = -28
-	_light.texture_scale = 0.9
+	_light.position.y = -46
+	_light.texture_scale = 1.7
+	_light.shadow_enabled = Settings.v.shadow
+	_light.shadow_color = Color(0, 0, 0, 0.7)
 	add_child(_light)
 
 func hurt() -> void:
@@ -50,25 +49,26 @@ func _process(dt: float) -> void:
 	var f := 0
 	match state:
 		Brute.SLAM:
-			f = 4
+			f = 8 + int(_t * 9.0) % 2
 		Brute.CROUCH:
-			f = 7
+			f = 13
 		Brute.AIM, Brute.CHARGE, Brute.AIR:
-			f = 6
+			f = 11 + (int(_t * 9.0) % 2 if state == Brute.CHARGE else 0)
 		Brute.DAZED:
-			f = 7
+			f = 13
 		Brute.ROAR:
-			f = 4 if fmod(_t, 0.3) < 0.15 else 7
+			f = 8 + int(_t * 12.0) % 2
 		_:
-			f = 5 if _slam > 0.0 else 0 if still else int(_t * (5.0 + stage)) % 4
-	_spr.frame = f + (8 if open else 0)
+			f = 10 if _slam > 0.0 else 0 if still else int(_t * (7.0 + stage * 1.5)) % 8
+	_spr.frame = f + (14 if open else 0)
 	_spr.flip_h = left if not state in [Brute.AIM, Brute.CHARGE] else cos(ang) < 0.0
 	_spr.position.x = randf_range(-1.2, 1.2) if state in [Brute.SLAM, Brute.AIM, Brute.ROAR, Brute.CROUCH] else 0.0
 	_spr.self_modulate = Color(1 + _flash * 0.9, 1 + _flash * 0.8, 1 + _flash * 0.8)
 	if stage == 3:
 		_spr.self_modulate *= Color(1.25, 0.82, 0.8)
 	_light.color = Color("ff9a3c") if open else Color("ff5a3a")
-	_light.energy = 0.9 + 0.2 * sin(_t * 9.0) if open else 0.25 + 0.1 * stage
+	_spr.offset.x = -1.4 if _spr.flip_h else 1.4
+	_light.energy = 1.25 + 0.25 * sin(_t * 9.0) if open else 0.55 + 0.15 * stage + 0.08 * sin(_t * 13.0)
 	var cracked := not open and armor > 0.1 and armor < 0.9
 	if cracked != _cracks.on:
 		_cracks.on = cracked
@@ -77,7 +77,8 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.42))
-	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.38))
+	draw_circle(Vector2.ZERO, 34.0, Color(0, 0, 0, 0.3))
+	draw_circle(Vector2.ZERO, 27.0, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO)
 
 ## Vết nứt trên giáp, vẽ đè lên hình Boss.
@@ -86,8 +87,10 @@ class Cracks extends Node2D:
 	func _draw() -> void:
 		if on:
 			for l: Array in [[-14, -44, -6, -38], [-6, -38, -9, -31], [-9, -31, -2, -27], [4, -45, 8, -37], [8, -37, 3, -32], [3, -32, 11, -26], [-20, -49, -15, -44]]:
-				draw_line(Vector2(l[0], l[1]), Vector2(l[2], l[3]), Color("15131c"), 2.0)
-				draw_line(Vector2(l[0] + 1, l[1]), Vector2(l[2] + 1, l[3]), Color(1.0, 0.6, 0.25, 0.9), 0.8)
+				var a := Vector2(l[0], l[1]) * 1.45 + Vector2(0, 2)
+				var b := Vector2(l[2], l[3]) * 1.45 + Vector2(0, 2)
+				draw_line(a, b, Color("0a0708"), 2.4)
+				draw_line(a + Vector2(0.6, 0), b + Vector2(0.6, 0), Color(1.6, 0.8, 0.3), 1.0)
 
 ## Vùng báo trước đòn đánh, vẽ sát mặt đất.
 class Warns extends Node2D:
