@@ -1,6 +1,6 @@
-# ZeltaRise 1.1.2
+# ZeltaRise 1.1.3
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.2**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.3**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 

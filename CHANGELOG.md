@@ -1,5 +1,15 @@
 # Nhật ký thay đổi
 
+## 1.1.3 (2026-12-28): Tầng 3 bớt khó cho đội 3 và 4 người
+
+### Sửa
+- **Máy phát điện ở tầng 3** chịu đòn tốt hơn khi đội có 3 hoặc 4 người (nhận ít sát thương hơn khoảng 17% và 19%). Đo lại thấy ở mức Thường tầng này khó hơn hẳn các tầng khác.
+- Mức Khó và Ác mộng: đội 3 và 4 người dễ hơn một chút, chơi một mình và đội 2 người thì máy nhận nhiều sát thương hơn khoảng 12%.
+- Sửa số đo của bản 1.1.1 trong `design/1.1.2-can-bang-doi.md`: trước đó chỉ ghi một trong hai lượt đo.
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.1.3. File lưu và tiến trình cũ dùng tiếp được.
+
 ## 1.1.2 (2026-12-28): Bớt quái chồng đàn, Medkit tự hồi máu, chơi lại đúng tầng vừa thua, tăng Shotgun và súng ngắm
 
 ### Thêm
