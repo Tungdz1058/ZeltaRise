@@ -105,14 +105,15 @@ class Warns extends Node2D:
 				w[2] = Vector2.from_angle(boss.ang) * w[2].length()
 			if w[5] >= 0 and elites.has(w[5]):
 				var e: EliteView = elites[w[5]]
-				w[1] = e.position
+				if w[0] != 9:
+					w[1] = e.position
 				if w[0] == 1 or w[0] == 6:
 					w[2] = Vector2.from_angle(e.face) * w[2].length()
 	func lock(owner: int) -> void:
 		for w: Array in list:
 			w[6] = w[6] or w[5] == owner
 	func clear_body() -> void:  # Boss bị choáng: bỏ báo đòn của cơ thể, đá đang rơi thì vẫn rơi
-		list = list.filter(func(w: Array) -> bool: return w[0] >= 2 and w[0] != 6)
+		list = list.filter(func(w: Array) -> bool: return w[0] >= 2 and not w[0] in [6, 8, 9])
 	func _process(dt: float) -> void:
 		for w: Array in waves:
 			w[1] += Tuning.BOSS_WAVE_SPEED * dt
@@ -128,7 +129,7 @@ class Warns extends Node2D:
 			draw_arc(w[0], w[1] + 5.0, 0, TAU, 72, Color(1.0, 0.86, 0.6, a), 2.5)
 		for w: Array in list:
 			var k: float = w[4] / w[3]
-			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0") if w[0] == 5 else Color("ffcf4a")  # axit xanh lá, tơ trắng
+			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0") if w[0] == 5 else Color("ffcf4a") if w[0] < 8 else Color("ff4a3a")  # axit xanh lá, tơ trắng
 			if w[6]:  # đã khóa hướng: nháy sáng, đây là lúc né
 				c = c.lerp(Color.WHITE, 0.65 if fmod(w[4], 0.12) < 0.06 else 0.2)
 			if w[0] == 1 or w[0] == 6:  # 6 là đường xích, hẹp hơn
@@ -139,6 +140,17 @@ class Warns extends Node2D:
 				var m := a.lerp(b, k)
 				draw_colored_polygon(PackedVector2Array([a + side, m + side, m - side, a - side]), Color(c, 0.25))
 				draw_polyline(PackedVector2Array([a + side, b + side, b - side, a - side, a + side]), Color(c, 0.85), 2.0)
+			elif w[0] == 8:  # hình quạt: Kẻ Tái Sinh phun nhầy
+				var fan := PackedVector2Array([w[1]])
+				var part := PackedVector2Array([w[1]])
+				for i in 13:
+					var v: Vector2 = w[2].rotated(lerpf(-Tuning.REV_SPRAY_ARC, Tuning.REV_SPRAY_ARC, i / 12.0))
+					fan.append(w[1] + v)
+					part.append(w[1] + v * maxf(k, 0.05))
+				draw_colored_polygon(fan, Color(c, 0.14))
+				draw_colored_polygon(part, Color(c, 0.22))
+				fan.append(w[1])
+				draw_polyline(fan, Color(c, 0.9), 2.0)
 			else:
 				draw_set_transform(w[1], 0.0, Vector2(1.0, 0.8))
 				draw_circle(Vector2.ZERO, w[2].x, Color(c, 0.14))

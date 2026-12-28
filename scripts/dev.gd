@@ -23,13 +23,17 @@ func _ready() -> void:
 		Engine.max_fps = int(num("fps"))
 	if has("quit"):
 		get_tree().create_timer(num("quit")).timeout.connect(get_tree().quit)
-	if has("shots"):  # --shots=/duong/dan/a --at=3,8
+	if has("shots"):  # --shots=/duong/dan/a --at=3,8. Chỉ vẽ ngay trước lúc chụp để chạy nhanh hơn
+		RenderingServer.render_loop_enabled = false
 		for t in String(a.get("at", "5")).split(","):
 			get_tree().create_timer(float(t)).timeout.connect(_shot.bind(t))
 
 func _shot(t: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for i in 6:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [a["shots"], t])
+	RenderingServer.render_loop_enabled = false
 
 func say(s: String) -> void:
 	if has("log"):

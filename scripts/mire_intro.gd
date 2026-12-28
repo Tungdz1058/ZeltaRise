@@ -1,0 +1,295 @@
+class_name MireIntro
+extends Node2D
+## Cảnh The Mireborn trồi lên từ Hồ Số Năm, dựng ngay trong phòng. Cùng cách làm với BossIntro:
+## host báo đang ở đoạn nào, mọi hình suy ra từ số đoạn và thời gian trong đoạn.
+const HOME := Vector2(512, 262)          # chân của nó, ngay mép trên của sân thép
+const KNOCKS := [0.2, 0.75, 1.3, 1.85]
+const NIGHT := Color(0.13, 0.2, 0.2)
+var game: Game
+var _n := 0
+var _t := 0.0
+var _long := 1.0
+var _done := {}
+var _end := -1.0
+var _team := Vector2.ZERO
+var _body := Sprite2D.new()
+var _hands: Array[Sprite2D] = []
+var _glow := PointLight2D.new()
+var _own := PointLight2D.new()
+var _deep := Deep.new()
+var _top := Top.new()
+var _layer := CanvasLayer.new()
+var _flash := ColorRect.new()
+var _scars: Array = []     # vết đạn đang khép lại: [chỗ, tuổi]
+var _up := 0.0             # đã trồi lên bao nhiêu phần
+
+func _ready() -> void:
+	z_index = 7
+	_team = game.arena.starts[1] + Vector2(10, 0)
+	var tex: Texture2D = load("res://assets/img/light.png")
+	for l: PointLight2D in [_glow, _own]:
+		l.texture = tex
+		add_child(l)
+	_glow.position = HOME + Vector2(0, -40)
+	_glow.color = Color("c4ffd8")
+	_glow.texture_scale = 4.0
+	_own.position = _team
+	_own.color = Color("d8f0e0")
+	_own.texture_scale = 2.2
+	_body.texture = load("res://assets/img/mireborn.png")
+	_body.hframes = 2
+	_body.region_enabled = true
+	_body.centered = false
+	game.world.add_child(_body)
+	for k in 2:
+		var h := Sprite2D.new()
+		h.texture = load("res://assets/img/mirehand.png")
+		h.flip_h = k == 1
+		h.offset = Vector2(0, -26)
+		h.visible = false
+		game.world.add_child(h)
+		_hands.append(h)
+	_deep.o = self
+	_deep.z_index = -15  # con của nút này, nên nằm trên mặt nước và dưới sân
+	add_child(_deep)
+	_top.o = self
+	add_child(_top)
+	_layer.layer = 2
+	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_flash.color = Color(0, 0, 0, 0)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(_flash)
+	add_child(_layer)
+	Actor.plain = true
+	Sfx.mood("")
+
+func _exit_tree() -> void:
+	Actor.plain = false
+	_body.queue_free()
+	for h in _hands:
+		h.queue_free()
+
+func go(id: String, time: float, late := 0.0) -> void:
+	_n = 15 if id == "2CV-05" else int(id.right(2))
+	_t = late
+	_long = maxf(0.1, time)
+	if _n == 16:
+		finish()
+	Dev.say("intro %s" % id)
+
+func finish() -> void:
+	if over():
+		return
+	_n = 16
+	_t = 0.0
+	_long = 0.8
+	_end = 0.0
+	Actor.plain = false
+
+func over() -> bool:
+	return _end >= 0.0
+
+func shown() -> float:
+	return clampf(_end, 0.0, 1.0)
+
+func _at(t: float, key: String) -> bool:
+	var k := "%d%s" % [_n, key]
+	if _t < t or _done.has(k):
+		return false
+	_done[k] = true
+	return _t < t + 0.5
+
+func _process(dt: float) -> void:
+	_t += dt
+	if _end >= 0.0:
+		_end += dt
+	var goal := 0.0 if _n < 8 else 0.18 if _n == 8 else 1.0
+	_up = move_toward(_up, goal, dt * (0.5 if _n == 8 else 0.42 if _n < 13 else 2.5))
+	_shape()
+	_noise()
+	for s: Array in _scars:
+		s[1] += dt
+	_scars = _scars.filter(func(s: Array) -> bool: return s[1] < 1.1)
+	game.dim(0.0, NIGHT if _n > 5 else NIGHT * 0.75)
+	_own.energy = 0.75
+	_glow.energy = 0.0 if _n < 6 else 0.55 + 0.12 * sin(_t * 2.2) + (0.7 if _n in [13, 14] else 0.0)
+	_flash.color.a = clampf(1.0 - absf(_t - 0.25) * 4.0, 0.0, 1.0) if _n == 13 else 0.0  # một nhịp tối sầm khi nó gầm
+	_deep.queue_redraw()
+	_top.queue_redraw()
+
+func _shape() -> void:
+	var h := 150.0 * _up
+	var sway := sin(Time.get_ticks_msec() / 700.0) * 2.0
+	var k := 1.55
+	_body.visible = _up > 0.02 and _n >= 8
+	_body.frame = 0
+	_body.hframes = 1
+	var open := _n >= 12
+	_body.region_rect = Rect2(200 if open else 0, 0, 200, maxf(1.0, h))
+	_body.scale = Vector2(k, k * (1.0 + 0.015 * sin(_t * 2.0)))
+	_body.position = HOME + Vector2(sway, -8)
+	_body.offset = Vector2(-100, -h)
+	if _n == 13:
+		_body.position += Vector2(randf_range(-2, 2), randf_range(-2, 2))
+	for i in 2:
+		var hand := _hands[i]
+		var when := 0.7 + i * 0.9
+		var on := _n > 8 or _n == 8 and _t > when
+		hand.visible = on
+		var fall := clampf((_t - when) / 0.22, 0.0, 1.0) if _n == 8 else 1.0
+		hand.position = Vector2(372 + i * 280, 322) - Vector2(0, (1.0 - fall) * 130.0)
+		hand.scale = Vector2(1.15, 1.15)
+
+func _noise() -> void:
+	match _n:
+		1:
+			if _at(0.1, "door"):
+				Sfx.play("clang", Vector2.INF, 2.0)
+		5:
+			for i in 4:
+				if _at(KNOCKS[i], "k%d" % i):
+					Sfx.play("knock", Vector2.INF, 7.0, 0.0)
+					game.shake = 2.5
+		6:
+			for i in 4:
+				if _at(0.3 + i * 0.55, "l%d" % i):
+					Sfx.play("power", Vector2.INF, -8.0, 0.02)
+			if _at(1.8, "pass"):
+				Sfx.play("wave", Vector2.INF, 3.0)
+		8:
+			if _at(0.05, "rise"):
+				Sfx.play("wave", Vector2.INF, 7.0)
+				Sfx.play("splash", Vector2.INF, 6.0)
+				game.shake = 6.0
+				game.fx.burst(HOME, -PI / 2, 60, Color("6fae7a"), 330.0)
+			for i in 2:
+				if _at(0.92 + i * 0.9, "h%d" % i):
+					Sfx.play("slam", Vector2.INF, 7.0, 0.02)
+					game.shake = 11.0
+					game.fx.burst(_hands[i].position, -PI / 2, 26, Color("5a6a3a"), 190.0)
+		9:
+			if _at(0.2, "drip"):
+				Sfx.play("bubble", Vector2.INF, 5.0)
+		10:
+			for i in 7:
+				if _at(0.1 + i * 0.12, "s%d" % i):
+					var hit := HOME + Vector2(randf_range(-50, 50), randf_range(-150, -60))
+					_scars.append([hit, 0.0])
+					for a: Actor in game.actors.values():
+						if a.chr == 0 or game.actors.size() == 1:
+							game.fx.shot(a.position, (hit - a.position).angle(), Items.RIFLE)
+					Sfx.play("shot", Vector2.INF, 0.0)
+		12:
+			if _at(0.15, "eye"):
+				Sfx.play("splash", Vector2.INF, 2.0)
+			for i in 4:
+				if _at(0.9 + i * 0.75, "look%d" % i):
+					Sfx.play("knock", Vector2.INF, -1.0, 0.0)
+		13:
+			if _at(0.05, "roar"):
+				Sfx.play("roar", Vector2.INF, 9.0, 0.0)
+				Sfx.play("wave", Vector2.INF, 8.0)
+				game.fx.burst(HOME, -PI / 2, 70, Color("8fcf9a"), 380.0)
+			game.shake = maxf(game.shake, 12.0 * (1.0 - _t / _long))
+	if _n >= 14:
+		Sfx.mood("battle")
+
+## Con mắt nhìn lần lượt từng người.
+func look() -> Vector2:
+	if _n == 12 and _t > 0.9:
+		return Vector2([-15.0, -5.0, 5.0, 15.0][clampi(int((_t - 0.9) / 0.75), 0, 3)], 4.0)
+	return Vector2(sin(_t * 0.9) * 4.0, 3.0)
+
+func shot() -> Array:
+	var k := smoothstep(0.0, 1.0, clampf(_t / _long, 0.0, 1.0))
+	match _n:
+		1:
+			return [_team.lerp(Vector2(512, 270), k), 2.4 - 0.9 * k]
+		2, 3, 4, 7, 11, 15:
+			return [_team + Vector2(0, 26), 3.0]
+		5:
+			return [_team + Vector2(0, 4), 2.7]
+		6:
+			return [Vector2(512, 360), 1.5]
+		8:
+			return [Vector2(512, 330), 1.75]
+		9, 10:
+			return [HOME + Vector2(0, -46 if _n == 10 else -20), 2.0 + 0.25 * k]
+		12:
+			return [HOME + Vector2(0, -132), 3.0 + 1.6 * k]
+		13, 14:
+			return [HOME + Vector2(0, -40), 2.0]
+		16:
+			return [Vector2(512, 330), 1.7]
+	return []
+
+## Dưới mặt nước: vòng sóng, đèn đáy hồ, cái bóng.
+class Deep extends Node2D:
+	var o: MireIntro
+	func _draw() -> void:
+		var t := o._t
+		if o._n == 5:
+			for x: float in MireIntro.KNOCKS:
+				var u := (t - x) / 1.4
+				if u > 0.0 and u < 1.0:
+					draw_set_transform(Vector2(512, 330), 0.0, Vector2(1.0, 0.62))
+					draw_arc(Vector2.ZERO, 200.0 + 260.0 * u, 0, TAU, 70, Color(0.7, 1.0, 0.8, 0.8 * (1.0 - u)), 4.0)
+					draw_set_transform(Vector2.ZERO)
+		if o._n < 6:
+			return
+		var lit: Array = [Vector2(190, 200), Vector2(834, 210), Vector2(230, 500), Vector2(800, 490)]
+		for i in 4:
+			var on := 1.0 if o._n > 6 else clampf((t - 0.3 - i * 0.55) * 4.0, 0.0, 1.0)
+			for r: float in [70.0, 48.0, 26.0]:
+				draw_circle(lit[i], r, Color(0.55, 1.0, 0.75, 0.13 * on))
+		if o._n == 6 and t > 1.6 or o._n == 7:
+			var u := (t - 1.6) / 2.4 if o._n == 6 else 1.0 + t * 0.25
+			var p := Vector2(120, 300).lerp(Vector2(860, 420), u)
+			for i in 9:
+				draw_circle(p - Vector2(i * 26, sin(i * 0.9 + t * 3.0) * 12.0), 78.0 - i * 7.5, Color(0.01, 0.05, 0.04, 0.42))
+		if o._up > 0.0:
+			draw_set_transform(MireIntro.HOME, 0.0, Vector2(1.0, 0.4))
+			draw_circle(Vector2.ZERO, 175.0, Color(0.02, 0.08, 0.06, 0.6))
+			for i in 3:
+				draw_arc(Vector2.ZERO, 165.0 + fmod(t * 40.0 + i * 30.0, 90.0), 0, TAU, 60, Color(0.6, 0.95, 0.7, 0.5 * (1.0 - fmod(t * 40.0 + i * 30.0, 90.0) / 90.0)), 5.0)
+			draw_set_transform(Vector2.ZERO)
+
+## Trên cùng: cột nước, vết đạn khép lại, con ngươi.
+class Top extends Node2D:
+	var o: MireIntro
+	func _draw() -> void:
+		if o._n == 8 and o._t < 1.3:
+			var k := sin(clampf(o._t / 1.3, 0, 1) * PI)
+			for i in 26:
+				var x := (i - 12.5) * 11.0
+				var h := 190.0 * k * (1.0 - absf(x) / 170.0) * (0.75 + 0.25 * sin(i * 5.1 + o._t * 20.0))
+				draw_rect(Rect2(MireIntro.HOME + Vector2(x, -h), Vector2(9, h)), Color(0.45, 0.8, 0.55, 0.55))
+				draw_rect(Rect2(MireIntro.HOME + Vector2(x, -h), Vector2(9, 5)), Color(0.85, 1.0, 0.9, 0.8))
+		if o._n >= 12 and o._up > 0.95 and o._n < 16:  # con mắt người
+			var at := o._body.position + Vector2(0, -(150.0 - 64.0) * 1.55)
+			var w := clampf(o._t * 3.0, 0.06, 1.0) if o._n == 12 else 1.0
+			draw_set_transform(at, 0.0, Vector2(1.0, 0.82 * w))
+			draw_circle(Vector2.ZERO, 27.0, Color("e8e0cc"))
+			draw_arc(Vector2.ZERO, 26.0, 0.3, 1.3, 10, Color("b0504a"), 1.5)
+			draw_arc(Vector2.ZERO, 22.0, 2.4, 3.3, 10, Color("b0504a"), 1.5)
+			var e := o.look()
+			draw_circle(e, 14.0, Color("4f6f3a"))
+			draw_circle(e, 11.5, Color("7fa05a"))
+			draw_circle(e, 6.5, Color("15131c"))
+			draw_circle(e + Vector2(-4, -5), 2.6, Color.WHITE)
+			draw_set_transform(Vector2.ZERO)
+		if o._up > 0.02 and o._n >= 8:  # nước sủi quanh chân, che mép dưới của thân
+			for i in 40:
+				var a := TAU * i / 40.0
+				var p := MireIntro.HOME + Vector2(cos(a) * 158.0, -8.0 + absf(sin(a)) * 16.0 - 4.0)
+				var r := 9.0 + 4.0 * sin(o._t * 3.0 + i * 1.7)
+				draw_circle(p, r, Color(0.13, 0.36, 0.25))
+			for i in 26:
+				var x := (i - 12.5) * 12.4
+				var y := 6.0 * sqrt(maxf(0.0, 1.0 - pow(x / 165.0, 2.0)))
+				draw_circle(MireIntro.HOME + Vector2(x, y - 3.0 + sin(o._t * 2.6 + i * 2.1) * 2.0), 3.2, Color(0.55, 0.85, 0.6, 0.8))
+		for s: Array in o._scars:
+			var r: float = 7.0 * (1.0 - s[1] / 1.1)
+			draw_circle(s[0], r + 1.5, Color("5e3638"))
+			draw_circle(s[0], r, Color("1a0c0c"))
+			draw_line(s[0] - Vector2(8 - r, 0), s[0] + Vector2(8 - r, 0), Color("a86a62"), 1.5)

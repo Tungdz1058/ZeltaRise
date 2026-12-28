@@ -3,7 +3,7 @@ extends RefCounted
 ## Tiến trình lâu dài: bản vẽ, điểm nghiên cứu (RP), nghiên cứu chung và nâng cấp nhân vật. Bản thiết kế: design/1.0-tien-trinh.md
 ## Host giữ bản thật và ghi ra file, tách riêng chơi một mình và chơi nhóm. Máy khách giữ một bản sao host gửi tới,
 ## nên phép tính máu, thể lực, giá chế tạo ở hai bên dùng chung các hàm trong file này.
-enum { SHOTGUN, SMG, SNIPER, MINE, HEAVY, PACK2, PACK3, PRINTS }
+enum { SHOTGUN, SMG, SNIPER, MINE, HEAVY, PACK2, PACK3, FLAMER, PRINTS }
 enum { WEAPON, SURVIVE, CRAFT }                       # ba nhánh nghiên cứu
 enum { HP, STAMINA, CARRY, RESCUE, FIRST, SECOND }    # sáu nâng cấp nhân vật, hai cái cuối riêng cho kỹ năng
 enum { TEAM, SELF, KIT }                              # ba phần thưởng sau Boss
@@ -46,6 +46,8 @@ static func person(nm := "") -> Dictionary:
 static func print_of(r: int, pack: int) -> int:
 	if r >= 1 and r <= 3:
 		return r - 1
+	if r == 12 or r == 13:
+		return FLAMER
 	return MINE if r == 9 else HEAVY if r == 10 else PACK2 + pack - 1 if r == 11 and pack in [1, 2] else -1
 
 func knows(r: int, pack: int) -> bool:
@@ -148,14 +150,14 @@ func crack(floor_no: int, slot: int) -> void:
 
 ## Tinh anh rơi mẫu vật, đôi khi là một bản vẽ còn thiếu.
 func sample(slot: int, is_print: bool) -> void:
-	var left := range(PRINTS).filter(func(i: int) -> bool: return prints[i] == 0)
+	var left := range(PRINTS).filter(func(i: int) -> bool: return prints[i] == 0 and (i != FLAMER or Items.reg == 1))  # khu vực 1 chưa dùng được súng phun lửa
 	if is_print and left.size() > 0:
 		return learn(left.pick_random(), slot)
 	add_rp(Tuning.RP_SAMPLE, "Mẫu vật")
 
 func floor_done(s: Sim) -> void:
 	var k: float = Tuning.LEGACY_DIFF[s.diff]
-	add_rp(roundi(Tuning.RP_FLOOR[s.round_no - 1] * k), "Xong tầng %d" % s.round_no)
+	add_rp(roundi(Tuning.RP_FLOOR[s.round_no - 1] * k), "Xong %s" % Tuning.spot(s.round_no).to_lower())
 	add_xp(s, roundi(Tuning.XP_FLOOR[s.round_no - 1] * k))
 
 # ---------- Trước và sau một lần chơi ----------
@@ -216,8 +218,8 @@ func open_kit(p: Sim.P) -> void:
 			p.vest = Tuning.VEST_MAX
 			Gear.give(p, Items.NADE, 2)
 		2:
-			for k in 3:
-				Gear.give(p, k, Tuning.KIT_MATS[k])
+			for k in Items.mats().size():
+				Gear.give(p, Items.mats()[k], Tuning.KIT_MATS[mini(k, 2)])
 	save()
 
 # ---------- Phòng nghỉ ----------
@@ -373,8 +375,8 @@ func _take(d: Dictionary) -> void:
 
 static func _ints(x: Variant, n: int, top: int) -> Array:
 	var o := _zeros(n)
-	if x is Array and x.size() == n:
-		for i in n:
+	if x is Array and (x.size() == n or n == PRINTS and x.size() == 7):  # trước bản 1.2 chỉ có 7 bản vẽ
+		for i in x.size():
 			o[i] = clampi(int(x[i]), 0, top) if x[i] is float else 0
 	return o
 

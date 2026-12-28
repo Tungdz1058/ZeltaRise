@@ -15,9 +15,12 @@ const BG := {"MD1-01": "city", "MD1-02": "rise", "MD1-03": "horde", "MD1-04": "w
 	"MD2-01": "cell", "MD3-01": "tv", "MD3-08": "tv2", "MD3-09": "tv", "MD3-14": "tv2", "MD4-01": "pill", "MD4-05": "pill2", "MD4-09": "guard", "MD4-12": "dark",
 	"P1-09": "cart", "P1-12": "fort", "P1-18": "haul", "P1-19": "", "P2-06": "bar1", "P2-09": "bar2", "P2-11": "bar3", "P2-14": "file", "P2-16": "",
 	"P3-15": "kho", "P3-18": "renna", "P3-20": "chase", "P3-23": "kho2", "P3-25": "", "P4-12": "mend", "P4-16": "hide", "P4-19": "kenza", "P4-21": "fire", "P4-22": "",
-	"X1-06": "cam", "X2-03": "shard", "X2-06": "", "X3-01": "cable", "X3-05": "", "X4-01": "carve", "X4-07": "", "KT-09": "control", "KT-11": "pulse", "KT-17": "pulsev", "KT-22": "truck"}
+	"X1-06": "cam", "X2-03": "shard", "X2-06": "", "X3-01": "cable", "X3-05": "", "X4-01": "carve", "X4-07": "", "KT-09": "control", "KT-11": "pulse", "KT-17": "pulsev", "KT-22": "truck",
+	"2P0-01": "swamp", "2P0-07": "", "2P0-09": "tv", "2P0-12": "hand", "2X1-04": "tape", "2X1-08": "", "2X2-02": "lake", "2X2-09": "pull", "2X2-10": "door", "2X3-01": "tank", "2X3-09": "tank0", "2P3-02": "filter", "2P3-09": "",
+	"2X4-01": "eter", "2X4-07": "box", "2X4-13": "door", "2P4-04": "knock", "2P4-06": ""}
 ## Tranh thay cho trận đấu khi xem lại ở menu.
-const REPLAY := {"P": "rest", "X": "lift", "V": "tv", "V4": "dark", "BS": "dark", "BS-10": "warden", "KT": "warden"}
+const REPLAY := {"P": "rest", "X": "lift", "V": "tv", "V4": "dark", "BS": "dark", "BS-10": "warden", "KT": "warden",
+	"2P": "rest2", "2X": "door", "2V": "tv", "2V4": "dark", "2BS": "deep", "2BS-09": "mireborn"}
 const PIC := Rect2(160, 0, 960, 540)  # tranh 320x180 phóng 3 lần, chữ nằm ở dải bên dưới nên không che tranh
 
 var world := true          # có trận đấu ở phía sau
@@ -151,7 +154,7 @@ func show_line(list: Array, i: int) -> void:
 	_box.modulate.a = 1.0
 	_backdrop()
 	var e: Array = list[i]
-	if _pic == "carve" and e[1] != "Carve":  # chữ khắc vẫn còn trên tường khi họ nói về nó
+	if _pic in ["carve", "eter"] and e[1] != "Carve":  # chữ khắc vẫn còn trên tường khi họ nói về nó
 		for k in i:
 			if list[k][1] == "Carve":
 				_carve(list[k][4], false)
@@ -181,7 +184,9 @@ func _backdrop() -> void:
 			break
 	if name == "" and not world:
 		var sc: String = _list[_i][0].get_slice("-", 0)
-		name = REPLAY.get(sc, REPLAY.get(sc.left(1), "rest"))
+		name = REPLAY.get(sc, REPLAY.get(sc.left(2 if sc.begins_with("2") else 1), "rest"))
+		if sc == "2BS" and _list[_i][0] >= "2BS-09":
+			name = "mireborn"
 		if sc == "BS" and _list[_i][0] >= "BS-10":
 			name = REPLAY["BS-10"]
 	for c: ColorRect in _edge:
@@ -224,7 +229,7 @@ func _say(e: Array) -> void:
 		_box.add_child(fr)
 		var f := face(e[1], e[2], 136)
 		f.position = Vector2(4, 4)
-		if e[0].begins_with("V4"):  # tầng hầm: màn hình không bật, chỉ có giọng nói
+		if Tale.core(e[0]).begins_with("V4") or e[0].begins_with("2BS") and e[1] == "Mister V":  # tầng hầm: màn hình không bật, chỉ có giọng nói
 			f.modulate = Color(0.06, 0.05, 0.07)
 		fr.add_child(f)
 	var tx := 56.0 if right or not seen else 192.0

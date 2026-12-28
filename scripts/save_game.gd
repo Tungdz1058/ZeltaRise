@@ -38,7 +38,7 @@ static func read(solo: bool) -> Dictionary:
 	var r := parse(path(solo))
 	if r.is_empty():
 		return {}
-	var next := _int(r, "next", 1, Tuning.ROUNDS, 0)
+	var next := _int(r, "next", 1, Tuning.LAST, 0)
 	if not _int(r, "v", 0, 999, 0) in [1, 2, 3, 4, 5, VERSION] or next < 2 or not r.get("players") is Array:
 		return {}
 	var o := {"next": next, "core_given": r.get("core_given") == true, "players": [], "drops": [], "tf": _int(r, "tf", 0, 99999, 0), "upg": [0, 0, 0, 0], "store": _bag(r.get("store")), "fresh": r.get("fresh") == true, "diff": _int(r, "diff", 0, 2, 0), "looted": _int(r, "looted", 0, 0xffff, 0), "sandbox": r.get("sandbox") == true, "time": _int(r, "time", 0, 999999, 0)}
@@ -51,7 +51,7 @@ static func read(solo: bool) -> Dictionary:
 	if r.get("drops") is Array:
 		for d: Variant in r.drops:
 			if d is Array and d.size() == 3 and d.all(func(x: Variant) -> bool: return x is float) and o.drops.size() < 60:
-				o.drops.append([int(d[0]) if int(d[0]) in [0, 1, 2, 3, 4, 7, 8, 9] else 0, clampf(d[1], 0, Arena.W * Arena.T), clampf(d[2], 0, Arena.H * Arena.T)])
+				o.drops.append([int(d[0]) if int(d[0]) in [0, 1, 2, 3, 4, 7, 8, 9, Items.D_GOO] else 0, clampf(d[1], 0, Arena.W * Arena.T), clampf(d[2], 0, Arena.H * Arena.T)])
 	return o if o.players.size() > 0 else {}
 
 static func _int(d: Dictionary, k: String, lo: int, hi: int, def: int) -> int:
@@ -60,8 +60,8 @@ static func _int(d: Dictionary, k: String, lo: int, hi: int, def: int) -> int:
 
 static func _bag(x: Variant) -> Array:
 	var o := Items.empty()
-	if x is Array and x.size() == Items.COUNT:
-		for i in Items.COUNT:
+	if x is Array and x.size() <= Items.COUNT:  # trước bản 1.2 túi chỉ có 15 loại
+		for i in x.size():
 			o[i] = clampi(int(x[i]), 0, 999) if x[i] is float else 0
 	return o
 
@@ -80,8 +80,8 @@ static func _guns(p: Dictionary) -> Array:
 	var m: Variant = p.get("mags")
 	var o := [[Items.RIFLE, -1], [_int(p, "mag", 0, Tuning.G_MAG[0], Tuning.G_MAG[0]), 0]]
 	if g is Array and m is Array and g.size() == 2 and m.size() == 2 and (g + m).all(func(x: Variant) -> bool: return x is float):
-		var a := clampi(int(g[0]), -1, 3)
-		var b := clampi(int(g[1]), -1, 3)
+		var a := clampi(int(g[0]), -1, 4)
+		var b := clampi(int(g[1]), -1, 4)
 		if a != b:
 			o = [[a, b], [0, 0]]
 			for k in 2:
@@ -93,7 +93,7 @@ static func _player(p: Dictionary) -> Dictionary:
 	var held := _guns(p)
 	return {"id": str(p.get("id", "")).left(24), "name": Net.clean_name(str(p.get("name", ""))),
 		"hp": _int(p, "hp", 0, 200, 100), "guns": held[0], "mags": held[1],
-		"bag": _bag(p.bag) if p.get("bag") is Array else _old_bag(p), "pack": _int(p, "pack", 0, 3, 0), "heavy": p.get("heavy") == true,
+		"bag": _bag(p.bag) if p.get("bag") is Array else _old_bag(p), "pack": _int(p, "pack", 0, 3, 0), "heavy": p.get("heavy") == true, "suit": p.get("suit") == true,
 		"kills": _int(p, "kills", 0, 60000, 0), "saves": _int(p, "saves", 0, 9999, 0), "downs": _int(p, "downs", 0, 9999, 0), "score": _int(p, "score", 0, 99999, 0),
 		"pc": _int(p, "pc", 0, 99999, 0), "vest": _int(p, "vest", 0, Tuning.VEST_HEAVY, 0),
 		"core": p.get("core") == true}

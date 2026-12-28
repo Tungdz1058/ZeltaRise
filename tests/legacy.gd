@@ -181,7 +181,7 @@ func _safe() -> void:
 		ok(l.rp == was + Tuning.RP_SPARE, "Két tầng %d: đã đủ bản vẽ thì cho RP" % f)
 	l.prints.fill(0)
 	var times := 0
-	while l.found() < Legacy.PRINTS and times < 20:
+	while l.found() < Legacy.PRINTS - 1 and times < 20:  # bản vẽ súng phun lửa chỉ có ở khu vực 2
 		l.crack(times % 4 + 1, 0)
 		times += 1
 	ok(times == 8, "Hai lần đi hết khu vực là đủ bản vẽ từ két (%d két)" % times)

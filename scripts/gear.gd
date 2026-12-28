@@ -19,7 +19,7 @@ static func _no(p: Sim.P, why: String) -> void:
 
 ## Những gì máy khách cần biết về túi của một người.
 static func describe(p: Sim.P) -> Dictionary:
-	return {"guns": p.guns.duplicate(), "mags": p.mags.duplicate(), "gv": p.gv, "loads": p.loads, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "packs": p.packs}
+	return {"guns": p.guns.duplicate(), "mags": p.mags.duplicate(), "gv": p.gv, "loads": p.loads, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "packs": p.packs, "suit": p.suit}
 
 static func step(s: Sim) -> void:
 	for p in s.ps:
@@ -33,13 +33,13 @@ static func loaded(p: Sim.P, g: int, n: int) -> void:
 	p.loads += 1
 	p.stir = true
 	if g in p.guns:
-		p.bag[Items.AMMO + g] = maxi(0, p.bag[Items.AMMO + g] - clampi(n, 0, Tuning.G_MAG[g]))
+		p.bag[Items.ammo(g)] = maxi(0, p.bag[Items.ammo(g)] - clampi(n, 0, Tuning.G_MAG[g]))
 
 ## Bù đạn khi qua tầng.
 static func refill(p: Sim.P) -> void:
 	for g: int in p.guns:
 		if g >= 0:
-			give(p, Items.AMMO + g, ceili(Tuning.G_RESERVE[g] * Tuning.REFILL) - p.bag[Items.AMMO + g])
+			give(p, Items.ammo(g), ceili(Tuning.G_RESERVE[g] * Tuning.REFILL) - p.bag[Items.ammo(g)])
 
 ## Nhặt hộp đạn: khẩu đang cầm được nhiều hơn khẩu còn lại.
 static func ammo_box(p: Sim.P) -> int:
@@ -47,32 +47,32 @@ static func ammo_box(p: Sim.P) -> int:
 	for k in 2:
 		var g: int = p.guns[k]
 		if g >= 0:
-			var n := give(p, Items.AMMO + g, ceili(Tuning.G_BOX[g] * (1.0 if k == p.gi else Tuning.G_BOX_SIDE)))
+			var n := give(p, Items.ammo(g), ceili(Tuning.G_BOX[g] * (1.0 if k == p.gi else Tuning.G_BOX_SIDE)))
 			got = n if k == p.gi or got == 0 else got
 	return got
 
 static func low(p: Sim.P) -> bool:
 	for k in 2:
 		var g: int = p.guns[k]
-		if g >= 0 and p.mags[k] + p.bag[Items.AMMO + g] > Tuning.G_MAG[g] * 0.8:
+		if g >= 0 and p.mags[k] + p.bag[Items.ammo(g)] > Tuning.G_MAG[g] * 0.8:
 			return false
 	return true
 
 static func _unload(p: Sim.P, k: int) -> void:
 	if p.guns[k] >= 0:
-		give(p, Items.AMMO + p.guns[k], p.mags[k])
+		give(p, Items.ammo(p.guns[k]), p.mags[k])
 	p.mags[k] = 0
 
 ## Ở phòng nghỉ thì khẩu mới cầm lên được nạp luôn.
 static func _load(s: Sim, p: Sim.P, k: int) -> void:
 	var g: int = p.guns[k]
 	if g >= 0 and s.phase != Sim.PLAY:
-		var n := mini(Tuning.G_MAG[g] - p.mags[k], p.bag[Items.AMMO + g])
-		p.bag[Items.AMMO + g] -= n
+		var n := mini(Tuning.G_MAG[g] - p.mags[k], p.bag[Items.ammo(g)])
+		p.bag[Items.ammo(g)] -= n
 		p.mags[k] += n
 
 static func hold(s: Sim, p: Sim.P, k: int, i: int) -> void:
-	var g := i - Items.GUN
+	var g := Items.gun_of(i)
 	if g < 0 or p.bag[i] < 1:
 		return
 	if g == p.guns[1 - k]:
@@ -81,12 +81,12 @@ static func hold(s: Sim, p: Sim.P, k: int, i: int) -> void:
 	if g == old:
 		return
 	p.bag[i] -= 1
-	if old >= 0 and Items.room(p.bag, Items.GUN + old, 1, cap(p)) < 1:
+	if old >= 0 and Items.room(p.bag, Items.gun(old), 1, cap(p)) < 1:
 		p.bag[i] += 1
 		return _no(p, "Túi không còn chỗ cho khẩu vừa thay ra")
 	_unload(p, k)
 	if old >= 0:
-		p.bag[Items.GUN + old] += 1
+		p.bag[Items.gun(old)] += 1
 	p.guns[k] = g
 	_load(s, p, k)
 	p.gv += 1
@@ -95,7 +95,7 @@ static func hold(s: Sim, p: Sim.P, k: int, i: int) -> void:
 static func unhold(p: Sim.P, k: int) -> void:
 	if p.guns[k] < 0 or p.guns[1 - k] < 0:
 		return _no(p, "Phải giữ lại ít nhất một khẩu súng")
-	var i: int = Items.GUN + p.guns[k]
+	var i: int = Items.gun(p.guns[k])
 	if p.bag[i] >= 1 or Items.room(p.bag, i, 1, cap(p)) < 1:
 		return _no(p, "Túi không còn chỗ")
 	_unload(p, k)
@@ -141,10 +141,10 @@ static func act(s: Sim, p: Sim.P, op: int, i: int) -> void:
 				s.bank.dirty = true
 		Items.BREAK:
 			var m := Items.scraps(i, p.chr)
-			if s.phase == Sim.REST and m[0] + m[1] + m[2] > 0:
+			if s.phase == Sim.REST and m.max() > 0:
 				p.bag[i] -= 1
-				for k in 3:
-					give(p, k, m[k])
+				for k in m.size():
+					give(p, Items.mats()[k], m[k])
 				p.stir = true
 		Items.SELL:
 			var c := Items.price(i)
@@ -166,32 +166,37 @@ static func act(s: Sim, p: Sim.P, op: int, i: int) -> void:
 				Net.send_event(["gift", p.slot, q.slot, i, n])
 
 static func craft(s: Sim, p: Sim.P, r: int) -> void:
-	if s.phase != Sim.REST or p.state != Sim.NORMAL or r < 0 or r > 11 or (r == 11 and p.pack >= 3):
+	if s.phase != Sim.REST or p.state != Sim.NORMAL or r < 0 or r >= Items.recipes() or (r == 11 and p.pack >= 3):
 		return
 	if not Net.legacy.knows(r, p.pack):
 		return _no(p, "Chưa có bản vẽ này")
 	var c := Items.cost(r, p.chr, p.pack)
-	if p.pc < c[0] or p.bag[0] < c[1] or p.bag[1] < c[2] or p.bag[2] < c[3]:
+	var mats := Items.mats()
+	if p.pc < c[0] or range(mats.size()).any(func(k: int) -> bool: return p.bag[mats[k]] < c[k + 1]):
+		return
+	if r == 15 and p.suit:
 		return
 	if r == 10 and p.heavy and p.vest >= Tuning.VEST_HEAVY:
 		return
 	var old := p.bag.duplicate()
-	for k in 3:
-		p.bag[k] -= c[k + 1]
+	for k in mats.size():
+		p.bag[mats[k]] -= c[k + 1]
 	var ok := true
-	if r < 4:
-		ok = _new_gun(s, p, r)
-	elif r < 8:
+	if r < 4 or r == 12:
+		ok = _new_gun(s, p, r if r < 4 else Items.FLAME)
+	elif r < 8 or r == 13:
 		if p.packs >= Tuning.AMMO_PACKS:
 			p.bag = old
 			return _no(p, "Mỗi phòng nghỉ chỉ chế được %d gói đạn" % Tuning.AMMO_PACKS)
-		ok = give(p, r - 4 + Items.AMMO, Tuning.AMMO_CRAFT[r - 4]) > 0
+		ok = give(p, Items.made(r), Tuning.AMMO_CRAFT[r - 4 if r < 8 else 4]) > 0
 		p.packs += 1 if ok else 0
-	elif r < 10:
-		ok = give(p, r - 8 + Items.SPIKE, 1) > 0
+	elif r < 10 or r == 14:
+		ok = give(p, Items.made(r), 1) > 0
 	elif r == 10:
 		p.heavy = true
 		p.vest = Tuning.VEST_HEAVY
+	elif r == 15:
+		p.suit = true
 	else:
 		p.pack += 1
 	if not ok:
@@ -208,13 +213,13 @@ static func _new_gun(s: Sim, p: Sim.P, g: int) -> bool:
 		return false
 	var k := p.guns.find(-1)
 	if k < 0:
-		if give(p, Items.GUN + g, 1) < 1:
+		if give(p, Items.gun(g), 1) < 1:
 			return false
 	else:
 		p.guns[k] = g
 		p.mags[k] = Tuning.G_MAG[g]
 		p.gv += 1
-	give(p, Items.AMMO + g, Tuning.G_BOX[g])
+	give(p, Items.ammo(g), Tuning.G_BOX[g])
 	return true
 
 # ---------- Trong trận ----------
@@ -251,8 +256,10 @@ static func open(s: Sim, p: Sim.P) -> void:
 ## Loại nguyên liệu ngẫu nhiên, dưới dạng mã đồ rơi.
 static func pick() -> int:
 	var r := randf()
-	for k in 2:
-		r -= Tuning.LOOT_MIX[k]
+	var mats := Items.mats()
+	var mix := Tuning.LOOT_MIX2 if Items.reg else Tuning.LOOT_MIX
+	for k in mats.size() - 1:
+		r -= mix[k]
 		if r < 0.0:
-			return Sim.D_MAT + k
-	return Sim.D_MAT + 2
+			return Items.pile_of(mats[k])
+	return Items.pile_of(mats[-1])

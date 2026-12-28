@@ -15,7 +15,7 @@ var _red_t := -1.0         # Kẻ Bọc Giáp đỏ đã ra bao lâu
 var _wave_t := 0.0
 
 func say(id: String, wait := 0.0) -> void:
-	if said.has(id):
+	if id == "" or said.has(id):
 		return
 	if wait > 0.0:
 		if not _later.any(func(x: Array) -> bool: return x[1] == id):
@@ -35,6 +35,11 @@ func again(id: String, wait := 0.0) -> void:
 		say(id, wait)
 
 func enter(s: Sim) -> void:
+	if s.reg:
+		if s.phase == Sim.PLAY:
+			var one := s.online() < 2
+			chain({6: ["2T1-01", "2T1-02"], 7: ["2T2-01"], 8: ["2T3-01"], 9: ["2T4-01", "2T4-03" if one else "2T4-02"]}.get(s.round_no, []), 1.2)
+		return
 	if s.phase == Sim.PLAY:  # Mister V đã nói trong cảnh mở tầng, lúc đó trận còn đứng yên
 		chain({1: ["T1-01", "T1-02"], 2: ["T2-01"], 3: ["T3-01"], 4: ["T4-01"]}.get(s.round_no, []), 1.2)
 
@@ -55,6 +60,8 @@ func step(s: Sim, dt: float) -> void:
 		return
 	if s.safe_k > 0.0 and s.safe_k < 1.0:
 		say("CV-08")
+	if s.reg:
+		return _swamp(s)
 	match s.round_no:
 		1:
 			_depot(s, dt)
@@ -116,8 +123,150 @@ func _boss(s: Sim) -> void:
 	if s.boss and s.boss.hp < s.boss.hp_max * 0.2:
 		say("T5-14")
 
-## Mọi sự kiện của trận đấu đều đi qua đây trên máy host.
+# ---------- Khu vực 2 ----------
+func _swamp(s: Sim) -> void:
+	if s.job == null or s.job.plain:
+		return
+	var m: Marsh = s.job
+	for z in s.zs:
+		if z.kind == 2:
+			say("2T1-13")
+		elif z.kind == 7 and s.round_no > 6:
+			chain(["2T2-11", "2T2-12"])
+	if s.ps.any(func(p: Sim.P) -> bool: return p.tox >= 0.98):
+		once("2CG-01", 0.2)
+	match s.round_no:
+		6:
+			if clock > 15.0 and m.here < 0 and m.filters == 0:
+				say("2T1-03")
+			if m.stage == Marsh.PURGE and m.left <= 10.0:
+				say("2T1-17")
+		7:
+			if s.gen.hp < s.gen.hp_max * 0.92:
+				say("2T2-04")
+			if s.gen.hp < s.gen.hp_max * 0.3:
+				say("2T2-05")
+		8:
+			if clock > 15.0:
+				say("2T3-05")
+			for i in 3:
+				if m.nest[i] > 1.0 and m.heat[i] <= 0.0:
+					say("2T3-08")
+		9:
+			if clock > 15.0:
+				say("2T4-04")
+			if m._hint_t > Tuning.PYLON_HINT:
+				say("2T4-08")
+			if s.online() >= Tuning.HAND_BOTH:
+				for i in 3:
+					if m.tasks[i] == Marsh.HAND and not m.lit[i] and s.ps.any(func(p: Sim.P) -> bool: return m.pylon(s, p) == i):
+						say("2T4-05")
+
+func _hear2(s: Sim, e: Array) -> void:
+	var one := s.online() < 2
+	match e[0]:
+		"case":
+			match e[2]:
+				Marsh.BURST:
+					chain(["2T1-04"] if one else ["2T1-04", "2T1-05"], 0.5)
+				Marsh.SHUT:
+					say("2T1-07" if one else "2T1-06", 0.5)
+				Marsh.LEAK:
+					say("2T1-09" if one else "2T1-08", 0.5)
+				Marsh.ROOT:
+					say("2T1-11" if one else "2T1-10", 0.5)
+		"part":
+			if s.round_no == 6 and e[2] == 1:
+				say("2T1-12", 0.3)
+		"purge":
+			say("2T1-15", 0.6)
+		"clog":
+			say("2T1-16")
+		"kill":
+			if s.reg and e[4] == -1 and s.haz and s.haz.clouds.size() > 0 and s.haz.clouds[-1][5] == Hazard.SPORE and s._to_player(e[2]) < Tuning.SPORE_RADIUS:
+				say("2T1-14", 0.3)
+		"leak":
+			once("2CG-08", 0.0)
+		"tide":
+			if not e[1]:
+				say("2T2-02" if s.online() >= Tuning.WHEEL_BOTH else "2T2-03", 0.6)
+			elif s.job is Marsh and s.job.gate_open:
+				say("2T2-07", 0.5)
+			elif e[3] > 1 or said.has("2T2-02") or said.has("2T2-03"):
+				say("2T2-08", 0.5)
+		"tidewarn":
+			say("2T2-06")
+		"hatch":
+			if s.round_no == 7 and e[1] > 0:
+				say("2T2-09" if e[1] == 1 else "2T2-10", 0.5)
+		"lurk":
+			say("2T3-02")
+		"pin":
+			say("2T3-04" if one else "2T3-03")
+		"take":
+			if e[3] == 5 and s.round_no == 8 and not one:
+				say("2T3-06")
+			elif e[3] == 2 and s.phase == Sim.REST:
+				say("P3-07", 0.8)
+		"nestcry":
+			say("2T3-07", 0.4)
+		"nestdead":
+			say("2T3-09" if e[2] == 1 else "2T3-10" if e[2] == Tuning.NESTS else "", 0.5)
+		"elite":
+			chain(["2T3-11", "2T3-12"] if s.round_no == 8 else ["2T4-11", "2T4-12"], 0.8)
+		"elie":
+			chain(["2T3-13", "2T3-14"])
+		"eback":
+			say("2T3-15", 0.3)
+		"edead":
+			say("2T3-16", 0.6)
+		"online":
+			if s.job is Marsh and s.job.lights() < Tuning.PYLONS:
+				say("2T4-06" if s.job.lights() == 1 else "2T4-07", 0.4)
+		"clearair":
+			say("2T4-10", 0.5)
+		"mend":
+			once("2CG-02", 0.0)
+		"print":
+			if e[1] == Legacy.FLAMER:
+				say("2CG-03", 1.0)
+		"flame":
+			if s.ps.any(func(p: Sim.P) -> bool: return p.pos.distance_to(e[1]) < e[2]):
+				once("2CG-09", 0.0)
+		"revive":
+			var p := s.get_p(e[1])
+			var by := s.get_p(e[2])
+			var pair := {Vector2i(Skills.FORT, Skills.BUCKER): "2CG-04", Vector2i(Skills.BUCKER, Skills.FORT): "2CG-05", Vector2i(Skills.KENZA, Skills.RENNA): "2CG-06", Vector2i(Skills.RENNA, Skills.KENZA): "2CG-07"}
+			if p != by and pair.has(Vector2i(by.chr, p.chr)):
+				again(pair[Vector2i(by.chr, p.chr)])
+			elif p != by:
+				again("CG-%02d" % (5 + by.chr))
+				again("CG-%02d" % (9 + p.chr), 2.4)
+		"found", "hype", "down", "phoenix":
+			if e[0] == "down" and s.round_no == 9 and s.drops.values().any(func(d: Array) -> bool: return d[0] == 5):
+				say("2T4-09", 0.4)
+			return _hear1(s, e)
+		"phase":
+			_later.clear()
+			match e[1]:
+				Sim.CLEAR:
+					if s.drops.values().any(func(d: Array) -> bool: return d[0] == Sim.D_SAFE):
+						say("CG-19", 0.6)
+					if s.round_no in [6, 8]:
+						say("2CV-06" if s.round_no == 6 else "2CV-07", 2.0)
+				Sim.LOST:
+					say("2CV-09")
+				Sim.WIPE:
+					say("2CV-08")
+
 func hear(s: Sim, e: Array) -> void:
+	if s.reg:
+		_hear2(s, e)
+	else:
+		_hear1(s, e)
+
+## Mọi sự kiện của trận đấu đều đi qua đây trên máy host.
+func _hear1(s: Sim, e: Array) -> void:
 	var one := s.online() < 2
 	match e[0]:
 		"switch":

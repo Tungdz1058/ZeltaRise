@@ -1,5 +1,35 @@
 # Nhật ký thay đổi
 
+## 1.2 (2026-12-28): Khu vực 2, Đầm Lầy Độc (bản chơi thử, chưa có trận Boss)
+
+### Thêm
+- **Bốn phòng mới**, đi qua cửa lớn thay cho thang máy, giữa các phòng vẫn có phòng nghỉ:
+  - **Trạm kiểm soát:** lấy 3 bình lọc, mỗi tủ một sự cố ngẫu nhiên (vỡ ống, sập cửa, bình rò, rễ bào tử), rồi giữ máy lọc 40 giây.
+  - **Hồ nước độc:** nước cạn thì quay bánh xe mở cổng và bảo vệ thuyền, nước lên thì thuyền trôi qua.
+  - **Đầm lầy:** vác thùng dầu đốt 3 ổ sinh sản giữa bùn.
+  - **Trạm nghiên cứu:** một người mang đèn lọc khí dẫn cả đội đi trong khói dày, tìm 3 trụ điện theo tiếng rè.
+- **Cảnh The Mireborn xuất hiện** ở phòng 5. Bản này dừng ở đó.
+- **Thanh nhiễm độc** dưới thanh máu, khí độc rò ngẫu nhiên có báo trước 2 giây, bùn làm đi chậm, nước dâng.
+- **Lửa:** thùng dầu bắn nổ được, lựu đạn lửa, súng phun lửa. Đốt được khí độc, chất nhầy và ổ. Người chơi cũng bị bỏng, bằng nửa zombie.
+- **Zombie mới:** zombie thường và nhanh vẽ lại cho đầm lầy, Kẻ Mang Bào Tử, Kẻ Phun Độc, Kẻ Nhầy, Kẻ Vùi Bùn, và mini boss Kẻ Tái Sinh.
+- **Đồ mới:** Dầu đặc, Chất nhầy, Súng phun lửa (bản vẽ ở két phòng 1), nhiên liệu, Lựu đạn lửa, Áo chống độc.
+- **Truyện khu vực 2:** 18 cảnh, 15 tranh mới, 75 câu thoại trong trận. Kịch bản ở `design/1.2-kich-ban-region-2.docx`.
+- Menu có dòng **Chơi mới ở** để chọn khu vực. Hạ The Furnace Warden xong có nút **Sang khu vực 2**. Mục Cốt truyện chia theo khu vực.
+- Bài kiểm tra mới `tests/swamp.tscn`.
+
+### Sửa
+- Medkit xóa hết độc, dùng được cả khi đầy máu nhưng đang nhiễm độc nặng.
+- Nút **Chơi lại từ đầu khu vực** đưa về đầu khu vực đang chơi.
+- Mẫu vật hiếm ở khu vực 1 không ra bản vẽ súng phun lửa, vì ở đó chưa dùng được.
+
+### Xóa
+- Ở khu vực 2 không có Kẻ Vồ, Kẻ mặc giáp vụn, Kẻ Nhả Tơ, Kẻ Bọc Giáp, Hóa chất và lựu đạn thường. Khu vực 1 giữ nguyên.
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.2. File lưu và tiến trình cũ dùng tiếp được.
+- Ở menu hoặc phòng chờ, chọn **Khu vực 2: Đầm Lầy Độc** rồi bắt đầu. Bản này mở sẵn, không cần qua khu vực 1.
+- Cách qua từng phòng: xem mục Khu vực 2 trong HUONG_DAN.md.
+
 ## 1.1.3 (2026-12-28): Tầng 3 bớt khó cho đội 3 và 4 người
 
 ### Sửa

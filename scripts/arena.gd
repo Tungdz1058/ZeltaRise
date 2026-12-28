@@ -1,15 +1,21 @@
 class_name Arena
 extends Node2D
 ## Bản đồ từng tầng: dữ liệu ô, va chạm, tìm đường và phần nhìn.
-## Tầng 0 là phòng nghỉ, 1..5 là tầng chiến đấu (xem design/0.5-tang-va-boss.md).
+## Tầng 0 là phòng nghỉ, 1..5 là tầng chiến đấu của khu vực 1 (xem design/0.5-tang-va-boss.md).
+## 6..10 là năm phòng của khu vực 2, 11 là phòng nghỉ ở đó (xem design/1.2-dam-lay-doc.md).
 const W := 64
 const H := 44
 const T := 16
 enum { FLOOR, WALL, CRATE, RED, BLUE, MACHINE, BOX, VOID, POLE, FIX, BARS }  # FIX: chỗ đặt cầu dao, hộp điện, bàn...
-enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION, CAGE, HOLD, VALVE }                 # loại đồ dùng trong `spots`
-const PENS := [Color(1.08, 1.0, 0.88), Color(1.12, 1.0, 0.84), Color(0.88, 1.04, 1.06), Color.WHITE, Color(0.8, 0.88, 1.1), Color(0.95, 1.05, 0.92)]
+enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION, CAGE, HOLD, VALVE, LOCKER, CRANK, PURIFIER, WHEEL, PYLON }  # loại đồ dùng trong `spots`
+const PENS := [Color(1.08, 1.0, 0.88), Color(1.12, 1.0, 0.84), Color(0.88, 1.04, 1.06), Color.WHITE, Color(0.8, 0.88, 1.1), Color(0.95, 1.05, 0.92),
+	Color(0.86, 1.0, 0.86), Color(0.8, 0.98, 0.92), Color(0.86, 0.96, 0.78), Color(0.84, 1.0, 0.96), Color(0.7, 0.9, 0.86), Color(0.9, 1.02, 0.9)]
+const REST2 := 11
+enum { DRY, MUD, WATER }         # mặt đất ở khu vực 2: mỗi ô khô, bùn, hay lòng hồ
 const GEN_SIZE := Vector2(25, 14)
 const GEN := Vector2(512, 356)   # chân máy phát điện giữa tầng 3
+const BOAT_SIZE := Vector2(30, 17)
+const LANE := 22                 # phòng 2: hàng ô thuyền đi
 
 var floor_no := 3
 var grid := PackedByteArray()
@@ -20,6 +26,16 @@ var belt := PackedInt32Array()  # băng chuyền: -1 sang trái, 1 sang phải
 var boxes: Array = []           # container: [ô x, ô y, màu]
 var spots: Array = []           # đồ dùng được: [loại, vị trí]
 var has_gen := false
+var gen_at := GEN                # ở phòng 2 là con thuyền, và nó di chuyển
+var mire := PackedByteArray()
+var flood := false               # phòng 2: nước đang lên
+var hatches: Array = []          # cửa sập, cổng cống: [các ô, đang đóng]
+var docks: Array[float] = []     # phòng 2: thuyền dừng ở những chỗ nào
+var nests: Array[Vector2] = []   # phòng 3
+var barrels: Array[Vector2] = [] # thùng dầu bắn nổ được
+var kegs: Array[Vector2] = []    # phòng 3: chỗ lấy thùng dầu để vác
+var rooms: Array[Rect2i] = []
+var murk := false                # phòng 4: khói dày
 var belt_dir := 1               # băng chuyền đang chạy xuôi hay ngược
 var press := Vector2.ZERO       # tầng 2: máy dập lớn
 var stamps: Array[Vector2] = [] # tầng 2: máy dập nhỏ trên băng chuyền
@@ -48,7 +64,8 @@ func _init(no := 3) -> void:
 	solid.resize(W * H)
 	big.resize(W * H)
 	belt.resize(W * H)
-	[_rest, _depot, _line, _engine, _cellar, _yard][no].call()
+	mire.resize(W * H)
+	[_rest, _depot, _line, _engine, _cellar, _yard, _checkpoint, _lake, _bog, _station, _deep, _rest2][no].call()
 	_finish()
 	_nb = _links(solid)
 	if zone != Vector2.ZERO:
@@ -128,6 +145,7 @@ func _rect(x: int, y: int, w: int, h: int, v: int) -> void:
 			grid[j * W + i] = v
 
 func _room(x: int, y: int, w: int, h: int, doors: Array) -> void:
+	rooms.append(Rect2i(x, y, w, h))
 	_rect(x, y, w, 1, WALL)
 	_rect(x, y + h - 1, w, 1, WALL)
 	_rect(x, y, 1, h, WALL)
@@ -287,6 +305,149 @@ func _yard() -> void:  # Trạm biến áp: sân Boss
 	for l: Array in [[46.5, 12], [18, 30], [32.5, 22.5]]:
 		_lamp(l[0], l[1], 0.4)
 
+# ---------- Khu vực 2: Đầm Lầy Độc ----------
+## Cửa lớn luôn nằm ở vách trên: bên trái là lối vừa vào, bên phải là lối đi tiếp.
+func _doors(a: int, b: int, y: int) -> void:
+	_lifts(Vector2i(a, y), Vector2i(b, y))
+
+func _rest2() -> void:
+	_rect(20, 14, 24, 15, FLOOR)
+	_doors(22, 38, 14)
+	_spot(CRAFT, 28, 15)
+	_spot(UPGRADE, 35, 15)
+	_put([[20, 14, CRATE], [43, 14, MACHINE], [20, 28, CRATE], [21, 28, BLUE], [43, 28, RED], [42, 28, CRATE], [31, 28, CRATE], [43, 21, CRATE], [20, 21, MACHINE]])
+	_blot(24.0, 26.5, 2.6, 1.6, MUD)
+	_blot(40.5, 25.0, 2.2, 1.4, MUD)
+	supply = Vector2(32, 23) * T
+	_lamp(28.5, 16, 0.6)
+	_lamp(35.5, 16, 0.6)
+	_lamp(32, 25, 0.5, Color("c8ffb0"))
+	_lamp(40, 15.5, 0.5, Color("8dffcf"), 1.0)
+
+func _checkpoint() -> void:  # Trạm kiểm soát: ba nhà kho nhỏ, mỗi nhà một cửa, máy lọc cạnh cửa ra
+	_rect(3, 4, 58, 36, FLOOR)
+	_doors(5, 55, 4)
+	for r: Array in [[14, 6, 13, 10, 18, 15, 20, 7, 16, 18], [8, 28, 13, 10, 13, 28, 14, 36, 11, 25], [37, 28, 13, 10, 42, 28, 43, 36, 46, 25]]:
+		_room(r[0], r[1], r[2], r[3], [[r[4], r[5], 3, 1]])
+		_hatch([Vector2i(r[4], r[5]), Vector2i(r[4] + 1, r[5]), Vector2i(r[4] + 2, r[5])])
+		_spot(LOCKER, r[6], r[7])
+		_spot(CRANK, r[8], r[9])
+	_spot(PURIFIER, 49, 13)
+	for b: Array in [[32, 8, 1], [38, 12, 0], [27, 22, 0], [34, 20, 1], [52, 21, 0], [27, 34, 1], [53, 34, 0], [4, 22, 1]]:
+		_box(b[0], b[1], b[2])
+	_put([[31, 14, CRATE], [32, 14, CRATE], [44, 7, MACHINE], [45, 7, MACHINE], [22, 24, CRATE], [6, 13, CRATE], [6, 14, BLUE], [57, 26, CRATE], [58, 26, CRATE], [31, 30, CRATE], [24, 38, MACHINE], [25, 38, MACHINE], [40, 23, BLUE], [16, 21, MACHINE], [17, 21, MACHINE],
+		[24, 8, CRATE], [16, 13, CRATE], [10, 34, CRATE], [18, 31, BLUE], [47, 31, CRATE], [39, 35, CRATE]])
+	for m: Array in [[10.0, 18.0, 3.4, 2.2], [30.0, 26.5, 4.2, 2.0], [45.0, 21.0, 3.6, 2.2], [56.0, 31.0, 3.0, 2.4], [33.0, 37.0, 3.4, 1.8]]:
+		_blot(m[0], m[1], m[2], m[3], MUD)
+	for b: Array in [[24, 19], [36, 25], [50, 27], [29, 11], [42, 16], [24, 31]]:
+		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
+	_gate([[29, 5], [59, 16], [3, 27], [22, 39], [34, 39], [58, 38], [3, 17], [40, 5], [52, 39], [31, 18]])
+	supply = Vector2(34, 23.6) * T
+	for l: Array in [[20, 11], [14, 33], [43, 33], [34, 16], [50, 19], [24, 25], [56, 34], [7, 8]]:
+		_lamp(l[0], l[1], 0.42, Color("d8ffb0"))
+	_lamp(49.5, 14, 0.5, Color("8dffcf"), 0.9)
+
+func _lake() -> void:  # Hồ nước độc: thuyền đi giữa hồ, ba con đập chắn ngang
+	_rect(3, 4, 58, 36, FLOOR)
+	_doors(5, 55, 4)
+	for y in range(11, 34):
+		for x in range(3, 61):
+			mire[y * W + x] = WATER
+	has_gen = true
+	docks = [9.0 * T, 18.5 * T, 32.5 * T, 46.5 * T, 56.5 * T]
+	gen_at = Vector2(docks[0], (LANE + 0.5) * T)
+	for x: int in [22, 36, 50]:  # đập: tường suốt chiều ngang hồ, cổng ở giữa, hai đầu bờ đi vòng được
+		_rect(x, 11, 2, 23, WALL)
+		var list := []
+		for y in range(LANE - 2, LANE + 3):
+			for i in 2:
+				list.append(Vector2i(x + i, y))
+		_hatch(list, true)
+		for y: int in [16, 28]:
+			for j in range(y - 2, y + 3):
+				for i in range(x - 4, x):
+					mire[j * W + i] = DRY
+			_spot(WHEEL, x - 1, y)
+	for p: Array in [[5, 14], [5, 28], [13, 18], [12, 26], [27, 13], [27, 29], [29, 19], [29, 25], [41, 13], [41, 29], [43, 19], [43, 25], [55, 14], [55, 28]]:  # bệ đá: chỗ đứng lúc nước lên
+		for j in 3:
+			for i in 4:
+				mire[(p[1] + j) * W + p[0] + i] = DRY
+	_put([[14, 6, CRATE], [15, 6, CRATE], [26, 6, MACHINE], [27, 6, MACHINE], [40, 7, CRATE], [48, 6, CRATE], [10, 37, CRATE], [11, 37, BLUE], [24, 37, MACHINE], [25, 37, MACHINE], [38, 37, CRATE], [52, 37, CRATE], [53, 37, CRATE]])
+	for b: Array in [[17, 35], [31, 7], [32, 36], [45, 8], [46, 36], [13, 9], [57, 35]]:
+		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
+	_gate([[20, 5], [34, 5], [46, 5], [8, 38], [20, 38], [34, 38], [48, 38], [58, 38], [3, 34], [59, 9]])
+	supply = Vector2(31.5, 8.5) * T
+	for l: Array in [[10, 8], [24, 8], [38, 8], [52, 8], [10, 36], [24, 36], [38, 36], [52, 36]]:
+		_lamp(l[0], l[1], 0.42, Color("c8ffd8"))
+	for x: int in [21, 35, 49]:
+		_lamp(x, 16.5, 0.3, Color("ffcf5a"), 0.6)
+		_lamp(x, 28.5, 0.3, Color("ffcf5a"), 0.6)
+
+func _bog() -> void:  # Đầm lầy: bùn khắp nơi, ổ nằm trên ba gò xa nhau
+	_rect(3, 4, 58, 36, FLOOR)
+	_doors(5, 55, 4)
+	for y in range(4, 40):
+		for x in range(3, 61):
+			mire[y * W + x] = MUD
+	for g: Array in [[7, 6, 5.5, 3.4], [57, 6, 5.0, 3.4], [32, 21, 7.5, 4.2], [11, 31, 6.4, 5.0], [35, 36, 6.8, 4.0], [52, 26, 6.4, 5.2], [20, 17, 3.6, 2.4], [44, 14, 3.8, 2.6], [22, 25, 2.8, 2.0], [43, 31, 2.8, 2.0], [31, 8, 5.0, 2.8]]:
+		_blot(g[0], g[1], g[2], g[3], DRY)
+	for v: Array in [[9.5, 32], [36.5, 37], [53.5, 26]]:
+		nests.append(Vector2(v[0], v[1]) * T)
+	for t: Array in [[15, 9], [25, 12], [38, 6], [48, 19], [17, 22], [27, 30], [46, 36], [5, 22], [58, 16], [24, 37], [40, 25], [6, 14], [50, 9]]:  # gốc cây chết
+		_put([[t[0], t[1], CRATE]])
+	_put([[29, 18, MACHINE], [35, 18, MACHINE], [30, 24, CRATE]])
+	kegs = [Vector2(28.5, 20.5) * T, Vector2(36.5, 21.5) * T]
+	for b: Array in [[13, 28], [6, 34], [32, 34], [40, 38], [49, 24], [56, 29], [20, 16], [44, 13], [31, 9]]:
+		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
+	_gate([[13, 35], [33, 39], [57, 22], [3, 26], [22, 5], [40, 5], [59, 34], [18, 38], [59, 11], [3, 18], [48, 39]])
+	supply = Vector2(32.5, 22.5) * T
+	for l: Array in [[8, 8], [57, 7], [32, 21], [11, 31], [35, 36], [52, 26], [31, 8]]:
+		_lamp(l[0], l[1], 0.42, Color("ffd9a0"))
+
+func _station() -> void:  # Trạm nghiên cứu: khói dày, sáu trụ điện nhưng chỉ ba trụ còn sửa được
+	murk = true
+	_rect(3, 4, 58, 36, FLOOR)
+	_doors(5, 55, 4)
+	_room(16, 4, 15, 13, [[22, 16, 4, 1], [16, 8, 1, 4], [30, 9, 1, 4]])
+	_room(36, 4, 15, 13, [[41, 16, 4, 1], [36, 9, 1, 4], [50, 8, 1, 4]])
+	_room(8, 24, 15, 13, [[13, 24, 4, 1], [22, 29, 1, 4], [8, 30, 1, 4]])
+	_room(29, 26, 13, 11, [[33, 26, 4, 1], [29, 30, 1, 4], [41, 30, 1, 4]])
+	_room(47, 23, 12, 14, [[51, 23, 4, 1], [47, 29, 1, 4]])
+	for p: Array in [[23, 7], [44, 7], [15, 33], [35, 33], [53, 33], [33, 19]]:
+		_spot(PYLON, p[0], p[1])
+	_put([[19, 13, MACHINE], [20, 13, MACHINE], [27, 6, CRATE], [39, 13, MACHINE], [40, 13, MACHINE], [48, 6, CRATE], [11, 27, MACHINE], [12, 27, MACHINE], [19, 35, CRATE], [31, 28, CRATE], [39, 35, MACHINE], [49, 26, MACHINE], [50, 26, MACHINE], [57, 35, CRATE],
+		[8, 14, CRATE], [9, 14, CRATE], [26, 21, MACHINE], [27, 21, MACHINE], [43, 21, CRATE], [5, 21, BLUE], [58, 19, CRATE], [25, 38, CRATE], [44, 38, CRATE]])
+	for m: Array in [[6.0, 18.0, 3.0, 2.4], [38.0, 21.0, 3.4, 1.8], [26.0, 33.0, 2.4, 3.2], [55.0, 18.0, 3.0, 2.0], [44.0, 31.0, 1.8, 3.0]]:
+		_blot(m[0], m[1], m[2], m[3], MUD)
+	for b: Array in [[13, 19], [29, 19], [46, 19], [25, 27], [44, 27], [5, 29]]:
+		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
+	_gate([[3, 23], [59, 21], [32, 39], [18, 39], [48, 39], [33, 5], [59, 38], [3, 38], [24, 18], [43, 18]])
+	supply = Vector2(33.5, 23.2) * T
+	for l: Array in [[7, 7], [23, 11], [43, 11], [15, 30], [35, 31], [53, 30], [57, 7]]:
+		_lamp(l[0], l[1], 0.42, Color("b8ffe0"))
+
+func _deep() -> void:  # Hồ Số Năm: sân thép giữa hồ ngầm, bản 1.2 chỉ có cảnh Boss xuất hiện
+	_rect(4, 4, 56, 36, FLOOR)
+	for y in range(4, 40):
+		for x in range(4, 60):
+			mire[y * W + x] = WATER
+	flood = true
+	for y in range(19, 31):
+		for x in range(20, 44):
+			mire[y * W + x] = DRY
+	for y in range(31, 40):
+		for x in range(29, 35):
+			mire[y * W + x] = DRY
+	_lifts(Vector2i(30, 36), Vector2i(30, 36))
+	starts.clear()
+	for x: float in [492, 511, 530, 549]:
+		starts.append(Vector2(x - 8, 442 if starts.size() % 2 else 434))
+	boss_at = Vector2(32, 15) * T
+	supply = Vector2(32, 25) * T
+	_gate([[22, 20], [40, 20]])
+	for l: Array in [[21, 20], [43, 20], [21, 30], [43, 30], [32, 25]]:
+		_lamp(l[0], l[1], 0.5, Color("8dffcf"), 1.2)
+
 func spots_of(kind: int) -> Array[Vector2]:
 	var o: Array[Vector2] = []
 	for s: Array in spots:
@@ -351,11 +512,11 @@ func slide(p: Vector2, d: Vector2, r: float) -> Vector2:
 func gen_dist(p: Vector2) -> float:
 	if not has_gen:
 		return 99.0
-	return ((p - GEN) / GEN_SIZE).length()
+	return ((p - gen_at) / (BOAT_SIZE if docks.size() > 0 else GEN_SIZE)).length()
 
 func _around_gen(p: Vector2, d: Vector2) -> Vector2:
 	var k := gen_dist(p)
-	if k >= 1.0:
+	if k >= 1.0 or docks.size() > 0:  # thuyền thì bước lên được
 		return p
 	var out := (p - GEN) / GEN_SIZE
 	out = out.normalized() if k > 0.01 else Vector2.DOWN
@@ -366,6 +527,41 @@ func _around_gen(p: Vector2, d: Vector2) -> Vector2:
 ## Băng chuyền đẩy gì đang đứng trên nó.
 func push(p: Vector2) -> Vector2:
 	return Vector2(belt[cell(p)] * belt_dir * Tuning.BELT_SPEED, 0.0)
+
+## Đóng hoặc mở một cửa sập, cổng cống.
+func hatch(k: int, shut: bool) -> void:
+	if hatches[k][1] == shut:
+		return
+	hatches[k][1] = shut
+	for c: int in hatches[k][0]:
+		grid[c] = BARS if shut else FLOOR
+		solid[c] = 1 if shut else 0
+	_nb = _links(solid)
+
+func _hatch(list: Array, shut := false) -> void:
+	hatches.append([list.map(func(p: Vector2i) -> int: return p.y * W + p.x), shut])
+	for c: int in hatches[-1][0]:
+		grid[c] = BARS if shut else FLOOR
+
+## Đang đứng trên bùn hay dưới nước. Trên thuyền thì không tính.
+func ground(p: Vector2) -> int:
+	var m := mire[cell(p)]
+	return DRY if m == WATER and gen_dist(p) < 1.0 else m
+
+## Đi chậm lại bao nhiêu ở chỗ này.
+func drag(p: Vector2, chr: int) -> float:
+	var g := ground(p)
+	if g == DRY:
+		return 1.0
+	return Tuning.DEEP_SPEED if g == WATER and flood else Tuning.MUD_SPEED[chr] if g == MUD else lerpf(1.0, Tuning.MUD_SPEED[chr], 0.5)
+
+## Tô mặt đất trong một hình bầu dục lượn sóng.
+func _blot(cx: float, cy: float, rx: float, ry: float, v: int) -> void:
+	for y in range(maxi(1, int(cy - ry - 2)), mini(H - 1, int(cy + ry + 3))):
+		for x in range(maxi(1, int(cx - rx - 2)), mini(W - 1, int(cx + rx + 3))):
+			var d := Vector2((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry)
+			if d.length() < 1.0 + 0.12 * sin(d.angle() * 5.0 + cx) and grid[y * W + x] == FLOOR:
+				mire[y * W + x] = v
 
 ## Mở cổng tầng hầm.
 func open_bars() -> void:
@@ -467,7 +663,8 @@ func draw_into(world: Node2D) -> void:
 		var bl := Belts.new()
 		bl.arena = self
 		add_child(bl)
-	var props: Texture2D = load("res://assets/img/props.png")
+	var two := "2" if floor_no >= 6 else ""
+	var props: Texture2D = load("res://assets/img/props%s.png" % two)
 	for i in W * H:
 		var g := grid[i]
 		if not g in [WALL, CRATE, RED, BLUE, MACHINE]:
@@ -501,8 +698,9 @@ func draw_into(world: Node2D) -> void:
 class FloorChunk extends Node2D:
 	var arena: Arena
 	var at: Vector2i
-	var tex: Texture2D = load("res://assets/img/floor.png")
+	var tex: Texture2D
 	func _draw() -> void:
+		tex = load("res://assets/img/floor2.png" if arena.floor_no >= 6 else "res://assets/img/floor.png")
 		for y in range(at.y, at.y + 11):
 			for x in range(at.x, at.x + 16):
 				var i := y * W + x

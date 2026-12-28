@@ -49,18 +49,19 @@ func _ready() -> void:
 
 func _text() -> void:
 	var src := FileAccess.get_file_as_string("res://scripts/voice.gd") + FileAccess.get_file_as_string("res://scripts/game.gd")
-	var re := RegEx.create_from_string("\"((?:T\\d|P\\d|CG|CV)-\\d\\d)\"")
+	var re := RegEx.create_from_string("\"(2?(?:T\\d|P\\d|CG|CV)-\\d\\d)\"")
 	var used := {}
 	for m in re.search_all(src):
 		used[m.get_string(1)] = true
 	for i in 5:
 		used["CV-0%d" % (i + 1)] = true
+		used["2CV-0%d" % (i + 1)] = true
 	for i in 3:
 		used["CV-%02d" % (9 + i)] = true
 	for i in 12:
 		used["CG-%02d" % (i + 1)] = true
 	ok(used.keys().all(func(k: String) -> bool: return not Talk.line(k).is_empty()), "Mã câu nào được gọi cũng có lời")
-	var idle := Lines.TALK.keys().filter(func(k: String) -> bool: return not used.has(k))
+	var idle := Lines.TALK.keys().filter(func(k: String) -> bool: return not used.has(k) and not k.begins_with("2T5"))  # 2T5 và 2KT để dành cho trận Boss khu vực 2
 	ok(idle.is_empty(), "Câu nào trong kịch bản cũng có lúc được nói %s" % [idle])
 	var words := ""
 	var late := ""
@@ -68,7 +69,7 @@ func _text() -> void:
 		for e: Array in Lines.SCENES[sc]:
 			words += e[3] + e[4]
 			late += e[3] + e[4] if sc != "MD1" else ""
-			if not e[1] in ["", "Flash", "Doc", "Back", "Carve", "Shot", "Big", "Voice", "Ông lão", "Gã buôn người", "Gã vest trắng", "Gã lính", "Bà"] and not StoryView.COL.has(e[1]):
+			if not e[1] in ["", "Flash", "Doc", "Back", "Carve", "Shot", "Big", "Voice", "Ông lão", "Gã buôn người", "Gã vest trắng", "Gã lính", "Bà", "Băng ghi âm"] and not StoryView.COL.has(e[1]):
 				ok(false, "Nhân vật lạ: %s" % e[1])
 	for k: String in Lines.TALK:
 		words += Lines.TALK[k][2]
@@ -78,7 +79,8 @@ func _text() -> void:
 	ok("3067" in words and not "2067" in words, "Mốc thời gian là năm 3067")
 	ok(Lines.TALK.values().all(func(l: Array) -> bool: return l[2].length() <= 170), "Câu trong trận vừa một khung nhỏ")
 	ok(Lines.TALK.keys().filter(func(k: String) -> bool: return k.begins_with("T")).all(func(k: String) -> bool: return Lines.TALK[k][2].length() <= 95), "Câu chỉ nhiệm vụ đủ ngắn để đọc lúc đang đánh")
-	ok(Tale.ORDER.all(func(k: String) -> bool: return Tale.NAMES.has(k) and Tale.lines(k, 15).size() > 0) and Tale.NAMES.size() == Tale.ORDER.size(), "Mục xem lại có đủ mọi cảnh")
+	var order := Tale.ORDER + Tale.ORDER2
+	ok(order.all(func(k: String) -> bool: return Tale.NAMES.has(k) and Tale.lines(k, 15).size() > 0) and Tale.NAMES.size() == order.size(), "Mục xem lại có đủ mọi cảnh")
 	ok(StoryView.BG.values().all(func(b: String) -> bool: return b == "" or ResourceLoader.exists("res://assets/story/%s.png" % b)), "Tranh nền nào được gọi cũng có")
 	ok(StoryView.BG.keys().all(func(k: String) -> bool: return Lines.SCENES[k.get_slice("-", 0)].any(func(e: Array) -> bool: return e[0] == k)), "Mốc đổi tranh nào cũng là câu có thật")
 	_boxes()

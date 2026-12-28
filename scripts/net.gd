@@ -62,12 +62,15 @@ func _load_profile() -> void:
 	my_rig = clampi(int(Dev.a.get("rig", c.get_value("me", "rig", 0))), 0, 2)
 	my_vote = clampi(int(Dev.a.get("diff", c.get_value("me", "vote", 0))), 0, 2)
 	open_all = Dev.has("open")
+	start_reg = 1 if Dev.num("reg") == 2 else 0
 	last_ip = c.get_value("me", "ip", "")
 	watched = Array(str(c.get_value("me", "watched2", "")).split(",", false))
 	token = c.get_value("me", "token", "")
 	if token.length() != 32:
 		token = Crypto.new().generate_random_bytes(16).hex_encode()
 		save_profile()
+
+var start_reg := 0         # khu vực host chọn cho lần chơi mới
 
 func save_profile() -> void:
 	var c := ConfigFile.new()
@@ -114,7 +117,10 @@ func host(alone := false, go_on := false) -> String:
 	roster = [{"name": my_name, "char": my_char, "rig": my_rig, "vote": my_vote, "peer": 1, "token": token, "id": _pid(token)}, {}, {}, {}]
 	save_profile()
 	if alone:
-		start_game(resume if go_on else {})
+		if go_on:
+			start_game(resume)
+		else:
+			start_region(start_reg)
 	else:
 		joined_lobby.emit()
 	return ""
@@ -411,15 +417,19 @@ func _set_char(s: int, c: int) -> void:
 	_push_roster()
 
 # ---------- Trận đấu ----------
-## Dựng một tầng mới. from rỗng: chơi mới từ phòng nghỉ đầu tiên. Xem Sim.setup() để biết go và keep.
+## Chơi mới từ đầu khu vực r (0 hoặc 1): tiền, súng, túi đồ về như lúc đầu, tiến trình lâu dài giữ nguyên.
+## start_game dựng một tầng mới. from rỗng: chơi mới từ phòng nghỉ đầu tiên. Xem Sim.setup() để biết go và keep.
+func start_region(r: int) -> void:
+	start_game({"next": r * Tuning.ROUNDS + 1, "new": true} if r > 0 else {})
+
 func start_game(from := {}, go := false, keep := {}) -> void:
 	if mode != HOST:
 		return
-	if from.is_empty():
+	if from.is_empty() or from.get("new") == true:  # chơi mới từ đầu một khu vực
 		erase_progress()
 		legacy.new_run()
 		if Dev.has("floor"):  # thử thẳng một tầng
-			from = {"next": clampi(int(Dev.num("floor")), 1, Tuning.ROUNDS), "tf": int(Dev.num("tf"))}
+			from = {"next": clampi(int(Dev.num("floor")), 1, Tuning.LAST), "tf": int(Dev.num("tf"))}
 			go = Dev.has("go")
 	in_game = true
 	sim = Sim.new()

@@ -10,7 +10,7 @@ var pos := Vector2.ZERO
 var hp := 1.0
 var hp_max := 1.0
 var face := PI / 2     # hướng mặt giáp
-var state := DAZED
+var state: int = DAZED
 var t := 1.2
 var siege := false     # nhắm vào máy phát điện
 var red := false       # giáp đỏ ở tầng 2: chỉ máy dập làm mất máu, bắn lưng thì khuỵu
@@ -105,6 +105,10 @@ func step(s: Sim, dt: float) -> void:
 		_:
 			if t <= 0.0:
 				state = WALK
+
+## Dính lửa. Chỉ Kẻ Tái Sinh mới sợ.
+func scorch(_s: Sim) -> void:
+	pass
 
 func make_red(s: Sim) -> void:
 	red = true

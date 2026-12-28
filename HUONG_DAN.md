@@ -1,6 +1,6 @@
-# ZeltaRise 1.1.3
+# ZeltaRise 1.2
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.3**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.2**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -9,7 +9,7 @@ Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.1.3
 3. Host mở game, bấm **Tạo phòng**, rồi gửi IP bắt đầu bằng `26.` hiện trên màn hình cho mọi người.
 4. Người khác nhập IP đó và bấm **Vào phòng**.
 5. Mỗi người bỏ phiếu độ khó. Hòa phiếu thì lấy mức thấp hơn.
-6. Host bấm **Bắt đầu**.
+6. Host chọn khu vực ở dòng **Chơi mới ở**, rồi bấm **Bắt đầu**.
 
 Lần đầu tạo phòng, Windows hỏi về tường lửa: hãy cho phép cả mạng riêng lẫn mạng công cộng, vì Windows thường coi Radmin VPN là mạng công cộng. Game dùng cổng UDP 27015.
 
@@ -116,6 +116,75 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 
 Máu theo số người: 2200, 4200, 7000, 10500. Con ra cùng Boss ít máu hơn. Đạn tiếp tế rơi ra khi nó tới.
 
+## Khu vực 2: Đầm Lầy Độc
+
+Chọn ở menu, dòng **Chơi mới ở**, hoặc bấm **Sang khu vực 2** sau khi hạ The Furnace Warden. Bản này mở sẵn cho mọi người chơi thử. Vào khu vực 2 thì tiền, súng và đồ về từ đầu, còn bản vẽ, RP và nâng cấp nhân vật giữ nguyên.
+
+Không còn thang máy: cả đội đứng trước **cửa lớn** thì cửa mở.
+
+### Độc và lửa
+
+- **Thanh xanh lá dưới máu là độc.** Đứng trong khí độc hoặc nước độc thì thanh đầy dần, đầy thì mất máu, giáp không đỡ được. Ra chỗ thoáng thì độc tan. Medkit xóa hết độc.
+- Nghe tiếng xì và thấy vòng xanh lớn là khí sắp phun ở đó, có 2 giây để ra.
+- **Lửa** đốt sạch khí độc, làm chảy lớp nhầy và là cách duy nhất phá ổ. Lửa cũng làm bạn đau, bằng một nửa zombie.
+- Có ba nguồn lửa: bắn **thùng dầu đỏ**, ném **lựu đạn lửa**, dùng **súng phun lửa**.
+
+### Bốn phòng
+
+| Phòng | Nhiệm vụ | Mẹo |
+|---|---|---|
+| 1. Trạm kiểm soát | Lấy 3 bình lọc ở ba nhà kho, lắp vào máy lọc khí, giữ máy 40 giây | Đợi đủ đội rồi hãy mở tủ. Bình tắc thì giữ E ở máy để gỡ, đang tắc thì đồng hồ đứng yên |
+| 2. Hồ nước độc | Mở 3 cổng đập, đưa thuyền qua hồ | Nước cạn thì quay bánh xe và bảo vệ thuyền. Nước lên thì đứng trên thuyền, bệ đá hoặc bờ. Không kịp thì chờ nước rút, bánh xe chỉ tuột lại một chút |
+| 3. Đầm lầy | Đốt 3 ổ, rồi hạ Kẻ Tái Sinh | Vác thùng dầu tới sát ổ là tự đặt xuống, lùi ra rồi bắn. Lửa tắt lâu thì vỏ ổ liền lại. Đi trên đất khô để tránh Kẻ Vùi Bùn |
+| 4. Trạm nghiên cứu | Mang đèn lọc khí đi tìm và sửa 3 trụ điện, hạ Kẻ Tái Sinh | Trụ còn sửa được có đèn vàng, tiếng rè và dây cáp phát sáng. Quanh trụ đã chạy thì hết khói |
+
+Bốn sự cố có thể gặp khi mở tủ ở phòng 1. Mỗi ván ra ba loại khác nhau:
+
+| Sự cố | Cách qua |
+|---|---|
+| Vỡ ống khí | Đứng trong vòng sạch cạnh tủ 20 giây, bắn những con chui ra từ khói |
+| Sập cửa | Người ở ngoài giữ E ở tay quay cạnh cửa. Một mình thì cửa tự mở sau 12 giây |
+| Bình bị rò | Người cầm bình ngấm độc. Ném qua lại cho nhau, một mình thì đặt xuống nghỉ |
+| Rễ bào tử | Một người giữ E cắt rễ, người khác bắn túi. Còn túi thì cắt rất chậm |
+
+Từ 3 người, hai bánh xe ở hồ phải quay cùng lúc, và trụ quay tay cần hai người. Một mình mang đèn lọc khí thì vẫn bắn được.
+
+### Zombie của đầm lầy
+
+| Loại | Cách đối phó |
+|---|---|
+| Kẻ Mang Bào Tử | Bụng phồng xanh. Chết thì thành đám khí 6 giây, nên bắn từ xa |
+| Kẻ Phun Độc | Đeo bình trên lưng, phun từ xa. Rời vòng xanh, ưu tiên bắn trước |
+| Kẻ Nhầy | Súng nào cũng chỉ còn 60% sát thương. Đốt một lần là chảy hết nhầy |
+| Kẻ Vùi Bùn | Chỉ thấy bọt sủi trong bùn. Bị kéo thì bấm E liên tục, đồng đội bắn nó |
+| Kẻ Tái Sinh | Đốt cho chảy lớp nhầy rồi bắn, có 8 giây. Hết máu nó nằm xuống: đốt ngay, không thì nó đứng dậy |
+
+Ba chiêu của Kẻ Tái Sinh: vòng đỏ dưới chân bạn là nó sắp nhảy bổ tới, vòng đỏ quanh nó là quét tay, hình quạt là phun nhầy. Vệt đỏ bám theo hướng bạn chạy, nháy trắng thì lăn.
+
+### Đồ mới
+
+Dầu đặc và Chất nhầy thay cho Hóa chất.
+
+| Công thức | PC | Sắt vụn | Linh kiện điện | Dầu đặc | Chất nhầy |
+|---|---|---|---|---|---|
+| Súng phun lửa | 100 | 12 | 5 | 7 |  |
+| 60 nhiên liệu | 14 | 1 |  | 3 |  |
+| Lựu đạn lửa | 20 | 3 |  | 3 |  |
+| Áo chống độc: độc ngấm chậm hơn 40%, nặng 2 kg | 60 | 6 | 2 |  | 7 |
+| Shotgun | 100 | 16 | 4 |  | 3 |
+| Tiểu liên | 90 | 12 | 8 |  | 4 |
+| Súng ngắm | 120 | 15 | 11 |  | 5 |
+| Đạn súng trường, shotgun, tiểu liên | 14 | 4 |  |  | 1 |
+| 5 viên đạn súng ngắm | 16 | 4 |  |  | 2 |
+| Bẫy gai | 15 | 6 |  |  |  |
+| Mìn | 20 | 3 | 2 | 3 |  |
+| Giáp nặng | 70 | 16 | 3 |  | 4 |
+| Balo cấp 1, 2, 3 | 40, 60, 90 | 10, 14, 18 | 0, 4, 8 | | 4, 6, 8 |
+
+Bản vẽ súng phun lửa nằm ở két phòng 1, hoặc mua bằng 60 RP. Lựu đạn mua ở xưởng cũng là lựu đạn lửa.
+
+Bản 1.2 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản sau. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
+
 ## Boss The Furnace Warden
 
 Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
@@ -218,7 +287,7 @@ Tiến trình chơi một mình và chơi nhóm **tách riêng**. Tạo phòng l
 
 ### Bản vẽ
 
-Có sẵn: súng trường, mọi loại đạn, bẫy gai, balo cấp 1. Bảy thứ còn lại cần bản vẽ:
+Có sẵn: súng trường, đạn, bẫy gai, balo cấp 1, lựu đạn lửa, áo chống độc. Tám thứ còn lại cần bản vẽ:
 
 | Bản vẽ | Ở két | Hoặc mua bằng RP |
 |---|---|---|
@@ -229,6 +298,7 @@ Có sẵn: súng trường, mọi loại đạn, bẫy gai, balo cấp 1. Bảy 
 | Súng ngắm | Tầng 3 | 70 |
 | Giáp nặng | Tầng 3, sau Súng ngắm | 55 |
 | Balo cấp 3 | Tầng 4 | 70 |
+| Súng phun lửa và nhiên liệu | Phòng 1, khu vực 2 | 60 |
 
 - **Lần đầu chơi**, mở trang Nghiên cứu (phím B) để cả đội chọn miễn phí một trong ba khẩu súng.
 - **Két khóa** có ở tầng 1 tới 4, ánh sáng xanh, tới gần thì có mũi tên chỉ. Đứng yên giữ E khoảng 4 giây. Tiếng khoan kéo zombie tới hai nhịp. Bỏ dở thì tiến độ còn nguyên. Xong tầng rồi vẫn mở được cho tới khi thang máy chạy, lúc đó có mũi tên chỉ tới két.
@@ -240,6 +310,7 @@ Có sẵn: súng trường, mọi loại đạn, bẫy gai, balo cấp 1. Bảy 
 | Nguồn RP | Được |
 |---|---|
 | Xong tầng 1, 2, 3, 4, hạ Boss | 10, 12, 14, 16, 40 |
+| Xong phòng 1, 2, 3, 4 của khu vực 2 | 12, 14, 16, 18 |
 | Tập tài liệu giấu trong mỗi tầng | 8 |
 | Mẫu vật của tinh anh | 6 |
 | TF còn lại khi hạ Boss | 5 TF đổi 1 RP, tối đa 20 RP |
@@ -327,7 +398,9 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/mini.gd` | Các mini game |
 | `scripts/mission.gd` | Nhiệm vụ tầng 1 tới 4 |
 | `scripts/elite.gd` | Luật của Kẻ Bọc Giáp |
-| `scripts/lines.gd` | Toàn bộ lời thoại, sinh ra từ `design/1.1-kich-ban-region-1.docx` bằng `tools/story/lines.py` |
+| `scripts/hazard.gd`, `marsh.gd`, `reviver.gd` | Khu vực 2: độc và lửa, nhiệm vụ bốn phòng, Kẻ Tái Sinh |
+| `scripts/swamp.gd` | Khu vực 2: phần nhìn và phím bấm trên từng máy |
+| `scripts/lines.gd` | Toàn bộ lời thoại, sinh ra từ hai file Word kịch bản trong `design/` bằng `tools/story/lines.py` |
 | `scripts/tale.gd` | Cảnh truyện: thứ tự, điều kiện từng câu, bấm tiếp và bỏ qua |
 | `scripts/voice.gd` | Trong trận ai nói câu nào, lúc nào |
 | `scripts/talk.gd`, `story_view.gd`, `story_list.gd` | Khung thoại góc trái trong trận; khung thoại lớn và tranh; mục xem lại |
@@ -336,7 +409,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn`, `swamp.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 
@@ -350,5 +423,7 @@ Thử thẳng một tầng, chơi một mình (thêm `--go` để bỏ qua phòn
 ```
 ZeltaRise.exe -- --solo --floor=5 --pc=300 --tf=180 --mats=40
 ```
+
+Phòng 1 tới 5 của khu vực 2 là `--floor=6` tới `--floor=10`.
 
 Lệnh này bắt đầu một lượt chơi đơn mới và xóa file lưu chơi đơn cũ.

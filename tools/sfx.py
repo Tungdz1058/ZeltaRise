@@ -70,3 +70,15 @@ a=t(.16); sv("swap",.8*N(a)*np.exp(-a*120)+.5*np.sin(2*np.pi*900*a)*np.exp(-a*60
 # 1.1.1: hơi thở trong bóng tối, lúc Boss xuất hiện
 a=t(1.9); e=np.sin(np.pi*np.clip(a/.8,0,1))**2+.8*np.sin(np.pi*np.clip((a-.95)/.95,0,1))**2
 sv("breath",(lp(N(a),18)*1.6+.25*sw(a,70,46)*lp(np.abs(N(a)),300)*2)*e,.75)
+# 1.2: khí xì, lửa cháy, bùn sủi, nước bắn, ho, nước dâng, tiếng rè của trụ điện, súng phun lửa, tiếng gõ dưới sàn
+a=t(1.1); n=N(a); sv("hiss",(n-lp(n,5))*np.minimum(1,a*14)*np.minimum(1,(1.1-a)*2.2),.4)
+a=t(1.2); sv("burn",(lp(N(a),20)*2+lp(N(a),4)*(rng.random(len(a))>.996).astype(float)*30)*np.minimum(1,a*9)*np.minimum(1,(1.2-a)*2),.45)
+a=t(.6); x=np.zeros(len(a))
+for i,f in enumerate((180,240,150,290,210,330)): s=int(i*.085*R); m=a[:len(a)-s]; x[s:]+=np.sin(2*np.pi*(f+900*m)*m)*np.exp(-m*34)
+sv("bubble",x,.45)
+a=t(.5); sv("splash",lp(N(a),3)*np.exp(-a*9)+.8*lp(N(a),16)*np.exp(-a*6)+.4*sw(a,160,60)*np.exp(-a*12),.6)
+a=t(.42); e=np.exp(-a*20)+.8*np.where(a>.17,np.exp(-(a-.17)*22),0); sv("cough",(lp(N(a),7)*1.2+.5*np.sign(np.sin(2*np.pi*140*a)))*e,.4)
+a=t(2.2); sv("wave",lp(N(a),26)*np.sin(np.pi*a/2.2)**1.5+.35*lp(N(a),6)*np.sin(np.pi*a/2.2)**3,.6)
+a=t(1.1); sv("hum",(np.sin(2*np.pi*110*a)+.5*np.sign(np.sin(2*np.pi*55*a))*.6+.4*np.sin(2*np.pi*331*a))*(.7+.3*np.sin(2*np.pi*9*a))*np.sin(np.pi*a/1.1)**.6,.4)
+a=t(.2); sv("flame",lp(N(a),7)*np.sin(np.pi*a/.2)**.7+.3*lp(N(a),30)*2*np.sin(np.pi*a/.2),.45)
+a=t(.5); sv("knock",(sw(a,210,90)+.5*np.sin(2*np.pi*620*a))*np.exp(-a*17)+.4*lp(N(a),10)*np.exp(-a*40),.8)

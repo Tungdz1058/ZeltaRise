@@ -181,10 +181,11 @@ func _home() -> void:
 		_say(Net.host()))
 	row2.add_child(h)
 	_root.add_child(VoteRow.new())
+	_root.add_child(_regions())
 	_root.add_child(_progress(true))
 	var old := SaveGame.read(true)
 	if not old.is_empty():
-		var go := UI.button("Chơi tiếp một mình (tầng %d)" % old.next)
+		var go := UI.button("Chơi tiếp một mình (%s)" % where(old.next))
 		go.size_flags_horizontal = SIZE_EXPAND_FILL
 		go.pressed.connect(func() -> void:
 			_keep()
@@ -239,6 +240,32 @@ func _progress(alone: bool) -> Control:
 		b.add_theme_font_size_override("font_size", 15)
 	return row
 
+static func where(next: int) -> String:
+	return "%s, khu vực %d" % [Tuning.spot(next).to_lower(), Tuning.reg(next) + 1]
+
+## Chọn khu vực cho lần chơi mới. Bản 1.2 mở sẵn khu vực 2 cho mọi người để chơi thử.
+func _regions() -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var l := UI.label("Chơi mới ở:", 16, UI.DIM)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(l)
+	var all: Array = []
+	for r in 2:
+		var b := UI.button(["Khu vực 1: Nhà máy", "Khu vực 2: Đầm Lầy Độc"][r], r == Net.start_reg)
+		b.custom_minimum_size.y = 36
+		b.add_theme_font_size_override("font_size", 16)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.pressed.connect(func() -> void:
+			Net.start_reg = r
+			Sfx.play("vote")
+			var fresh := _regions()
+			row.add_sibling(fresh)
+			row.queue_free())
+		row.add_child(b)
+		all.append(b)
+	return row
+
 func _say(t: String, c := UI.RED) -> void:
 	if is_instance_valid(_note):
 		_note.text = t
@@ -274,6 +301,7 @@ func _lobby() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	if Net.is_host():
+		_root.add_child(_regions())
 		_root.add_child(_progress(false))
 		var ips := my_ips()
 		var radmin: bool = ips.size() > 0 and String(ips[0]).begins_with("26.")
@@ -293,7 +321,7 @@ func _lobby() -> void:
 				cp.text = "Đã chép")
 			row.add_child(cp)
 		if not Net.resume.is_empty():
-			var go := UI.button("Chơi tiếp tầng %d" % Net.resume.next, true)
+			var go := UI.button("Chơi tiếp %s" % where(Net.resume.next), true)
 			go.size_flags_horizontal = SIZE_EXPAND_FILL
 			go.pressed.connect(func() -> void: Net.start_game(Net.resume))
 			row.add_child(go)
@@ -303,7 +331,7 @@ func _lobby() -> void:
 			_root.add_child(l2)
 		var s := UI.button("Bắt đầu" if Net.resume.is_empty() else "Chơi mới từ đầu", Net.resume.is_empty())
 		s.size_flags_horizontal = SIZE_EXPAND_FILL
-		s.pressed.connect(func() -> void: Net.start_game())
+		s.pressed.connect(func() -> void: Net.start_region(Net.start_reg))
 		row.add_child(s)
 	else:
 		var w := UI.label("Chờ host bấm bắt đầu...", 19, UI.DIM)

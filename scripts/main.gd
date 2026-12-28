@@ -34,7 +34,10 @@ func _to_game(state: Dictionary) -> void:
 
 func _process(_d: float) -> void:
 	if Dev.has("autostart") and Net.is_host() and not Net.in_game and not Net.solo and Net.peers().size() + 1 >= int(Dev.num("autostart")):
-		Net.start_game(Net.resume if Dev.has("resume") else {})
+		if Dev.has("resume"):
+			Net.start_game(Net.resume)
+		else:
+			Net.start_region(Net.start_reg)
 	if Net.in_game and Net.sim:
 		if Dev.has("downslot") and Time.get_ticks_msec() > 9000:  # thử cứu người qua mạng
 			var p := Net.sim.get_p(int(Dev.num("downslot")))
@@ -45,4 +48,4 @@ func _process(_d: float) -> void:
 			get_tree().quit()
 		if Dev.has("replay") and Net.sim.phase in [Sim.WIPE, Sim.WIN]:
 			Dev.a.erase("replay")
-			Net.retry() if Net.sim.phase == Sim.WIPE else Net.start_game()
+			Net.retry() if Net.sim.phase == Sim.WIPE else Net.start_region(Items.reg)

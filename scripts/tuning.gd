@@ -21,37 +21,37 @@ const BULLET_DMG := 24
 const KNOCKBACK := 95.0
 
 # --- Bốn loại súng: [súng trường, shotgun, tiểu liên, súng ngắm] ---
-const GUNS := ["Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
-const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ Vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm"]
-const G_DMG := [24, 22, 15, 125]
-const G_PELLETS := [1, 8, 1, 1]
-const G_DELAY := [0.115, 0.75, 0.07, 0.8]
-const G_MAG := [30, 5, 40, 5]
-const G_RESERVE := [180, 25, 280, 15]
-const G_RELOAD := [1.45, 0.45, 1.3, 1.9]
-const G_SHELL := [false, true, false, false]   # nạp từng viên, bắn thì ngừng nạp
-const G_SPREAD := [0.035, 0.2, 0.06, 0.004]    # với shotgun là nửa góc xòe
-const G_KICK := [0.012, 0.0, 0.009, 0.0]
-const G_SHAKE := [0.9, 3.0, 0.6, 3.0]
-const G_SPEED := [620.0, 620.0, 620.0, 1100.0]
-const G_LIFE := [0.55, 0.24, 0.4, 0.56]
-const G_KNOCK := [1.0, 2.0, 0.6, 1.6]
-const G_PIERCE := [1, 1, 1, 3]                 # xuyên được mấy zombie
-const G_FADE := [1.0, 1.0, 1.0, 0.65]          # sát thương còn lại sau mỗi con xuyên qua
+const GUNS := ["Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm", "Súng phun lửa"]
+const GUN_TEXT := ["Dùng được mọi lúc", "Đẩy lùi cả đám, cứu người bị Kẻ Vồ đè. Tầm ngắn", "Bắn nhanh, chạy vẫn bắn tốt. Yếu trước giáp", "Xuyên 3 zombie, rất mạnh vào lưng và lõi. Bắn chậm", "Đốt sạch khí độc, chất nhầy và ổ. Tầm rất ngắn"]
+const G_DMG := [24, 22, 15, 125, 9]
+const G_PELLETS := [1, 8, 1, 1, 1]
+const G_DELAY := [0.115, 0.75, 0.07, 0.8, 0.1]
+const G_MAG := [30, 5, 40, 5, 60]
+const G_RESERVE := [180, 25, 280, 15, 120]
+const G_RELOAD := [1.45, 0.45, 1.3, 1.9, 2.0]
+const G_SHELL := [false, true, false, false, false]   # nạp từng viên, bắn thì ngừng nạp
+const G_SPREAD := [0.035, 0.2, 0.06, 0.004, 0.16]    # với shotgun là nửa góc xòe
+const G_KICK := [0.012, 0.0, 0.009, 0.0, 0.0]
+const G_SHAKE := [0.9, 3.0, 0.6, 3.0, 0.25]
+const G_SPEED := [620.0, 620.0, 620.0, 1100.0, 270.0]
+const G_LIFE := [0.55, 0.24, 0.4, 0.56, 0.36]
+const G_KNOCK := [1.0, 2.0, 0.6, 1.6, 0.25]
+const G_PIERCE := [1, 1, 1, 3, 99]                 # xuyên được mấy zombie
+const G_FADE := [1.0, 1.0, 1.0, 0.65, 1.0]          # sát thương còn lại sau mỗi con xuyên qua
 const FALL := [55.0, 150.0, 0.4]               # Shotgun: gần hơn 55 px thì đủ lực, tới 150 px còn 40%
-const G_ARMOR := [1.0, 0.6, 0.75, 2.0]         # hệ số với Kẻ Bọc Giáp và Boss
-const G_MOVE := [0.72, 0.72, 0.95, 0.6]        # tốc độ khi đang bắn
-const G_BOX := [60, 10, 80, 6]                 # một hộp đạn cho bấy nhiêu
+const G_ARMOR := [1.0, 0.6, 0.75, 2.0, 1.0]         # hệ số với Kẻ Bọc Giáp và Boss
+const G_MOVE := [0.72, 0.72, 0.95, 0.6, 0.8]        # tốc độ khi đang bắn
+const G_BOX := [60, 10, 80, 6, 30]                 # một hộp đạn cho bấy nhiêu
 const G_BOX_SIDE := 0.6                        # khẩu không cầm trên tay được bấy nhiêu phần
 const HEAT_MAX := 0.95                         # host cho bắn dồn tới mức này, vì gói tin tới không đều
 const G_SWAP := 0.5                            # đổi súng mất bao lâu
 const REFILL := 0.6                            # qua tầng thì bù đạn tới bấy nhiêu phần
 
 # --- Túi đồ. Mã vật phẩm: xem Items ---
-const ITEMS := ["Sắt vụn", "Linh kiện điện", "Hóa chất", "Đạn súng trường", "Đạn shotgun", "Đạn tiểu liên", "Đạn súng ngắm", "Medkit", "Lựu đạn", "Bẫy gai", "Mìn", "Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm"]
-const STACK := [10, 10, 10, 45, 12, 70, 10, 1, 1, 1, 1, 1, 1, 1, 1]
-const CELLS := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 2, 3]
-const WEIGHT := [0.3, 0.2, 0.25, 0.02, 0.08, 0.013, 0.12, 1.0, 0.8, 1.5, 1.2, 4.0, 4.5, 3.0, 6.0]
+const ITEMS := ["Sắt vụn", "Linh kiện điện", "Hóa chất", "Đạn súng trường", "Đạn shotgun", "Đạn tiểu liên", "Đạn súng ngắm", "Medkit", "Lựu đạn", "Bẫy gai", "Mìn", "Súng trường", "Shotgun", "Tiểu liên", "Súng ngắm", "Dầu đặc", "Chất nhầy", "Nhiên liệu", "Súng phun lửa"]
+const STACK := [10, 10, 10, 45, 12, 70, 10, 1, 1, 1, 1, 1, 1, 1, 1, 10, 10, 60, 1]
+const CELLS := [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 2, 3, 1, 1, 1, 3]
+const WEIGHT := [0.3, 0.2, 0.25, 0.02, 0.08, 0.013, 0.12, 1.0, 0.8, 1.5, 1.2, 4.0, 4.5, 3.0, 6.0, 0.3, 0.2, 0.03, 5.5]
 const VEST_KG := [3.0, 7.0]                    # giáp thường, giáp nặng
 const PACK_CAP := [25, 30, 35, 40]
 const STORE_CAP := [20, 30, 45, 60]
@@ -62,11 +62,13 @@ const LOAD_DODGE := [1.0, 1.0, 1.3, 1.3]
 const TRAP_MAX := 3
 const GIVE_RANGE := 80.0                       # trong trận phải đứng gần mới đưa đồ được
 const START_MATS := [6, 4, 2]
+const START_MATS2 := [6, 4, 3, 3]               # Khu vực 2: sắt vụn, linh kiện điện, dầu đặc, chất nhầy
 
 # --- Nguyên liệu trong trận ---
 const LOOT_CHANCE := [0.26, 0.17, 0.17, 0.17]   # theo số người: một mình thì nhặt được nhiều hơn
 const LOOT_PILE := 3
 const LOOT_MIX := [0.45, 0.3, 0.25]
+const LOOT_MIX2 := [0.4, 0.22, 0.22, 0.16]
 const LOOT_MAX := [9, 6, 6, 6]                 # số đống zombie rơi mỗi tầng, cho mỗi người
 const LOOT_ELITE := 4
 const CRATES := [3, 3, 3, 4]
@@ -77,7 +79,14 @@ const RECIPES := [[40, 10, 0, 0], [100, 18, 5, 0], [90, 14, 10, 0], [120, 17, 13
 	[14, 4, 0, 1], [14, 4, 0, 1], [14, 4, 0, 1], [16, 4, 0, 2],
 	[15, 6, 0, 0], [20, 3, 2, 4], [70, 18, 4, 0]]
 const PACK_COST := [[40, 10, 0, 4], [60, 14, 4, 6], [90, 18, 8, 8]]
-const AMMO_CRAFT := [45, 8, 60, 5]
+# Khu vực 2: [PC, sắt vụn, linh kiện điện, dầu đặc, chất nhầy]. Công thức 12 tới 15 chỉ có ở đây
+const RECIPES2 := [[40, 10, 0, 0, 0], [100, 16, 4, 0, 3], [90, 12, 8, 0, 4], [120, 15, 11, 0, 5],
+	[14, 4, 0, 0, 1], [14, 4, 0, 0, 1], [14, 4, 0, 0, 1], [16, 4, 0, 0, 2],
+	[15, 6, 0, 0, 0], [20, 3, 2, 3, 0], [70, 16, 3, 0, 4], [],
+	[100, 12, 5, 7, 0], [14, 1, 0, 3, 0], [20, 3, 0, 3, 0], [60, 6, 2, 0, 7]]
+const PACK_COST2 := [[40, 10, 0, 0, 4], [60, 14, 4, 0, 6], [90, 18, 8, 0, 8]]
+const RECIPE_TEXT2 := ["Đốt sạch khí độc, chất nhầy và ổ. Tầm rất ngắn", "+60 nhiên liệu", "Nổ rồi để lại một vùng lửa", "Độc ngấm chậm hơn 40%"]
+const AMMO_CRAFT := [45, 8, 60, 5, 60]
 const AMMO_PACKS := 2                          # mỗi người chế được mấy gói đạn ở một phòng nghỉ
 const SALVAGE := 0.4
 const SALVAGE_KENZA := 0.6
@@ -109,7 +118,7 @@ const MEDKIT_MAX := 3
 
 # --- Zombie: [thường, nhanh, nổ, phun axit, vồ, tha đồ, nhả tơ, mặc giáp vụn] ---
 const Z_HP := [64, 38, 90, 58, 72, 100, 60, 100]
-const PLATE := [8, 4, 8, 8]        # Kẻ mặc giáp vụn: mỗi viên đạn bị trừ bấy nhiêu sát thương, theo loại súng. Shotgun bắn 8 viên một phát nên trừ ít hơn
+const PLATE := [8, 4, 8, 8, 0]        # Kẻ mặc giáp vụn: mỗi viên đạn bị trừ bấy nhiêu sát thương, theo loại súng. Shotgun bắn 8 viên một phát nên trừ ít hơn
 const PLATE_CAP := [2, 4, 5, 6]    # số con cùng lúc, theo số người
 const Z_SPEED_MIN := [48.0, 96.0, 44.0, 50.0, 84.0, 90.0, 52.0, 50.0]
 const Z_SPEED_MAX := [76.0, 112.0, 54.0, 60.0, 98.0, 90.0, 62.0, 60.0]
@@ -118,7 +127,7 @@ const Z_WINDUP := [0.34, 0.26, 0.8, 0.65, 0.5, 0.3, 0.6, 0.38]  # báo trước 
 const Z_RECOVER := [0.5, 0.36, 0.1, 0.5, 0.9, 0.3, 0.5, 0.5]
 const Z_REACH := 21.0
 # tỷ lệ [nhanh, nổ, phun axit, vồ, nhả tơ, mặc giáp vụn] theo tầng, phần còn lại là zombie thường
-const Z_MIX := [[0.16, 0.0, 0.1, 0.08, 0.0, 0.04], [0.2, 0.05, 0.1, 0.08, 0.025, 0.08], [0.22, 0.09, 0.1, 0.07, 0.03, 0.05], [0.2, 0.09, 0.1, 0.12, 0.11, 0.07], [0.2, 0.08, 0.05, 0.06, 0.05, 0.08]]
+const Z_MIX := [[0.16, 0.0, 0.1, 0.08, 0.0, 0.04], [0.2, 0.05, 0.1, 0.08, 0.025, 0.08], [0.22, 0.09, 0.1, 0.07, 0.03, 0.05], [0.2, 0.09, 0.1, 0.12, 0.11, 0.07], [0.2, 0.08, 0.05, 0.06, 0.05, 0.08], [0.18, 0.12, 0.05, 0.0, 0.0, 0.0], [0.2, 0.07, 0.08, 0.0, 0.0, 0.12], [0.2, 0.08, 0.07, 0.0, 0.0, 0.12], [0.22, 0.07, 0.05, 0.0, 0.0, 0.1], [0.2, 0.05, 0.05, 0.0, 0.0, 0.1]]
 const WEB_CAP := [1, 2, 3, 4]
 const WEB_CD := 4.2
 const WEB_RADIUS := 24.0
@@ -206,6 +215,7 @@ const RAGE_AT := 0.4               # còn bấy nhiêu phần máu thì nổi đ
 const ELITE_RAGE_SPEED := 1.35
 const BOOM_RADIUS := 50.0
 const BOOM_DMG_PLAYER := 38
+const KEG_DMG := 28            # khu vực 2: thùng dầu nổ làm người chơi mất bấy nhiêu, vì còn vùng lửa ở lại
 const BOOM_DMG_ZOMBIE := 110
 const BOOM_CHAIN := 0.14       # nổ dây chuyền sau bao lâu
 const DROP_AMMO := 0.09
@@ -214,10 +224,11 @@ const SUPPLY_CD := 10.0
 
 # --- Tầng ---
 const ROUNDS := 5
-const FLOORS := ["Phòng nghỉ", "Kho hàng", "Dây chuyền", "Phòng máy", "Tầng hầm", "Trạm biến áp"]
-const ROUND_ZOMBIES := [42, 22, 0, 40, 0]      # số zombie rải đều khi đủ 4 người, chưa tính các đàn
-const SPAWN_GAP := [0.43, 0.8, 0.0, 0.75, 0.0] # giây giữa hai zombie khi đủ 4 người
-const ROUND_ALIVE := [28, 28, 0, 20, 0]        # số zombie cùng lúc khi đủ 4 người
+const LAST := 10                               # khu vực 2 là phòng 6 tới 10 trong mã, hiện ra là phòng 1 tới 5
+const FLOORS := ["Phòng nghỉ", "Kho hàng", "Dây chuyền", "Phòng máy", "Tầng hầm", "Trạm biến áp", "Trạm kiểm soát", "Hồ nước độc", "Đầm lầy", "Trạm nghiên cứu", "Hồ Số Năm"]
+const ROUND_ZOMBIES := [42, 22, 0, 40, 0, 36, 0, 22, 32, 0]      # số zombie rải đều khi đủ 4 người, chưa tính các đàn
+const SPAWN_GAP := [0.43, 0.8, 0.0, 0.75, 0.0, 0.5, 0.0, 1.3, 0.7, 0.0] # giây giữa hai zombie khi đủ 4 người
+const ROUND_ALIVE := [28, 28, 0, 20, 0, 24, 24, 17, 18, 0]        # số zombie cùng lúc khi đủ 4 người
 const PLAYER_FACTOR := [0.36, 0.72, 1.04, 1.36]  # 1, 2, 3, 4 người
 const PAY_FACTOR := [0.39, 0.8, 1.15, 1.5]     # số zombie được trả tiền: giữ như lúc quái còn đông hơn
 const HORDE_CAP := 1.25                        # đàn kéo tới cũng phải chờ khi đã đông gấp bấy nhiêu lần mức thường
@@ -250,7 +261,7 @@ const MAX_Z := 100                         # chặn trên số zombie cùng lúc
 const HYPE_MAX := 2
 const HYPE_EVERY := 40.0                   # xét mỗi bấy nhiêu giây
 const HYPE_CALM := 0.15                    # cả đội mất ít hơn bấy nhiêu phần máu, không ai gục thì khán giả chán
-const HYPE_K := [0.12, 0.12, 0.06, 0.08, 0.08] # mỗi mức thêm bấy nhiêu phần zombie, theo tầng. Tầng 3 vốn đã khó nhất
+const HYPE_K := [0.12, 0.12, 0.06, 0.08, 0.08, 0.12, 0.08, 0.08, 0.08, 0.0] # mỗi mức thêm bấy nhiêu phần zombie, theo tầng. Tầng 3 vốn đã khó nhất
 const HYPE_BURST := 4                      # và một đàn nhỏ tới ngay (4 người)
 const HYPE_TF := 9                         # thưởng TF mỗi mức khi xong tầng
 
@@ -269,7 +280,7 @@ const KNEEL_TIME := 2.4
 const KNEEL_CD := 4.0
 const RED_HITS := [2, 2, 2, 3]             # máy dập phải nghiền mấy lần
 const VALVE_N := 7                         # đàn nhắm vào người vặn van
-const PAID := [40, 62, 72, 66, 28]         # số zombie được trả tiền ở mỗi tầng khi đủ 4 người
+const PAID := [40, 62, 72, 66, 28, 62, 66, 66, 62, 0]         # số zombie được trả tiền ở mỗi tầng khi đủ 4 người
 const LAZY_GAP := 2.9                      # hết zombie dự kiến mà nhiệm vụ chưa xong thì vẫn lai rai
 const SIREN := 24                          # đàn kéo tới khi còi hú (4 người)
 const AMBUSHES := 4
@@ -323,7 +334,8 @@ const WIRES := [6, 4, 4, 4]                # nối dây: số dây theo số ng�
 const NAG_AT := [0.1, 0.5]                 # đang làm nhiệm vụ: zombie quấy nhiễu tới ở hai mốc tiến độ này
 const NAG_WARN := 1.0                      # báo trước bấy nhiêu giây
 const NAG_GAP := 3.0                       # nối dây không có tiến độ, nhịp hai tới sau bấy nhiêu giây
-const NAG := {"switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "safe": [3, 4, 6, 8], "wires": [4, 6, 8, 10]}  # tổng hai nhịp, theo số người
+const NAG := {"switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "safe": [3, 4, 6, 8], "wires": [4, 6, 8, 10],
+	"burst": [2, 4, 5, 7], "crank": [2, 3, 5, 6], "root": [2, 3, 5, 6], "wheel": [2, 3, 5, 6], "pylon": [3, 5, 7, 9]}  # tổng hai nhịp, theo số người
 const MISTAKE_N := 3                       # làm sai mini game thì gây tiếng động
 const REST_HEAL := 50
 const START_PC := 60           # tiền có sẵn ở phòng nghỉ đầu tiên
@@ -333,11 +345,11 @@ const SWITCH_TIME := [4.5, 2.6, 2.6, 2.6]  # giữ phím bao lâu để bật m�
 const BELT_SPEED := 40.0       # băng chuyền đẩy người và zombie
 
 # --- Tầng phòng thủ máy phát điện ---
-const DEFEND := [false, false, true, false, false]  # tầng nào là phòng thủ; tầng cuối luôn là Boss
-const HOLD_TIME := [0, 0, 40, 0, 0]                 # đợt đầu; các đợt sau ở WAVE_TIME
+const DEFEND := [false, false, true, false, false, false, false, false, false, false]  # tầng nào là phòng thủ; tầng cuối luôn là Boss
+const HOLD_TIME := [0, 0, 40, 0, 0, 0, 0, 0, 0, 0]                 # đợt đầu; các đợt sau ở WAVE_TIME
 const WAVE_TIME := [40.0, 50.0, 60.0]
-const HOLD_ALIVE := [0, 0, 50, 0, 0]                # số zombie cùng lúc khi đủ 4 người
-const HOLD_GAP := [0.0, 0.0, 0.33, 0.0, 0.0]        # giây giữa hai zombie khi đủ 4 người
+const HOLD_ALIVE := [0, 0, 50, 0, 0, 0, 0, 0, 0, 0]                # số zombie cùng lúc khi đủ 4 người
+const HOLD_GAP := [0.0, 0.0, 0.33, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]        # giây giữa hai zombie khi đủ 4 người
 const GEN_HP := 1000.0
 const GEN_TAKEN := 0.5         # hệ số sát thương zombie thường và nhanh gây cho máy
 const GEN_BOOM := 90.0         # mỗi vụ nổ cạnh máy
@@ -436,7 +448,7 @@ const CRANE_DMG := 30              # người chơi đứng dưới container
 const PC_KILL := [5, 7, 9, 10, 10, 12, 10, 11]                     # zombie thường, nhanh, nổ
 const PAID_K := [1.6, 1.0, 1.0, 1.0]             # một mình thì nhiều zombie được trả tiền hơn
 const PC_SHARE := [1.0, 0.65, 0.43, 0.31]        # theo số người, để thu nhập mỗi người như nhau
-const TF_ROUND := [50, 60, 80, 70, 0]
+const TF_ROUND := [50, 60, 80, 70, 0, 60, 70, 80, 80, 0]
 const BONUS_MAX := 40
 const WORK_KILL := 0.4                         # điểm đóng góp, 1 điểm = 1 PC
 const WORK_SAVE := 10.0
@@ -462,13 +474,13 @@ const UPG_REVIVE := 0.2
 const UPG_REVIVE_HP := 15
 
 # --- Tiến trình lâu dài (design/1.0-tien-trinh.md) ---
-const PRINT_NAME := ["Shotgun", "Tiểu liên", "Súng ngắm", "Mìn", "Giáp nặng", "Balo cấp 2", "Balo cấp 3"]
-const PRINT_COST := [60, 60, 70, 35, 55, 40, 70]
-const SAFE_POOL := [[1, 3], [0, 5], [2, 4], [5, 6]]  # két ở mỗi tầng giữ bản vẽ nào, theo thứ tự
-const SAFE_WHERE := ["tầng 2", "tầng 1", "tầng 3", "tầng 1", "tầng 3", "tầng 2 hoặc 4", "tầng 4"]
+const PRINT_NAME := ["Shotgun", "Tiểu liên", "Súng ngắm", "Mìn", "Giáp nặng", "Balo cấp 2", "Balo cấp 3", "Súng phun lửa"]
+const PRINT_COST := [60, 60, 70, 35, 55, 40, 70, 60]
+const SAFE_POOL := [[1, 3], [0, 5], [2, 4], [5, 6], [7], [0, 1, 2], [3, 4], [5, 6], []]  # két ở mỗi tầng giữ bản vẽ nào, theo thứ tự
+const SAFE_WHERE := ["tầng 2", "tầng 1", "tầng 3", "tầng 1", "tầng 3", "tầng 2 hoặc 4", "tầng 4", "phòng 1, khu vực 2"]
 const SAFE_TIME := [4.0, 3.5, 3.5, 3.5]        # giữ phím bao lâu để mở két, theo số người
 const LEGACY_DIFF := [1.0, 1.4, 1.8]           # RP và kinh nghiệm theo độ khó
-const RP_FLOOR := [10, 12, 14, 16, 40]
+const RP_FLOOR := [10, 12, 14, 16, 40, 12, 14, 16, 18, 0]
 const RP_DOC := 8
 const RP_SAMPLE := 6
 const RP_SPARE := 12                           # két có bản vẽ đã biết
@@ -483,7 +495,7 @@ const LAB_TAKEN := 0.03
 const LAB_REVIVE_HP := 8
 const LAB_CRAFT := 0.05
 const LAB_LOOT := 0.15
-const XP_FLOOR := [10, 10, 10, 10, 25]
+const XP_FLOOR := [10, 10, 10, 10, 25, 12, 12, 12, 12, 0]
 const XP_COST := [10, 10, 15, 15, 20, 20, 25, 25, 30, 30]  # tối đa 10 điểm, không đủ để nâng hết nên phải chọn
 const SK_MAX := 3
 const SK_K := [0.04, 0.06, 0.06, 0.07]
@@ -581,3 +593,139 @@ const RIG_TEXT := [
 	"Zombie tới gần thì phóng điện làm choáng, 3 lần.",
 ]
 const COLORS := [Color("f08a3c"), Color("3fc1b8"), Color("e04a52"), Color("f0cf4a")]
+
+# --- Khu vực 2: Đầm Lầy Độc (design/1.2-dam-lay-doc.md) ---
+const DOOR_TIME := 0.9             # đủ người trước cửa lớn bao lâu thì cửa mở
+const TOX_FILL := 12.0             # đứng trong khí độc bao lâu thì thanh độc đầy
+const TOX_FADE := 7.0              # ra chỗ thoáng bao lâu thì hết
+const TOX_DMG := 2                 # đầy rồi thì mất bấy nhiêu máu mỗi nửa giây
+const TOX_SUIT := 0.6              # mặc áo chống độc thì ngấm chậm lại
+const TOX_USED := 0.7              # từ phòng 4 cả bốn người đã quen với độc. Game không báo
+const TOX_DOWN := 1.4              # đầy độc thì máu chảy nhanh hơn lúc gục
+const MUD_SPEED := [0.82, 0.82, 0.82, 0.94]   # đi trong bùn, theo nhân vật: Renna quen chạy nên ít bị chậm
+const MUD_ROLL := 0.72
+const DEEP_SPEED := 0.6
+const CLOUD_MAX := 2               # số đám khí lớn cùng lúc
+const LEAK_FIRST := 24.0           # rò khí ngẫu nhiên: lần đầu, rồi cách nhau
+const LEAK_GAP := [26.0, 40.0]
+const LEAK_WARN := 2.0
+const LEAK_TIME := 11.0
+const LEAK_RADIUS := 72.0
+const LEAK_TOX := 1.25
+const SPORE_RADIUS := 40.0         # Kẻ Mang Bào Tử nổ
+const SPORE_TIME := 6.0
+const SPORE_TOX := 1.6
+const PUFF_RADIUS := 27.0          # đạn của Kẻ Phun Độc
+const PUFF_TIME := 4.0
+const PUFF_TOX := 2.2
+const PUFF_MAX := 3
+const PUFF_DMG := 6
+const GOO_TAKEN := 0.6             # Kẻ Nhầy: súng nào cũng chỉ còn bấy nhiêu sát thương, trừ lửa
+const BURN_TIME := 2.0             # bắt lửa xong còn cháy bao lâu
+const BURN_DMG := 6                # mỗi nửa giây
+const FLAME_TIME := 6.0            # vùng lửa của thùng dầu và lựu đạn lửa
+const FLAME_RADIUS := 44.0
+const FLAME_DMG := 18              # lên zombie, mỗi nửa giây
+const FLAME_HURT := 9              # lên người chơi: bằng nửa
+const BARREL_HP := 34
+const BARREL_BACK := 28.0          # thùng dầu nổ rồi bao lâu thì có thùng khác
+# Kẻ Vùi Bùn
+const LURK_SEE := 150.0
+const LURK_SPEED := 40.0
+const LURK_WARN := 0.6
+const LURK_REACH := 19.0
+const LURK_DMG := 6
+const LURK_TAPS := [6, 12, 15, 15]
+const LURK_REST := 5.0
+const LURKERS := [2, 2, 3, 4]
+const LURK_BACK := 14.0
+# Kẻ Tái Sinh
+const REV_HP := [1100.0, 2000.0, 3000.0, 4200.0]
+const REV_WEAK := 0.5              # bản ở phòng 4
+const REV_GOO := 0.45              # còn lớp nhầy thì súng chỉ gây bấy nhiêu
+const REV_SOFT := 8.0              # bị đốt thì mất lớp nhầy bao lâu
+const REV_LIE := 7.0               # hết máu thì nằm bao lâu rồi đứng dậy
+const REV_BACK := [0.35, 0.25, 0.2]  # đứng dậy với bấy nhiêu phần máu
+const REV_LIVES := [1, 1, 2, 2]    # đứng dậy được mấy lần, theo số người
+const REV_SPEED := 46.0
+const REV_SLAM_WARN := 1.1
+const REV_SLAM_RADIUS := 52.0
+const REV_SLAM_DMG := 22
+const REV_SLAM_CD := 5.0
+const REV_SLAM_FAR := 190.0
+const REV_SWEEP_WARN := 0.85
+const REV_SWEEP_RADIUS := 70.0
+const REV_SWEEP_DMG := 18
+const REV_SWEEP_CD := 5.5
+const REV_SPRAY_WARN := 1.05
+const REV_SPRAY_FAR := 165.0
+const REV_SPRAY_ARC := 0.5         # nửa góc quạt
+const REV_SPRAY_DMG := 10
+const REV_SPRAY_TOX := 0.3
+const REV_WEB := [1.0, 1.6, 2.2, 2.2]  # dính nhớt bao lâu
+const REV_WAIT := [10.0, 7.0, 5.0, 4.0]  # hết ổ rồi thì được nghỉ bao lâu trước khi nó trồi lên
+const REV_SPRAY_CD := 8.0
+const REV_CRY := 21.0              # gọi thêm quái
+const REV_CRY_N := 5
+# Phòng 1: Trạm kiểm soát
+const BOTTLES := 3
+const EVENT_N := 14                # đàn kéo tới trong mỗi sự kiện (4 người)
+const BURST_TIME := 20.0           # vỡ ống: phải giữ vòng khí sạch bao lâu
+const BURST_RADIUS := 66.0
+const BURST_SMOKE := 185.0
+const SHUT_TIME := [12.0, 26.0, 26.0, 26.0]   # sập cửa: tự mở sau bao lâu
+const CRANK_NEED := [5.0, 5.0, 7.0, 8.0]
+const LEAKY := 0.095               # bình rò: người cầm ngấm bấy nhiêu mỗi giây
+const ROOT_NEED := [4.0, 5.0, 6.0, 7.0]
+const PODS := [2, 3, 4, 4]
+const POD_HP := 70
+const PURGE_TIME := 40.0
+const PURGE_GAP := [0.62, 0.34]    # giây giữa hai zombie lúc đầu và lúc cuối (4 người)
+const PURGE_FOG := 170.0           # đám khí chặn cửa rộng bao nhiêu lúc đầu
+const CLOG_AT := [31.0, 21.0, 11.0]
+const CLOG_NEED := 2.2
+# Phòng 2: Hồ nước độc
+const GATES := 3
+const EBB := 40.0                  # nước cạn bao lâu
+const EBB_LEFT := 4.0              # mở được cổng rồi thì nước lên sớm
+const FLOOD := 15.0
+const TIDE_WARN := 3.5
+const WHEEL_NEED := [7.0, 7.5, 7.5, 8.0]
+const WHEEL_KEEP := 0.8            # lỡ con nước thì bánh xe tuột lại còn bấy nhiêu
+const WHEEL_BOTH := 3              # từ bấy nhiêu người thì phải quay cả hai bánh cùng lúc
+const BOAT_HP := 900.0
+const BOAT_TAKEN := [0.42, 0.45, 0.52, 0.6]
+const BOAT_FIX := 26.0
+const BOAT_GAP := 0.58             # giây giữa hai zombie khi nước cạn (4 người)
+const BOAT_SIEGE := 0.6
+const BOAT_WAVE := 12              # đàn kéo tới mỗi khi nước vừa cạn
+# Phòng 3: Đầm lầy
+const NESTS := 3
+const NEST_NEED := [5.0, 6.0, 7.0, 8.5]   # phải đốt bao nhiêu giây
+const NEST_COOL := 10.0            # tắt lửa bấy nhiêu giây thì vỏ liền lại
+const NEST_HEAL := 0.25
+const NEST_CALL := 7              # đàn ùa ra khi ổ bị đốt, và khi còn một nửa
+const NEST_REST := 7.0
+const NEST_GAP := 6.5              # ổ còn sống thì cứ bấy nhiêu giây lại đẻ thêm (4 người)
+const KEG_BACK := 9.0
+const KEGS := 2
+# Phòng 4: Trạm nghiên cứu
+const PYLONS := 3
+const LAMP_RADIUS := [96.0, 90.0, 86.0, 86.0]
+const PYLON_RADIUS := 128.0        # trụ chạy thì quanh nó sạch khói
+const HAND_NEED := [5.0, 6.0, 7.0, 7.0]
+const HAND_BOTH := 3
+const STAND_TIME := [14.0, 15.0, 17.0, 17.0]
+const PYLON_N := 15
+const PYLON_HINT := 45.0
+const FOG_SEE := 78.0              # nhìn xa bao nhiêu khi không có đèn lọc
+
+static func reg(n: int) -> int:
+	return 1 if n > ROUNDS else 0
+
+## Số thứ tự hiện cho người chơi, 1 tới 5 ở mỗi khu vực.
+static func local(n: int) -> int:
+	return (n - 1) % ROUNDS + 1
+
+static func spot(n: int) -> String:
+	return "%s %d" % ["Phòng" if n > ROUNDS else "Tầng", local(n)]

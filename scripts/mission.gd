@@ -229,6 +229,22 @@ func _depot(s: Sim, dt: float) -> void:
 		s.sweep(s.arena.lift.get_center())
 		s._round_cleared()
 
+# ---------- Khu vực 2 dùng, xem marsh.gd ----------
+func extra() -> Dictionary:
+	return {}
+
+func busy_air(_s: Sim) -> bool:
+	return false
+
+func toxic(_s: Sim, _p: Sim.P) -> float:
+	return 0.0
+
+func shot(_s: Sim, _b: Sim.B) -> bool:
+	return false
+
+func blast(_s: Sim, _at: Vector2) -> void:
+	pass
+
 func switched(s: Sim, i: int) -> void:
 	if i == loud and not plain:
 		s.surge += roundi(Tuning.SIREN * s.crowd() * s.by_team(Tuning.DEPOT_K))

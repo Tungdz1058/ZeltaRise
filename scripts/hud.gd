@@ -3,6 +3,7 @@ extends CanvasLayer
 ## Thanh máu, đạn, đồng đội, thông báo và bảng kết quả.
 var game: Game
 var pain := 0.0
+var sick := 0.0           # màn hình xanh lên khi độc ngấm
 var show_debug := false
 var menu_open := false
 var _c := Control.new()
@@ -51,6 +52,8 @@ func _ready() -> void:
 	_big.offset_top = 120
 	_sub.offset_top = 196
 	Net.link_changed.connect(func(t: String) -> void: _link = t)
+	if Dev.has("tab"):  # chụp thử một trang của bàn chế tạo
+		open_shop.call_deferred(int(Dev.num("tab")))
 
 func banner(a: String, b: String) -> void:
 	_big.text = a
@@ -84,6 +87,7 @@ func _process(dt: float) -> void:
 	_big.modulate.a = clampf(_ban_t * 2.0, 0, 1)
 	_sub.modulate.a = _big.modulate.a
 	pain = maxf(0.0, pain - dt * 2.0)
+	sick = maxf(0.0, sick - dt * 1.4)
 	_toast_t -= dt
 	for f: Array in _feed:
 		f[2] -= dt
@@ -144,11 +148,21 @@ func _draw_hud() -> void:
 	if a > 0.0:
 		for i in 6:
 			_c.draw_rect(Rect2(Vector2(i * 14, i * 14), s - Vector2(i * 28, i * 28)), Color(0.75, 0.08, 0.12, a * (1.0 - i / 6.0)), false, 14)
+	if game.swamp and me.state == Sim.NORMAL:
+		var g := maxf(sick * 0.45, (0.16 if me.sick else 0.0) + me.tox * 0.24)
+		if g > 0.02:
+			for i in 7:
+				_c.draw_rect(Rect2(Vector2(i * 16, i * 16), s - Vector2(i * 32, i * 32)), Color(0.36, 0.72, 0.12, g * (1.0 - i / 7.0)), false, 16)
 	# Góc trái dưới: máu, thể lực, medkit
 	var y := s.y - 34
+	if game.swamp:  # thanh nhiễm độc nằm ngay dưới thanh máu
+		var full := me.tox >= 0.99
+		_bar(Rect2(28, y - 16, 260, 6), me.tox, Color("d8ff6a") if full and fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2 else Swamp.TOXIC)
+		if me.tox > 0.3 or me.sick:
+			_txt(Vector2(296, y + 14), "NHIỄM ĐỘC, ĐANG MẤT MÁU" if full else "Nhiễm độc %d%%" % int(me.tox * 100), 14, UI.RED if full else Swamp.TOXIC)
 	_bar(Rect2(28, y - 40, 260, 22), me.hp / float(me.max_hp), UI.GREEN if me.hp > me.max_hp * 0.35 else UI.RED)
 	_txt(Vector2(36, y - 23), "HP %d/%d" % [me.hp, me.max_hp], 16, UI.TEXT)
-	_bar(Rect2(28, y - 8, 260, 9), game.stamina / game.max_stamina(), Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
+	_bar(Rect2(28, y - 5, 260, 9) if game.swamp else Rect2(28, y - 8, 260, 9), game.stamina / game.max_stamina(), Color("6fb7e8") if game.stamina >= Tuning.DODGE_COST else Color("4d6a80"))
 	_c.draw_texture_rect_region(_items, Rect2(302, y - 46, 42, 42), Rect2(14, 0, 14, 14))
 	_txt(Vector2(350, y - 4), "x%d" % me.medkits, 21, UI.TEXT if me.medkits > 0 else UI.RED)
 	_txt(Vector2(350, y - 26), Settings.key_name("heal"), 16, UI.GREEN if me.medkits > 0 and me.hp < me.max_hp else UI.DIM)
@@ -159,7 +173,7 @@ func _draw_hud() -> void:
 	var mine := game.my_bank()
 	if mine[1] > 0:
 		_c.draw_rect(Rect2(28, y - 50, 260.0 * mine[1] / (Tuning.VEST_HEAVY if mine[3] else Tuning.VEST_MAX), 5), Color("8d97a6") if mine[3] else Color("7fa3c0"))
-	_good(2, Vector2(622, y - 42), 34, 1.0 if mine[2] > 0 else 0.4)
+	_good(8 if Items.reg else 2, Vector2(622, y - 42), 34, 1.0 if mine[2] > 0 else 0.4)
 	_txt(Vector2(660, y - 25), Settings.key_name("nade"), 16, UI.TEXT if mine[2] > 0 else UI.DIM)
 	_txt(Vector2(660, y - 6), "x%d" % mine[2], 17, UI.TEXT if mine[2] > 0 else UI.DIM)
 	_traps(Vector2(712, y - 42))
@@ -189,7 +203,7 @@ func _draw_hud() -> void:
 		_txt(Vector2(s.x - 92, y), "/ %d" % game.reserve, 22, UI.DIM if game.reserve > 0 else UI.RED)
 	# Trên giữa: round
 	var defend := game.defending()
-	var head := "Tầng %d/%d: %s" % [game.round_no, Tuning.ROUNDS, Tuning.FLOORS[game.round_no]]
+	var head := "%s/%d: %s" % [Tuning.spot(game.round_no), Tuning.ROUNDS, Tuning.FLOORS[game.round_no]]
 	if game.diff > 0:
 		head += " (%s)" % Tuning.DIFFS[game.diff]
 	var line := "Còn %d zombie" % game.left_n
@@ -198,9 +212,9 @@ func _draw_hud() -> void:
 		if game.phase == Sim.REST:
 			head = "Phòng nghỉ"
 		line = _boarding()
-		_pointer(game.arena.lift.get_center(), s, UI.GREEN, "Thang máy")
+		_pointer(game.arena.lift.get_center(), s, UI.GREEN, "Cửa lớn" if game.swamp else "Thang máy")
 	elif game.phase == Sim.LOST:
-		line = "Máy phát điện bị phá"
+		line = "Thuyền đã chìm" if game.swamp else "Máy phát điện bị phá"
 	elif defend:
 		line = "Đợt %d/3. Giữ máy phát điện thêm %d giây" % [game.aux[0] + 1, game.rest]
 		if game.aux[3] > 0:
@@ -240,12 +254,14 @@ func _draw_hud() -> void:
 		line = _line_line(s)
 	elif game.phase == Sim.PLAY and game.round_no == 4:
 		line = _cellar_line(s)
+	elif game.swamp and game.phase == Sim.PLAY:
+		line = game.swamp.line(self, s)
 	for w: EliteView in game.elites.values():
-		_pointer(w.position, s, UI.RED, "Bọc Giáp")
+		_pointer(w.position, s, UI.RED, "Tái Sinh" if game.swamp else "Bọc Giáp")
 	for d: Sprite2D in game.drops.values():
 		if d.frame == Sim.D_SAFE and (game.phase == Sim.CLEAR or game.phase == Sim.PLAY and d.position.distance_to(game.pos) < 460.0):
 			_pointer(d.position, s, Color("7be0ff"), "Két")
-		elif d.frame > Sim.D_SAFE:
+		elif d.frame in [Sim.D_PRINT, Sim.D_SAMPLE]:
 			_pointer(d.position, s, Color("d79bff"), "Bản vẽ" if d.frame == Sim.D_PRINT else "Mẫu vật")
 	_txt(Vector2(0, 38), head, 24, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_txt(Vector2(0, 64), line, 18, UI.GREEN if ready else UI.HOT if defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
@@ -398,7 +414,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 			t = "Bạn bị hạ gục. Chờ đồng đội tới cứu (còn %d giây)" % me.bleed
 		prog = me.prog
 	elif me.state == Sim.OUT:
-		t = "Bạn sẽ trở lại với %d HP nếu đội qua tầng này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
+		t = "Bạn sẽ trở lại với %d HP nếu đội xong nhiệm vụ này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
 		c = UI.DIM
 	elif game.healing:
 		t = "Đang dùng Medkit. Không bắn được, lăn thì phải làm lại"
@@ -406,12 +422,17 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		c = UI.GREEN
 	else:
 		var h := game._helping()
-		if me.hp <= me.max_hp * 0.4 and me.medkits > 0 and h == null and game.use_target() in ["", "wait", "shop"]:
-			t = "%s %s để dùng Medkit hồi máu" % ["Bấm" if Settings.v.use_toggle else "Giữ", Settings.key_name("heal")]
+		if (me.hp <= me.max_hp * 0.4 or me.tox > 0.85) and me.medkits > 0 and h == null and game.use_target() in ["", "wait", "shop", "putdown"]:
+			t = ("%s %s để dùng Medkit giải độc và hồi máu" if me.tox > 0.85 else "%s %s để dùng Medkit hồi máu") % ["Bấm" if Settings.v.use_toggle else "Giữ", Settings.key_name("heal")]
 			c = UI.GREEN
 		elif h:
 			t = "%s và đứng yên để cứu %s. Không tốn Medkit" % [_use_text(), h.who]
 			prog = h.prog
+		elif game.swamp and game.phase == Sim.PLAY and game.use_target() not in ["", "core", "crate", "safe"]:
+			var x: Array = game.swamp.prompt(game.use_target())
+			t = x[0]
+			prog = x[1]
+			c = x[2]
 		elif game.use_target() == "core":
 			t = "%s để nhận Phoenix Core. Bàn với đồng đội trước" % _use_text()
 			c = UI.HOT
@@ -496,13 +517,15 @@ func _prompts(me: Actor, s: Vector2) -> void:
 ## Ai đang giữ chân thang máy.
 func _boarding() -> String:
 	if game.ride >= 0.0:
-		return "Thang máy đang chạy"
+		return "Cửa đang mở" if Items.reg else "Thang máy đang chạy"
 	var wait := game.missing()
 	var all := game.actors.size()
 	if wait.size() == all:
+		if Items.reg:
+			return "Mọi người cùng tới cửa lớn để vào %s" % Tuning.spot(game.round_no + 1).to_lower() if game.phase == Sim.REST else "Mọi người cùng tới cửa lớn để sang phòng nghỉ"
 		return "Mọi người cùng vào thang máy để tới tầng %d" % (game.round_no + 1) if game.phase == Sim.REST else "Mọi người cùng vào thang máy để về phòng nghỉ"
 	var names := ", ".join(wait.map(func(a: Actor) -> String: return a.who if a.on else a.who + " (mất kết nối)"))
-	return "Thang máy %d/%d. Đang đợi: %s" % [all - wait.size(), all, names]
+	return "%s %d/%d. Đang đợi: %s" % ["Cửa lớn" if Items.reg else "Thang máy", all - wait.size(), all, names]
 
 func _boss_line(s: Vector2) -> String:
 	var a := game.aux[0]
@@ -727,6 +750,8 @@ func _fill_kept() -> void:
 		_kept.add_child(UI.label("Ván thử nghiệm: không nhận RP, bản vẽ và kinh nghiệm.", 17, UI.DIM))
 		return
 	_kept.add_child(UI.label("Giữ lại cho lần sau: %d/%d bản vẽ, %d RP (lần này được %d RP)" % [l.found(), Legacy.PRINTS, l.rp, l.haul], 17, Color("d79bff")))
+	if Items.reg:
+		_kept.add_child(UI.label("Trận này vẫn được lưu ở phòng nghỉ cuối, bản sau chơi tiếp được từ đó.", 16, UI.GREEN))
 	if game.phase != Sim.WIN or not l.took.has(Net.my_slot):
 		return
 	var mine: int = l.took[Net.my_slot]
@@ -775,10 +800,10 @@ func _open_panel(kind: int) -> void:
 	v.custom_minimum_size.x = 480 if kind == 9 else 720
 	v.add_theme_constant_override("separation", 12 if kind == 9 else 7)
 	frame.add_child(v)
-	var ttl: String = {Sim.WIPE: "CẢ ĐỘI ĐÃ GỤC", Sim.WIN: "QUA KHU VỰC!", 9: "Menu"}[kind]
+	var ttl: String = {Sim.WIPE: "CẢ ĐỘI ĐÃ GỤC", Sim.WIN: "HẾT BẢN 1.2" if Items.reg else "QUA KHU VỰC!", 9: "Menu"}[kind]
 	v.add_child(UI.label(ttl, 38 if kind == 9 else 30, UI.RED if kind == Sim.WIPE else UI.HOT))
 	if kind != 9:
-		v.add_child(UI.label(("Dừng ở tầng %d/%d" % [game.round_no, Tuning.ROUNDS] if kind == Sim.WIPE else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS) + ", mức %s" % Tuning.DIFFS[game.diff], 18, UI.DIM))
+		v.add_child(UI.label(("Dừng ở %s/%d" % [Tuning.spot(game.round_no).to_lower(), Tuning.ROUNDS] if kind == Sim.WIPE else "Trận đấu với The Mireborn sẽ có ở bản sau. Bạn đã qua cả 4 phòng" if Items.reg else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS) + ", mức %s" % Tuning.DIFFS[game.diff], 18, UI.DIM))
 		var g := GridContainer.new()
 		g.columns = 5
 		g.add_theme_constant_override("h_separation", 34)
@@ -794,15 +819,19 @@ func _open_panel(kind: int) -> void:
 		v.add_child(_kept)
 		_seen = ""
 		if kind == Sim.WIPE or kind == Sim.WIN:
-			v.add_child(UI.label("Về phòng nghỉ trước tầng %d, đầy máu, giữ đồ như lúc bước vào. Độ khó khi chơi lại:" % game.round_no if kind == Sim.WIPE else "Bầu độ khó cho lần chơi lại", 17, UI.DIM))
+			v.add_child(UI.label("Về phòng nghỉ trước %s, đầy máu, giữ đồ như lúc bước vào. Độ khó khi chơi lại:" % Tuning.spot(game.round_no).to_lower() if kind == Sim.WIPE else "Bầu độ khó cho lần chơi lại", 17, UI.DIM))
 			v.add_child(VoteRow.new())
 		if Net.is_host():
 			if kind == Sim.WIPE:
-				var retry := UI.button("Chơi lại tầng %d" % game.round_no, true)
+				var retry := UI.button("Chơi lại %s" % Tuning.spot(game.round_no).to_lower(), true)
 				retry.pressed.connect(Net.retry)
 				v.add_child(retry)
-			var again := UI.button("Chơi lại từ đầu khu vực", kind == Sim.WIN)
-			again.pressed.connect(func() -> void: Net.start_game())
+			if kind == Sim.WIN and Items.reg == 0:
+				var on := UI.button("Sang khu vực 2: Đầm Lầy Độc", true)
+				on.pressed.connect(func() -> void: Net.start_region(1))
+				v.add_child(on)
+			var again := UI.button("Chơi lại từ đầu khu vực", kind == Sim.WIN and Items.reg == 1)
+			again.pressed.connect(func() -> void: Net.start_region(Items.reg))
 			v.add_child(again)
 		else:
 			v.add_child(UI.label("Chờ host chọn chơi lại...", 18, UI.DIM))

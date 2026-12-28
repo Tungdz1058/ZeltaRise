@@ -58,7 +58,7 @@ func _process(_dt: float) -> void:
 	if now != _seen:
 		_seen = now
 		_build()
-	_next.text = "Tiếp theo: tầng %d, %s" % [game.round_no + 1, Tuning.FLOORS[game.round_no + 1]] if game.phase == Sim.REST else "Trận vẫn tiếp tục khi mở túi"
+	_next.text = "Tiếp theo: %s, %s" % [Tuning.spot(game.round_no + 1).to_lower(), Tuning.FLOORS[game.round_no + 1]] if game.phase == Sim.REST else "Trận vẫn tiếp tục khi mở túi"
 	_note.text = game.hud._toast if game.hud._toast_t > 0.0 else ""
 
 ## i từ 0: shop.png, từ -1 trở xuống: bag.png ô thứ -1 - i.
@@ -85,7 +85,9 @@ func _gun_pic(g: int, w := 90.0) -> TextureRect:
 
 ## Hình của vật phẩm i.
 func _item_pic(i: int, size := 40) -> TextureRect:
-	return _gun_pic(i - Items.GUN, size * 1.8) if i >= Items.GUN else _icon(-1 - i, size)
+	if Items.gun_of(i) >= 0:
+		return _gun_pic(Items.gun_of(i), size * 1.8)
+	return _icon(-19 if i == Items.NADE and Items.reg else -1 - i, size)
 
 func _build() -> void:
 	for c in _box.get_children():
@@ -130,13 +132,14 @@ func _trade(cols: Control) -> void:
 	var me := game.mine()
 	var l := _col(cols, "Của bạn: %d PC" % mine[0], 6)
 	for i in Tuning.SHOP.size():
+		var fire := i == 2 and Items.reg == 1
 		var c := Bank.cost(me.chr, i)
 		var full := Bank.full(i, me.medkits, mine[1], mine[2], mine[3])
 		var have: String = ["Có %d/%d" % [me.medkits, Tuning.MEDKIT_MAX], "Còn %d/%d" % [mine[1], Tuning.VEST_HEAVY if mine[3] else Tuning.VEST_MAX], "Có %d/%d" % [mine[2], Tuning.NADE_MAX]][i]
 		var bt := UI.button("Đã đầy" if full else "%d PC" % c, not full and mine[0] >= c)
 		bt.disabled = full or mine[0] < c
 		bt.pressed.connect(func() -> void: Net.act(["buy", i]))
-		_line(l, i, "%s  (%s)" % [Tuning.SHOP[i], have], Tuning.SHOP_TEXT[i], bt)
+		_line(l, 8 if fire else i, "%s  (%s)" % ["Lựu đạn lửa" if fire else Tuning.SHOP[i], have], "Nổ rồi để lại vùng lửa, mang tối đa 3" if fire else "Tự hồi 60 HP và giải hết độc, mang tối đa 3" if i == 0 and Items.reg else Tuning.SHOP_TEXT[i], bt)
 	if me.chr == Skills.KENZA:
 		l.add_child(UI.label("Kenza chế tạo rẻ hơn 20%, rã đồ được nhiều hơn.", 15, Tuning.COLORS[1]))
 	var r := _col(cols, "Quỹ đội: %d TF" % b.tf, 7)
@@ -155,7 +158,7 @@ func _trade(cols: Control) -> void:
 			bt.pressed.connect(func() -> void:
 				Sfx.play("vote")
 				Net.act(["vote", u]))
-		_line(r, 3 + u if u < 3 else -12, "%s  (cấp %d/%d)" % [Tuning.UPG[u], lv, top], Tuning.UPG_TEXT[u], bt)
+		_line(r, 3 + u if u < 3 else -12, "%s  (cấp %d/%d)" % ["Thuyền" if u == Bank.GEN and Items.reg else Tuning.UPG[u], lv, top], "Thuyền thêm 25% máu mỗi cấp" if u == Bank.GEN and Items.reg else Tuning.UPG_TEXT[u], bt)
 	r.add_child(UI.label("Bấm để bỏ phiếu, bấm lại để rút. Đủ phiếu thì mua ngay.", 15, UI.DIM))
 
 func _col(parent: Control, t: String, icon: int) -> VBoxContainer:
@@ -203,7 +206,7 @@ func _craft(cols: Control) -> void:
 	have.add_theme_constant_override("separation", 8)
 	have.add_child(_icon(6, 28))
 	have.add_child(UI.label("%d PC   " % pc, 19, Color("f0c04a")))
-	for k in 3:
+	for k: int in Items.mats():
 		have.add_child(_icon(-1 - k, 28))
 		have.add_child(UI.label("%s %d   " % [Tuning.ITEMS[k], d.bag[k]], 17))
 	if me.chr == Skills.KENZA:
@@ -214,30 +217,43 @@ func _craft(cols: Control) -> void:
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
-	for r in 12:
+	for r in _shown_recipes(d):
 		g.add_child(_recipe(r, me.chr, d, pc))
+
+## Khu vực 2 có 16 công thức, không vừa một trang: chỉ hiện đạn của súng đang có, bỏ súng trường và lựu đạn thường.
+func _shown_recipes(d: Dictionary) -> Array:
+	if Items.reg == 0:
+		return range(12)
+	var o := [12, 1, 2, 3]
+	for g in 5:
+		if g in d.guns or d.bag[Items.gun(g)] > 0:
+			o.append(13 if g == Items.FLAME else 4 + g)
+	o.append_array([14, 15, 8, 9, 10, 11])
+	return o.slice(0, 15)
 
 func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 	var c := Items.cost(r, chr, d.pack)
 	var text: String = Tuning.GUN_TEXT[r] if r < 4 else "+%d viên" % Tuning.AMMO_CRAFT[r - 4] if r < 8 \
-			else ["Đâm và làm chậm zombie dẫm vào", "Nổ khi zombie tới gần", "Đỡ thay 100 sát thương, nặng 7 kg", "Túi thêm 5 ô (cấp %d/3)" % d.pack][r - 8]
+			else Tuning.RECIPE_TEXT2[r - 12] if r > 11 else ["Đâm và làm chậm zombie dẫm vào", "Nổ khi zombie tới gần", "Đỡ thay 100 sát thương, nặng 7 kg", "Túi thêm 5 ô (cấp %d/3)" % d.pack][r - 8]
+	var ammo := r >= 4 and r < 8 or r == 13
 	var why := ""
 	var known := Net.legacy.knows(r, d.pack)
 	if not known:
 		text = "Bản vẽ ở két " + Tuning.SAFE_WHERE[Legacy.print_of(r, d.pack)]
 	if not known:
 		why = "Thiếu bản vẽ"
-	elif r < 4 and (r in d.guns or d.bag[Items.GUN + r] > 0):
+	elif (r < 4 or r == 12) and (Items.gun_of(Items.made(r)) in d.guns or d.bag[Items.made(r)] > 0) or r == 15 and d.suit:
 		why = "Đã có"
-	elif r in [8, 9] and d.bag[r + 1] >= Tuning.TRAP_MAX or r == 11 and d.pack >= 3 or r == 10 and d.heavy and game.my_bank()[1] >= Tuning.VEST_HEAVY:
+	elif r == 14 and d.bag[Items.NADE] >= Tuning.NADE_MAX or r in [8, 9] and d.bag[r + 1] >= Tuning.TRAP_MAX or r == 11 and d.pack >= 3 or r == 10 and d.heavy and game.my_bank()[1] >= Tuning.VEST_HEAVY:
 		why = "Tối đa"
-	elif r >= 4 and r < 8 and d.bag[r - 1] >= Items.limit(r - 1):
+	elif ammo and d.bag[Items.made(r)] >= Items.limit(Items.made(r)):
 		why = "Đã đầy"
-	elif r >= 4 and r < 8 and d.packs >= Tuning.AMMO_PACKS:
+	elif ammo and d.packs >= Tuning.AMMO_PACKS:
 		why = "Hết lượt"
 	var ok: bool = why == "" and pc >= c[0]
-	for k in 3:
-		ok = ok and d.bag[k] >= c[k + 1]
+	var mats := Items.mats()
+	for k in mats.size():
+		ok = ok and d.bag[mats[k]] >= c[k + 1]
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 1, 6))
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -246,11 +262,11 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 	p.add_child(v)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
-	h.add_child(_gun_pic(r, 72) if r < 4 else _icon([-4, -5, -6, -7, -10, -11, -12, -13][r - 4], 34))
+	h.add_child(_gun_pic(Items.gun_of(Items.made(r)), 72) if r < 4 or r == 12 else _icon([-4, -5, -6, -7, -10, -11, -12, -13, 0, -18, -19, -15][r - 4], 34))
 	var t := VBoxContainer.new()
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	t.add_theme_constant_override("separation", 0)
-	t.add_child(UI.label(Items.recipe_name(r) + ("  x%d" % d.bag[r + 1] if r in [8, 9] else ""), 17))
+	t.add_child(UI.label(Items.recipe_name(r) + ("  x%d" % d.bag[Items.made(r)] if r in [8, 9, 14] else ""), 17))
 	var s := UI.label(text, 13, UI.DIM)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.add_child(s)
@@ -260,10 +276,10 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 	var low := HBoxContainer.new()
 	low.add_theme_constant_override("separation", 4)
 	v.add_child(low)
-	for k in 4:
+	for k in c.size():
 		if c[k] > 0:
-			low.add_child(_icon(6 if k == 0 else -k, 20))
-			low.add_child(UI.label("%d " % c[k], 15, UI.TEXT if (pc if k == 0 else d.bag[k - 1]) >= c[k] else UI.RED))
+			low.add_child(_icon(6 if k == 0 else -1 - mats[k - 1], 20))
+			low.add_child(UI.label("%d " % c[k], 15, UI.TEXT if (pc if k == 0 else d.bag[mats[k - 1]]) >= c[k] else UI.RED))
 	var fill := Control.new()
 	fill.size_flags_horizontal = SIZE_EXPAND_FILL
 	low.add_child(fill)
@@ -294,7 +310,7 @@ func _bag_tab(cols: Control) -> void:
 		_slot(l, _gun_pic(g, 80) if g >= 0 else null, "%s. %s" % [Settings.key_name("gun%d" % (k + 1)), Tuning.GUNS[g] if g >= 0 else "Trống"],
 			"%d / %d viên" % [game.mags[k], game.spare(g)] if g >= 0 else "Chế tạo hoặc nhặt súng", bt)
 	var top: int = Tuning.VEST_HEAVY if d.heavy else Tuning.VEST_MAX
-	_slot(l, _icon(-12 if d.heavy else 1), "Giáp nặng" if d.heavy else "Áo giáp", "Còn %d/%d" % [bank[1], top] if bank[1] > 0 else "Không có", null)
+	_slot(l, _icon(-12 if d.heavy else 1), "Giáp nặng" if d.heavy else "Áo giáp", ("Còn %d/%d" % [bank[1], top] if bank[1] > 0 else "Không có") + (", mặc trong áo chống độc" if d.suit else ""), null)
 	var kg := game.load_kg()
 	var most: float = Net.legacy.carry(Net.my_slot, me.chr)
 	var b := game.burden()
@@ -344,9 +360,9 @@ func _slot(parent: Control, pic: Control, a: String, b: String, bt: Button, tint
 func _actions(parent: Control, i: int, d: Dictionary, chr: int) -> void:
 	var rest := game.phase == Sim.REST
 	var n := mini(d.bag[i], Tuning.STACK[i])
-	parent.add_child(UI.label("%s: có %d, nặng %.1f kg" % [Tuning.ITEMS[i], d.bag[i], d.bag[i] * Tuning.WEIGHT[i]], 18, UI.HOT))
-	if i >= Items.GUN:
-		parent.add_child(UI.label(Tuning.GUN_TEXT[i - Items.GUN], 15, UI.DIM))
+	parent.add_child(UI.label("%s: có %d, nặng %.1f kg" % [Items.title(i), d.bag[i], d.bag[i] * Tuning.WEIGHT[i]], 18, UI.HOT))
+	if Items.gun_of(i) >= 0:
+		parent.add_child(UI.label(Tuning.GUN_TEXT[Items.gun_of(i)], 15, UI.DIM))
 	var f := HFlowContainer.new()
 	f.add_theme_constant_override("h_separation", 8)
 	f.add_theme_constant_override("v_separation", 8)
@@ -357,7 +373,7 @@ func _actions(parent: Control, i: int, d: Dictionary, chr: int) -> void:
 		bt.add_theme_font_size_override("font_size", 15)
 		bt.pressed.connect(func() -> void: Net.act(["item", op, i]))
 		f.add_child(bt)
-	if i >= Items.GUN:
+	if Items.gun_of(i) >= 0:
 		add.call("Cầm ở phím %s" % Settings.key_name("gun1"), Items.HOLD_A, true)
 		add.call("Cầm ở phím %s" % Settings.key_name("gun2"), Items.HOLD_B, true)
 	for a: Actor in game.actors.values():
@@ -366,11 +382,11 @@ func _actions(parent: Control, i: int, d: Dictionary, chr: int) -> void:
 	if rest:
 		add.call("Cất %d vào kho" % n, Items.STORE)
 		var m := Items.scraps(i, chr)
-		if m[0] + m[1] + m[2] > 0:
+		if m.max() > 0:
 			var got: Array = []
-			for k in 3:
+			for k in m.size():
 				if m[k] > 0:
-					got.append("%d %s" % [m[k], Tuning.ITEMS[k].to_lower()])
+					got.append("%d %s" % [m[k], Tuning.ITEMS[Items.mats()[k]].to_lower()])
 			add.call("Rã lấy " + ", ".join(got), Items.BREAK)
 		if Items.price(i) > 0:
 			add.call("Bán %d được %d PC" % [n, Items.price(i) * n], Items.SELL)
@@ -382,7 +398,7 @@ func _tiles(bag: Array, cap: int, per_row: int, tap: Callable, chosen := -1) -> 
 	f.custom_minimum_size.x = per_row * (TILE + 4)
 	f.add_theme_constant_override("h_separation", 4)
 	f.add_theme_constant_override("v_separation", 4)
-	for i: int in [11, 12, 13, 14, 7, 8, 9, 10, 3, 4, 5, 6, 0, 1, 2]:
+	for i: int in [18, 11, 12, 13, 14, 7, 8, 9, 10, 3, 4, 5, 6, 17, 0, 1, 2, 15, 16]:
 		var left: int = bag[i]
 		while left > 0:
 			var n := mini(left, Tuning.STACK[i])
@@ -391,7 +407,7 @@ func _tiles(bag: Array, cap: int, per_row: int, tap: Callable, chosen := -1) -> 
 			var bt := Button.new()
 			bt.custom_minimum_size = Vector2(w * TILE + (w - 1) * 4, TILE)
 			bt.focus_mode = FOCUS_NONE
-			bt.tooltip_text = Tuning.ITEMS[i]
+			bt.tooltip_text = Items.title(i)
 			bt.add_theme_stylebox_override("normal", UI.box(UI.PANEL, UI.HOT if i == chosen else UI.LINE, 2))
 			bt.add_theme_stylebox_override("hover", UI.box(UI.PANEL.lightened(0.12), UI.HOT, 2))
 			bt.add_theme_stylebox_override("pressed", UI.box(UI.PANEL.darkened(0.15), UI.HOT, 2))
@@ -455,7 +471,7 @@ func _lab(cols: Control) -> void:
 			bt.disabled = true
 		else:
 			bt = _ballot(Legacy.PRINT + i)
-		_line(v, [0, 0, 0, -11, -12, -13, -13][i], Tuning.PRINT_NAME[i], "Két %s" % Tuning.SAFE_WHERE[i], bt, _gun_pic(i + 1, 60) if i < 3 else null, 5)
+		_line(v, [0, 0, 0, -11, -12, -13, -13, 0][i], Tuning.PRINT_NAME[i], "Két %s" % Tuning.SAFE_WHERE[i], bt, _gun_pic(i + 1, 60) if i < 3 else _gun_pic(4, 60) if i == Legacy.FLAMER else null, 5)
 	var r := _col(cols, "Điểm nghiên cứu: %d RP" % l.rp, 7)
 	if l.open_all:
 		r.add_child(_note_box("Đang chơi thử nghiệm: mọi công thức đều mở, đổi lại không nhận RP, bản vẽ và kinh nghiệm."))

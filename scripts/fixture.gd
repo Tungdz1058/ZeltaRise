@@ -14,6 +14,9 @@ func setup(i: int) -> void:
 	idx = game.arena.spots_of(kind).find(game.arena.spots[i][1])
 	_spr.texture = load("res://assets/img/fixtures.png")
 	_spr.hframes = 21
+	if kind >= Arena.LOCKER:
+		_spr.texture = load("res://assets/img/fixtures2.png")
+		_spr.hframes = 12
 	_spr.offset = Vector2(0, -34)
 	add_child(_spr)
 	_light.texture = load("res://assets/img/light.png")
@@ -47,6 +50,17 @@ func live() -> bool:
 			return a == 0
 		Arena.STATION:
 			return a == 1 and game.aux[1 + idx] == 0
+		Arena.LOCKER:
+			return game.phase == Sim.PLAY and a >> 4 == 0 and not game.aux[2] & (1 << idx) and game.aux[2] >> 4 == 0
+		Arena.CRANK:
+			return game.phase == Sim.PLAY and (a >> 4) - 1 == idx and game.swamp.events[idx] == Marsh.SHUT and game.aux[7] > 0
+		Arena.PURIFIER:
+			return game.phase == Sim.PLAY and game.aux[4] > 0
+		Arena.WHEEL:
+			return game.phase == Sim.PLAY and not a & 48 and idx / 2 == (a & 15) - 1
+		Arena.PYLON:
+			var k := game.swamp.live.find(idx)
+			return game.phase == Sim.PLAY and k >= 0 and game.aux[k] < 255
 	return game.phase == Sim.REST
 
 func _process(dt: float) -> void:
@@ -92,8 +106,25 @@ func _process(dt: float) -> void:
 		Arena.STATION:
 			_spr.frame = 14 if game.aux[1 + idx] == 2 or game.aux[1 + idx] == 1 and fmod(_t, 0.4) < 0.2 else 13
 			c = Color("ffe9a0") if game.aux[1 + idx] else Color("ff7a4a")
+		Arena.LOCKER:
+			_spr.frame = 0 if on or not game.aux[2] & (1 << idx) else 1 if (game.aux[0] >> 4) - 1 == idx and not game.aux[2] & 8 else 2
+			c = Color("8dffcf")
+		Arena.CRANK:
+			_spr.frame = 3
+			c = Color("ffcf5a")
+			_spr.position.x = 0.0
+		Arena.PURIFIER:
+			_spr.frame = 6 if game.aux[2] >> 4 == Marsh.PURGE and not on or game.phase == Sim.CLEAR else 5
+			c = Color("ff7a4a") if on else Color("8dffcf")
+		Arena.WHEEL:
+			_spr.frame = 7 if on else 8
+			c = Color("ffcf5a")
+		Arena.PYLON:
+			var k := game.swamp.live.find(idx)
+			_spr.frame = 11 if k < 0 else 10 if game.aux[k] == 255 or game.phase == Sim.CLEAR else 9
+			c = Color("ffcf5a") if _spr.frame == 9 else Color("8dffcf")
 	_light.color = c
-	_light.energy = 0.5 + 0.15 * sin(_t * 4.0) if on or kind == Arena.SWITCH else 0.0
+	_light.energy = 0.5 + 0.15 * sin(_t * 4.0) if on or kind == Arena.SWITCH or _spr.frame in [6, 10] and kind >= Arena.LOCKER else 0.0
 	if kind == Arena.STATION and game.aux[1 + idx]:  # trạm đã bật thì soi sáng cả phòng
 		_light.texture_scale = 2.2
 		_light.energy = 0.8
@@ -103,7 +134,12 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 11.0, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO)
-	if live() and kind != Arena.POLE_AT:  # mũi tên nhấp nhô báo chỗ có thể dùng
+	if kind == Arena.PURIFIER and game.phase == Sim.PLAY:  # ba ngăn bình lọc
+		for i in 3:
+			var r := Rect2(-10 + i * 7, -31, 6, 14)
+			if game.aux[0] & 15 > i:
+				draw_rect(r, Color("8fd8e8") if game.aux[4] != i + 1 or fmod(_t, 0.4) < 0.2 else Color("ff5a4a"))
+	if live() and kind != Arena.POLE_AT and (kind != Arena.PYLON or game.swamp.near(position)):  # mũi tên nhấp nhô báo chỗ có thể dùng
 		var y := -58.0 + sin(_t * 4.0) * 2.5
 		draw_colored_polygon(PackedVector2Array([Vector2(-5, y), Vector2(5, y), Vector2(0, y + 6)]), Color("ffe07a"))
 	if kind == Arena.SWITCH and game.phase == Sim.PLAY and game.aux[idx] > 0 and game.aux[idx] < 255:
@@ -135,13 +171,24 @@ class Pads extends Node2D:
 			for y: float in [r.position.y, r.end.y - 3]:
 				draw_rect(Rect2(r.position.x + i * 8, y, 8, 3), Color("c29a35") if i % 2 else Color("2f2d31"))
 		draw_rect(r.grow(1), Color(c, a), false, 2.0)
+	func _mat(r: Rect2, c: Color, a: float) -> void:  # bậc thềm trước cửa lớn
+		draw_rect(r, Color("2a302b"))
+		for i in 4:
+			draw_rect(Rect2(r.position + Vector2(2, 2 + i * 11.5), Vector2(r.size.x - 4, 9)), Color("39423b"))
+		draw_rect(r.grow(1), Color(c, a), false, 2.0)
 	func _draw() -> void:
 		var ar := game.arena
 		if ar.entry != ar.lift:
-			_plate(ar.entry, Color("59626f"), 0.8)
+			if Items.reg:
+				_mat(ar.entry, Color("59626f"), 0.5)
+			else:
+				_plate(ar.entry, Color("59626f"), 0.8)
 		var ready := game.phase == Sim.REST or game.phase == Sim.CLEAR
 		var c := Color("7bffb8") if ready else Color("a8433c")
-		_plate(ar.lift, c, 0.9)
+		if Items.reg:
+			_mat(ar.lift, c, 0.8)
+		else:
+			_plate(ar.lift, c, 0.9)
 		if ready:
 			var k := 0.5 + 0.5 * sin(_t * 4.0)
 			draw_rect(ar.lift, Color(c, 0.1 + 0.14 * k))

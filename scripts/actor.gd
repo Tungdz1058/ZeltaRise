@@ -35,6 +35,9 @@ var _tag: Label
 var _lamp := PointLight2D.new()
 var torch := false          # tầng tối: đèn pin chiếu theo hướng ngắm
 var _cone := PointLight2D.new()
+var load_round := 1         # tầng nào, để biết đang mang món gì
+var tox := 0.0              # thanh nhiễm độc
+var sick := false           # đang đứng trong khí
 var crowd := 0              # số đồng đội đứng gần, để đèn không cộng dồn làm chói
 
 func _ready() -> void:
@@ -49,11 +52,11 @@ func _ready() -> void:
 	_body.offset = Vector2(0, -12)
 	add_child(_body)
 	_gun.texture = load("res://assets/img/guns.png")
-	_gun.hframes = 4
+	_gun.hframes = 5
 	_gun.centered = false
 	_gun.offset = Vector2(-4, -4)
 	add_child(_gun)
-	_part.texture = load("res://assets/img/items.png")
+	_part.texture = load(Game.items_file(load_round))
 	_part.hframes = Sim.D_KINDS
 	_part.frame = 5
 	_part.position = Vector2(0, -31)
@@ -94,7 +97,7 @@ func _ready() -> void:
 
 func fire() -> void:
 	_kick = 1.0
-	_muzzle.energy = [1.3, 2.2, 1.0, 2.0][gun]
+	_muzzle.energy = [1.3, 2.2, 1.0, 2.0, 1.1][gun]
 
 func charges() -> int:
 	return (marks >> 4) & 3
@@ -121,6 +124,8 @@ func _process(dt: float) -> void:
 	visible = state != 2
 	modulate = Color(1, 1, 1, 1.0 if on else 0.35)
 	_body.self_modulate = Color(1 + _flash * 2, 1 - _flash * 0.4, 1 - _flash * 0.4)
+	if tox > 0.5:
+		_body.self_modulate = _body.self_modulate.lerp(Color(0.72, 1.12, 0.62), (tox - 0.5) * 1.2)
 	if marks & Skills.M_AFTER:
 		_body.self_modulate = _body.self_modulate.lerp(Color(0.55, 0.6, 0.8), 0.6)
 	var left := cos(aim) < 0.0
@@ -137,7 +142,7 @@ func _process(dt: float) -> void:
 	else:
 		f = int(_t * 1.8) % 2
 	_body.frame = chr * 11 + f
-	_gun.visible = state == 0 and not flags & Sim.F_ROLL and not stuck and not carry
+	_gun.visible = state == 0 and not flags & Sim.F_ROLL and not stuck and (not carry or load_round == 9 and Net.solo)
 	_part.visible = carry and state == 0
 	_gun.rotation = aim + (sin(_t * 9.0) * 0.25 + (0.7 if not left else -0.7) if flags & Sim.F_RELOAD else 0.0)
 	_gun.flip_v = left
@@ -145,7 +150,7 @@ func _process(dt: float) -> void:
 	_gun.offset.y = -4.0
 	_gun.position = Vector2(0, -8) - Vector2.from_angle(aim) * _kick * 2.5
 	_gun.show_behind_parent = false
-	_muzzle.position = Vector2(0, -9) + Vector2.from_angle(aim) * [17.0, 18.0, 14.0, 24.0][gun]
+	_muzzle.position = Vector2(0, -9) + Vector2.from_angle(aim) * [17.0, 18.0, 14.0, 24.0, 18.0][gun]
 	_lamp.energy = lerpf(_lamp.energy, (0.55 if me else 0.4) / (1.0 + 0.9 * crowd), minf(1.0, dt * 5.0))
 	_cone.rotation = aim
 	_cone.energy = (1.05 if me else 0.7) if state == 0 and on else 0.0
@@ -165,6 +170,9 @@ func _draw() -> void:
 	elif state == 0 and not me and not plain:
 		draw_rect(Rect2(-9, -28, 18, 3), Color("101218"))
 		draw_rect(Rect2(-8, -27, 16.0 * hp / max_hp, 1), UI.GREEN if hp > max_hp * 0.35 else UI.RED)
+		if tox > 0.02:
+			draw_rect(Rect2(-9, -25, 18, 3), Color("101218"))
+			draw_rect(Rect2(-8, -24, 16.0 * tox, 1), Swamp.TOXIC)
 	if state == 0 and flags & Sim.F_DUTY:  # đang làm nhiệm vụ: cả đội nhìn vào mà bảo vệ
 		var y := -46.0 + sin(_t * 5.0) * 1.5
 		var c := Color("7be0ff")

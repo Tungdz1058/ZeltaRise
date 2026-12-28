@@ -6,6 +6,8 @@ var _view: StoryView
 var _scene := ""
 var _i := 0
 var _more: Array = []
+var _reg := 0
+var _box: Control
 
 func _ready() -> void:
 	layer = 2
@@ -13,22 +15,40 @@ func _ready() -> void:
 	bg.color = UI.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	_fill()
+
+func _fill() -> void:
+	if _box:
+		_box.queue_free()
 	var cc := CenterContainer.new()
+	_box = cc
+	var order: Array = Tale.ORDER2 if _reg else Tale.ORDER
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(cc)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size.x = 860
 	v.add_theme_constant_override("separation", 10)
 	cc.add_child(v)
-	v.add_child(UI.label("Cốt truyện: Khu vực 1", 32, UI.HOT))
-	var seen: Array = Tale.ORDER.filter(func(k: String) -> bool: return k in Net.watched)
-	v.add_child(UI.label("Đã xem %d/%d cảnh. Cảnh chưa gặp sẽ mở khi bạn chơi tới đó." % [seen.size(), Tale.ORDER.size()], 17, UI.DIM))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	v.add_child(top)
+	var t := UI.label("Cốt truyện", 32, UI.HOT)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(t)
+	for r in 2:
+		var rb := UI.button("Khu vực %d" % (r + 1), r == _reg)
+		rb.pressed.connect(func() -> void:
+			_reg = r
+			_fill())
+		top.add_child(rb)
+	var seen: Array = order.filter(func(k: String) -> bool: return k in Net.watched)
+	v.add_child(UI.label("Đã xem %d/%d cảnh. Cảnh chưa gặp sẽ mở khi bạn chơi tới đó." % [seen.size(), order.size()], 17, UI.DIM))
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 10)
 	g.add_theme_constant_override("v_separation", 8)
 	v.add_child(g)
-	for k: String in Tale.ORDER:
+	for k: String in order:
 		var ok := k in seen
 		var b := UI.button(Tale.NAMES[k] if ok else "Chưa mở")
 		b.custom_minimum_size = Vector2(280, 42)
@@ -40,7 +60,7 @@ func _ready() -> void:
 	v.add_child(row)
 	var all := UI.button("Xem lại từ đầu", true)
 	all.disabled = seen.is_empty()
-	all.pressed.connect(func() -> void: _play(seen.filter(func(k: String) -> bool: return not k.begins_with("D"))))  # tài liệu đã nằm trong cảnh phòng nghỉ
+	all.pressed.connect(func() -> void: _play(seen.filter(func(k: String) -> bool: return not Tale.core(k).begins_with("D"))))  # tài liệu đã nằm trong cảnh phòng nghỉ
 	var back := UI.button("Quay lại")
 	back.pressed.connect(func() -> void:
 		closed.emit()
@@ -63,8 +83,10 @@ func _play(list: Array) -> void:
 func flags() -> int:
 	var f := 0
 	for k in 4:
-		if "D%d" % (k + 1) in Net.watched:
+		if ("2D%d" if _reg else "D%d") % (k + 1) in Net.watched:
 			f |= 1 << k
+		if _reg and "D%d" % (k + 1) in Net.watched:
+			f |= Tale.OLD
 	return f
 
 ## Ở menu không có sân đấu để dựng cảnh cắt, nên chỉ chiếu những đoạn có chữ.

@@ -15,6 +15,8 @@ const UP := Vector2(0, -9)
 func shot(p: Vector2, ang: float, g := 0) -> void:
 	for a in Items.fan(g, ang):
 		shots.append([p + Vector2.from_angle(a) * 14.0, Vector2.from_angle(a) * Tuning.G_SPEED[g], Tuning.G_LIFE[g], g])
+		if g == Items.FLAME:  # thêm vài đốm lửa cho đầy luồng
+			shots.append([p + Vector2.from_angle(a) * 9.0, Vector2.from_angle(a + randf_range(-0.1, 0.1)) * Tuning.G_SPEED[g] * 0.92, Tuning.G_LIFE[g] * 0.9, g])
 
 func ring(p: Vector2, r: float, c: Color, time := 0.6) -> void:
 	rings.append([p, 0.0, r, c, time])
@@ -42,10 +44,12 @@ func _process(dt: float) -> void:
 			s[0] += s[1] * dt * 0.5
 			if gone:
 				break
-			if arena.is_solid(s[0].x, s[0].y):
+			if arena.is_solid(s[0].x, s[0].y) and s[3] == Items.FLAME:
+				gone = true
+			elif arena.is_solid(s[0].x, s[0].y):
 				burst(s[0], s[1].angle() + PI, 4, Color("ffd27a"), 70.0)
 				gone = true
-			elif s[3] != Items.SNIPER and game.zombie_near(s[0]):
+			elif not s[3] in [Items.SNIPER, Items.FLAME] and game.zombie_near(s[0]):
 				gone = true
 		if not gone:
 			a.append(s)
@@ -77,6 +81,12 @@ func _process(dt: float) -> void:
 
 func _draw() -> void:
 	for s: Array in shots:
+		if s[3] == Items.FLAME:
+			var u: float = 1.0 - s[2] / Tuning.G_LIFE[s[3]]
+			var r := 2.5 + u * 8.5
+			draw_circle(s[0] + UP * (1.0 - u * 0.4), r, Color(1.0, 0.45 - u * 0.25, 0.1, 0.5 * (1.0 - u * u)))
+			draw_circle(s[0] + UP * (1.0 - u * 0.4), r * 0.55, Color(1.0, 0.9 - u * 0.4, 0.45, 0.85 * (1.0 - u)))
+			continue
 		var d: Vector2 = s[1].normalized()
 		var l: float = [13.0, 6.0, 9.0, 60.0][s[3]]
 		draw_line(s[0] + UP - d * l, s[0] + UP, Color(0.6, 0.9, 1.0, 0.5) if s[3] == Items.SNIPER else Color(1, 0.72, 0.3, 0.55), 2.0)

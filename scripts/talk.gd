@@ -21,12 +21,12 @@ static func line(id: String) -> Array:
 			return [e[1], e[2], e[4].trim_prefix("“").trim_suffix("”")]
 	return []
 
-## CG-01 tới CG-12: gục, cứu, được cứu.
+## CG-01 tới CG-12 và 2CG-04 tới 2CG-07: gục, cứu, được cứu.
 static func cry(id: String) -> bool:
-	return id.begins_with("CG") and int(id.right(2)) <= 12
+	return id.begins_with("CG") and int(id.right(2)) <= 12 or id in ["2CG-04", "2CG-05", "2CG-06", "2CG-07"]
 
 static func life(id: String) -> float:
-	return CRY_LATE if cry(id) else KEEP if id.begins_with("CG") or line(id)[0] == "Kenza" else LATE
+	return CRY_LATE if cry(id) else KEEP if Tale.core(id).begins_with("CG") or line(id)[0] == "Kenza" else LATE
 
 func push(id: String) -> void:
 	if not Settings.v.mc or line(id).is_empty():
