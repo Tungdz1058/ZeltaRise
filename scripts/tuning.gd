@@ -323,7 +323,7 @@ const KNEEL_TIME := 2.4
 const KNEEL_CD := 4.0
 const RED_HITS := [2, 2, 2, 3]             # máy dập phải nghiền mấy lần
 const VALVE_N := 7                         # đàn nhắm vào người vặn van
-const PAID := [40, 62, 72, 66, 28, 62, 66, 66, 62, 0]         # số zombie được trả tiền ở mỗi tầng khi đủ 4 người
+const PAID := [40, 62, 72, 66, 28, 62, 66, 66, 62, 48]         # số zombie được trả tiền ở mỗi tầng khi đủ 4 người
 const LAZY_GAP := 2.9                      # hết zombie dự kiến mà nhiệm vụ chưa xong thì vẫn lai rai
 const SIREN := 24                          # đàn kéo tới khi còi hú (4 người)
 const AMBUSHES := 4
@@ -377,7 +377,7 @@ const WIRES := [6, 4, 4, 4]                # nối dây: số dây theo số ng�
 const NAG_AT := [0.1, 0.5]                 # đang làm nhiệm vụ: zombie quấy nhiễu tới ở hai mốc tiến độ này
 const NAG_WARN := 1.0                      # báo trước bấy nhiêu giây
 const NAG_GAP := 3.0                       # nối dây không có tiến độ, nhịp hai tới sau bấy nhiêu giây
-const NAG := {"switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "safe": [3, 4, 6, 8], "wires": [4, 6, 8, 10],
+const NAG := {"relic": [2, 3, 4, 5], "mount": [2, 3, 4, 5], "gunfix": [2, 3, 4, 5], "wind": [2, 3, 4, 5], "switch": [3, 4, 6, 8], "weld": [3, 4, 6, 8], "valve": [2, 3, 5, 6], "safe": [3, 4, 6, 8], "wires": [4, 6, 8, 10],
 	"burst": [2, 4, 5, 7], "crank": [2, 3, 5, 6], "root": [2, 3, 5, 6], "wheel": [2, 3, 5, 6], "pylon": [3, 5, 7, 9]}  # tổng hai nhịp, theo số người
 const MISTAKE_N := 3                       # làm sai mini game thì gây tiếng động
 const REST_HEAL := 50
@@ -535,7 +535,7 @@ const SAFE_POOL := [[1, 3, 11], [0, 5, 8], [2, 4, 12], [6, 10, 9], [], [7, 0, 1]
 const SAFE_WHERE := ["tầng 2", "tầng 1", "tầng 3", "tầng 1", "tầng 3", "tầng 2", "tầng 4", "phòng 1, khu vực 2", "tầng 2", "tầng 4", "tầng 4", "tầng 1", "tầng 3"]
 const SAFE_TIME := [4.0, 3.5, 3.5, 3.5]        # giữ phím bao lâu để mở két, theo số người
 const LEGACY_DIFF := [1.0, 1.4, 1.8]           # RP và kinh nghiệm theo độ khó
-const RP_FLOOR := [10, 12, 14, 16, 40, 12, 14, 16, 18, 0]
+const RP_FLOOR := [10, 12, 14, 16, 40, 12, 14, 16, 18, 60]
 const RP_DOC := 8
 const RP_SAMPLE := 6
 const RP_SPARE := 12                           # két có bản vẽ đã biết
@@ -761,6 +761,7 @@ const SEQ_BEAT := 0.62
 const RELAPSE := 5.0               # làm sai thì khói tràn vào lại, phải giữ thêm bấy nhiêu giây
 # Phòng 2: Hồ nước độc. Cả đội sống trên thuyền
 const GATES := 3
+const WIRE_SLOW := 0.5              # kẽm gai trên con đường chìm
 const WATER_TOX := 2.0             # rơi xuống nước thì ngấm rất nhanh
 const SAIL_TIME := 15.0            # một chặng
 const BOARD_WAIT := 14.0           # chờ người lên thuyền lâu nhất bấy nhiêu giây
@@ -824,6 +825,83 @@ const TAR_FIRST := 30.0
 const TAR_GAP := 24.0
 const TAR_BURN := 15               # nhựa bắt lửa thì cháy tới chết
 const FOG_SEE := 78.0              # nhìn xa bao nhiêu khi không có đèn lọc
+
+# --- The Mireborn (design/1.4-the-mireborn.md). Mảng bốn số là theo số người chơi. ---
+const MB_SHARE := [0.05, 0.45, 0.10, 0.40]        # mỗi giai đoạn chiếm bao nhiêu phần thanh máu
+const MB_POOL := [2600.0, 3400.0, 5200.0, 31000.0]  # máu thật của từng giai đoạn khi đủ 4 người
+const MB_TEAM := [0.2, 0.6, 0.82, 1.0]
+const MB_GOO := 0.25                              # tay còn lớp nhầy thì đạn chỉ ăn bấy nhiêu
+const MB_THICK := 0.1                             # thân còn nguyên lớp nhầy thì gần như bắn không thủng
+const MB_SLAM_R := 45.0
+const MB_SLAM_DMG := 26
+const MB_LIGHT := 0.55                            # Kẻ Tái Sinh còn sống thì đòn của Boss nhẹ đi
+const MB_BUBBLE := 1.2                            # bọt sủi bao lâu rồi tay mới đập
+const MB_HAND_CD := [3.6, 2.5, 2.1, 1.9]
+const MB_STUCK := 3.0
+const MB_PULL := 4.0                              # bắn nhiều thì kéo được Boss chú ý bấy nhiêu giây
+const MB_PULL_CD := 8.0
+const MB_PULL_NEED := [160.0, 160.0, 150.0, 140.0]
+const MB_REV := [0.36, 0.55, 0.6, 0.6]             # Kẻ Tái Sinh trong trận này so với con ở phòng 3
+const MB_MOB := [[8.5, 5.0, 4.0, 3.2], [10.5, 5.4, 4.2, 3.4], [11.0, 6.0, 4.8, 3.8], [17.0, 10.0, 8.0, 6.5]] # giây giữa hai con quái nhỏ, theo giai đoạn
+const MB_MOB_CAP := [5, 7, 10, 13]
+const MB_CALM := 14.0                             # sang giai đoạn mới thì được thở bao lâu trước khi có quái
+const MB_SAVE := 8.0                              # kéo người đã bị loại dậy: 1 Medkit và bấy nhiêu giây
+# Thanh Nổi điên
+const RAGE_LEFT := 8.0
+const RAGE_ROLL := 12.0
+const RAGE_CAP := 15.0                            # mỗi đòn cộng tối đa bấy nhiêu cho cả đội
+const RAGE_HURT := -10.0
+const RAGE_MAX := 2                               # mỗi giai đoạn
+# Giai đoạn 1
+const MB_DIVE := [25.0, 20.0, 18.0, 18.0]
+const MB_COIL := 20.0
+const MB_STEPS := 3
+const MB_BACK := 0.3                              # còn đứng trên bệ lúc Boss trở lại: mất bấy nhiêu phần máu
+# Giai đoạn 2
+const MB_WELD := [6.0, 7.0, 8.0, 9.0]
+const MB_GAUGE := [5.0, 7.0, 7.0, 8.0]
+const MB_SHOTS := 3                               # một bình nhiên liệu bắn được mấy phát
+const MB_TURN := 1.9
+const MB_RELOAD := 1.1
+const MB_SEEN := 2.0
+const MB_UP := [8.0, 5.8, 5.0, 5.0]
+const MB_HITS := 3
+const MB_BANG := 0.05                             # một phát pháo trúng: bấy nhiêu phần máu của giai đoạn
+const MB_ASHORE := 10.0
+const MB_TURTLES := [2, 3, 4, 5]
+const MB_TURTLE_HP := [170.0, 190.0, 200.0, 210.0]
+const MB_SHELL_R := 21.0
+const MB_FLOAT := 12.0                            # một người đứng thì mai nổi bao lâu
+const MB_SINK := 3.0                              # hai người thì bao lâu
+const MB_HUNT := 24.0                             # chờ hạ rùa tối đa bao lâu rồi quét
+const MB_RAISE := 4.0
+const MB_WASH := 0.7                              # trúng cú quét cả sân: mất bấy nhiêu phần máu và đầy độc
+const MB_WASH_TIME := 2.6
+const MB_FUEL := 9.0
+# Giai đoạn 3
+const MB_QUIET := 12.0                            # chưa quét tay trong bấy nhiêu giây đầu
+const MB_WALL := [2, 2, 2, 3]
+const MB_SWIPE_WARN := 1.25
+const MB_SWIPE_SPEED := 300.0
+const MB_SWIPE_DMG := 22
+const MB_WIND := [8, 14, 14, 16]
+const MB_DRAIN := [25.0, 35.0, 40.0, 40.0]
+const MB_HAUL := [0.55, 0.62, 0.62, 0.62]
+const MB_LADEN := 1.7                             # cả đội đều đang khiêng thì đòn thưa đi bấy nhiêu lần
+const MB_DRAG := 0.5                              # đội đông mà chỉ một người khiêng
+# Giai đoạn 4
+const MB_SPEED := 30.0
+const MB_REACH := 112.0
+const MB_ATK := [3.0, 2.1, 1.8, 1.6]
+const MB_QUAKE_GAP := 1.2
+const MB_QUAKES := 6
+const MB_TIRED := 5.0
+const MB_STORM_AT := 0.25
+const MB_STORM := 15.0
+const MB_SAFE_R := [58.0, 62.0, 70.0, 78.0]
+const MB_VENOM := 20                              # độc tím: chạm vào là mất ngay, rồi mất thêm bấy nhiêu mỗi giây
+const MB_KNOCK := 3.0                             # gục xuống, gõ bốn tiếng
+const MB_LAST := 11.0                              # không ai bắn phát cuối thì tự kết thúc
 
 static func reg(n: int) -> int:
 	return 1 if n > ROUNDS else 0

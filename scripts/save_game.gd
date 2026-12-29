@@ -51,7 +51,7 @@ static func read(solo: bool) -> Dictionary:
 	if r.get("drops") is Array:
 		for d: Variant in r.drops:
 			if d is Array and d.size() == 3 and d.all(func(x: Variant) -> bool: return x is float) and o.drops.size() < 60:
-				o.drops.append([int(d[0]) if int(d[0]) in [0, 1, 2, 3, 4, 7, 8, 9, Items.D_GOO] else 0, clampf(d[1], 0, Arena.W * Arena.T), clampf(d[2], 0, Arena.H * Arena.T)])
+				o.drops.append([int(d[0]) if int(d[0]) in [0, 1, 2, 3, 4, 7, 8, 9, Items.D_GOO] else 0, clampf(d[1], 0, 64 * Arena.T), clampf(d[2], 0, Arena.H * Arena.T)])
 	return o if o.players.size() > 0 else {}
 
 static func _int(d: Dictionary, k: String, lo: int, hi: int, def: int) -> int:

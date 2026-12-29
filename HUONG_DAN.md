@@ -1,6 +1,6 @@
-# ZeltaRise 1.3
+# ZeltaRise 1.4
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.3**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.4**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -27,7 +27,7 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 |---|---|
 | `nha_may` | Trận đấu ở khu vực 1 |
 | `dam_lay` | Trận đấu ở Đầm Lầy Độc |
-| `boss` | Tầng Boss |
+| `boss` | Hai trận Boss |
 | `menu` | Màn hình chính |
 | `phong_nghi` | Phòng nghỉ |
 
@@ -229,7 +229,70 @@ Dầu đặc và Chất nhầy thay cho Hóa chất.
 
 Bản vẽ súng phun lửa nằm ở két phòng 1, hoặc mua bằng 60 RP. Lựu đạn mua ở xưởng cũng là lựu đạn lửa.
 
-Bản 1.3 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản 1.4. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
+Hạ xong phòng 4 thì tới Hồ Số Năm, nơi The Mireborn chờ sẵn.
+
+## Boss The Mireborn
+
+Trận cuối của chương 1, bốn giai đoạn liền nhau, khoảng 12 tới 15 phút. **Cả đội gục hết thì đánh lại từ đầu trận**, cảnh truyện lần sau rút ngắn. Nên vào với đủ đạn, lựu đạn và Medkit.
+
+### Luật riêng của trận này
+
+- **Lớp nhầy:** Boss còn nhầy thì đạn gần như không thủng. Bắn vào **tay đang kẹt** trên bờ, và bắn thả ga lúc nó choáng hoặc kiệt sức.
+- **Boss nhắm người đang làm mini game.** Bắn nó thật nhiều thì kéo nó sang mình được 4 giây, rồi 8 giây sau mới kéo lại được. Thay nhau kéo.
+- **Thanh Nổi điên** nằm dưới máu Boss, thay cho thanh Tự tin. Né được đòn thì nó tăng, lướt xuyên đòn thì tăng nhiều hơn, bị đánh trúng thì nó giảm. Đầy thì Boss tung chiêu nổi điên, xong chiêu nó **kiệt sức vài giây**. Mỗi giai đoạn tối đa hai lần.
+- **Không ai tự sống dậy khi sang giai đoạn mới.** Người đang gục phải được cứu như thường, đồng hồ chờ cứu dừng lại trong lúc chiếu cảnh.
+- **Người đã bị loại vẫn nằm tại chỗ:** đứng cạnh, giữ **E** 8 giây và tốn 1 Medkit để kéo dậy.
+- Kẻ Tái Sinh ra một lần ở mỗi giai đoạn. Lúc nó còn sống thì Boss đánh thưa hơn.
+- Đội chỉ còn một người đứng được thì việc hai người làm một mình cũng được.
+- Đầu mỗi giai đoạn, lúc súng hỏng và lúc lắp xong trụ xoay đều có Medkit rơi ở giữa đảo, mỗi người một cái.
+
+### Giai đoạn 1: Con đường chìm
+
+1. Bọt sủi dưới chân là tay Boss sắp đập, có hơn 1 giây để chạy ra.
+2. **Đứng cạnh trụ điện đang sáng** cho tay đập trúng trụ. Boss bị giật, phải lặn khoảng 20 giây.
+3. Lúc đó một người lướt sang bệ đá làm mini game lấy phụ kiện. Mỗi phụ kiện ba bước, bước nào xong thì giữ bước đó. Những người còn lại đứng trên đường bắn quái bơi tới.
+4. Nước quanh bệ sủi lên là còn 5 giây: **gọi bạn mình về ngay**, bảng mini game che mất tầm nhìn của người đó. Ở lại thì mất 30% máu.
+5. Nhặt hai bình nhiên liệu nằm trên đường. Đủ ba phụ kiện, hai bình và hạ xong Kẻ Tái Sinh thì cổng mở. Chạy, đường chìm sau lưng.
+
+### Giai đoạn 2: Pháo lửa
+
+1. **Lắp súng:** hàn, xoay ống, rồi hai người giữ hai kim cùng lúc. Xong hai món thì phải hạ Kẻ Tái Sinh mới lắp được món cuối.
+2. **Bắn:** vác bình nhiên liệu ở hai đầu đảo tới súng, mỗi bình ba phát. Một người bấm **E** lên bệ, xoay súng về chỗ có bọt, Boss trồi lên thì bắn. Để lâu thì nó phun vào súng.
+3. Trúng ba phát là nó gục lên bờ 10 giây, **cả đội bắn vào nó**.
+4. **Rùa:** bắn hạ để mai lật ngửa. Boss giơ tay lên thì **nhảy lên mai và đứng yên**, nó quét cả đảo hai lượt. Mỗi người một mai, hai người chung một mai thì chìm nhanh. Trúng cú quét: mất khoảng 70% máu và đầy độc.
+5. Sửa súng rồi làm lại một vòng nữa. Vòng hai có bọt giả: bọt thật to hơn và có ánh mắt đỏ.
+
+### Giai đoạn 3: Cạn hồ
+
+1. Hơn mười giây đầu Boss chưa quét tay, tranh thủ cứu nhau và nhặt đồ.
+2. **Phá tường ở bờ trái:** đứng gần đống đổ, có dải báo ngang thì tránh khỏi dải hoặc **lướt xuyên qua cánh tay**. Tay đập trúng tường 2 lần (4 người: 3 lần) thì lộ trụ xoay.
+3. **Hai người khiêng trụ** qua đảo sang bờ phải. Không lướt, không bắn, trúng đòn thì rơi. Cứ đi tiếp đừng đứng lại: Boss đập vào chỗ bạn đang đứng. Đi trên dải đất hẹp ở giữa, đừng lội nước.
+4. Quay trụ đúng nhịp cho nước rút. Boss đập trúng van thì nước ngừng, giữ **E** ở van 2 giây để mở lại. Nước càng cạn thì nhầy càng mỏng, bắn càng thủng.
+
+### Giai đoạn 4: Lòng hồ cạn
+
+| Đòn | Cách né |
+|---|---|
+| Vòng đỏ lớn quanh Boss | Quét tay, lùi ra |
+| Vòng đỏ dưới chân | Đập đón đầu, đổi hướng chạy |
+| Ba vòng nhỏ khi bạn đứng xa | Ném bùn, đi tiếp |
+| Hình quạt | Phun độc. Đi ngang ra, hoặc nấp sau mai rùa bỏ lại |
+| Đập liên tục, sóng lan ra | **Động đất** lúc nổi điên. Lăn xuyên qua từng vòng sóng, xong thì nó thở dốc 5 giây |
+
+- **Bão độc tím** khi nó còn khoảng một phần tư máu: 15 giây, chạm vào là mất 20 máu ngay rồi mất tiếp. Chạy vào **vòng sạch**, vòng mới hiện lên thì chạy sang ngay. Trong bão không giết được Boss.
+- Boss gục xuống và gõ bốn tiếng. Chữ **BẮN PHÁT CUỐI** hiện lên thì bắn.
+
+### Theo số người
+
+| | 1 người | 2 người | 3, 4 người |
+|---|---|---|---|
+| Boss lặn ở giai đoạn 1 | 25 giây | 20 giây | 18 giây |
+| Hai kim | Chỉ một kim | Hai kim | Hai kim |
+| Rùa | 2 con gần bờ | 3 con | 4 hoặc 5 con, có con ở xa |
+| Trụ xoay | Kéo lê một mình | Hai người khiêng | Hai người khiêng, có người đánh lạc hướng |
+| Nước rút | 25 giây | 35 giây | 40 giây |
+
+Hạ được nó thì xem đoạn kết khu vực 2 và nhận phần thưởng.
 
 ## Boss The Furnace Warden
 
@@ -487,6 +550,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/gore.gd` | Xác văng, nổ đầu, rơi tay chân, chỉ là hình |
 | `scripts/mission.gd` | Nhiệm vụ tầng 1 tới 4 |
 | `scripts/elite.gd` | Luật của Kẻ Bọc Giáp |
+| `scripts/mire.gd`, `mire_view.gd`, `mire_intro.gd` | Trận The Mireborn: luật (chỉ chạy trên host), phần nhìn trên từng máy, hai cảnh cắt |
 | `scripts/hazard.gd`, `marsh.gd`, `reviver.gd` | Khu vực 2: độc và lửa, nhiệm vụ bốn phòng, Kẻ Tái Sinh |
 | `scripts/swamp.gd` | Khu vực 2: phần nhìn và phím bấm trên từng máy |
 | `scripts/lines.gd` | Toàn bộ lời thoại, sinh ra từ hai file Word kịch bản trong `design/` bằng `tools/story/lines.py` |
@@ -501,7 +565,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn`, `swamp.tscn`, `sound.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn`, `swamp.tscn`, `mire.tscn`, `sound.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 
@@ -516,6 +580,10 @@ Thử thẳng một tầng, chơi một mình (thêm `--go` để bỏ qua phòn
 ZeltaRise.exe -- --solo --floor=5 --pc=300 --tf=180 --mats=40
 ```
 
-Phòng 1 tới 5 của khu vực 2 là `--floor=6` tới `--floor=10`.
+Phòng 1 tới 5 của khu vực 2 là `--floor=6` tới `--floor=10`. Trận The Mireborn còn vào thẳng được từng giai đoạn bằng `--mb=2`, `--mb=3` hoặc `--mb=4`:
+
+```
+ZeltaRise.exe -- --solo --floor=10 --go --mb=4 --pc=300 --mats=40
+```
 
 Lệnh này bắt đầu một lượt chơi đơn mới và xóa file lưu chơi đơn cũ.

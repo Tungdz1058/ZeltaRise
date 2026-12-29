@@ -175,7 +175,9 @@ class Pads extends Node2D:
 				_plate(ar.entry, Color("59626f"), 0.8)
 		var ready := game.phase == Sim.REST or game.phase == Sim.CLEAR
 		var c := Color("7bffb8") if ready else Color("a8433c")
-		if Items.reg:
+		if game.mire:
+			pass
+		elif Items.reg:
 			_mat(ar.lift, c, 0.8)
 		else:
 			_plate(ar.lift, c, 0.9)

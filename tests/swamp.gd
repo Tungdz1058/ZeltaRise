@@ -39,6 +39,9 @@ func _map() -> void:
 		if no == 7:   # đập chắn kín, chỉ thông khi mở cổng
 			for k in 3:
 				a.hatch(k, false)
+		if no == 10:  # sân trận Boss đổi hình theo giai đoạn, xem tests/mire.gd
+			a.free()
+			continue
 		var f := a.flow([a.lift.get_center()])
 		var lost := a.gates.filter(func(g: Vector2) -> bool: return f[a.cell(g)] >= 9999)
 		ok(lost.is_empty() and a.starts.all(func(v: Vector2) -> bool: return f[a.cell(v)] < 9999), "%s: cửa ra tới được từ mọi cửa zombie và chỗ xuất phát %s" % [Tuning.FLOORS[no] if no < 11 else "Phòng nghỉ", lost])
@@ -664,11 +667,11 @@ func _flow_of_regions() -> void:
 	s = Sim.new()
 	s.setup(Net.roster, {"next": 10}, true)
 	run(s, 0.2)
-	ok(s.phase == Sim.WIN and s.boss == null, "Phòng 5: hết cảnh Boss xuất hiện thì dừng")
+	ok(s.phase == Sim.PLAY and s.boss == null and s.job is Mire, "Phòng 5 là trận The Mireborn")
 	ok(Tuning.spot(6) == "Phòng 1" and Tuning.spot(3) == "Tầng 3" and Tuning.local(10) == 5, "Đánh số phòng đúng")
-	ok(Tale.for_rest(5, 0, [], false, 1) == ["2P0"] and Tale.for_rest(6, 0, [], false, 1) == ["2P1"] and Tale.opening(8, true) == "2V3" and Tale.opening(10, true) == "2BS" and Tale.opening(10, false) == "2C5", "Cảnh truyện đúng phòng")
+	ok(Tale.for_rest(5, 0, [], false, 1) == ["2P0"] and Tale.for_rest(6, 0, [], false, 1) == ["2P1"] and Tale.opening(8, true) == "2V3" and Tale.opening(10, true) == "2V5" and Tale.opening(10, false) == "2C5", "Cảnh truyện đúng phòng")
 	ok(Tale.lines("2P1", 0).size() == 10 and Tale.lines("2P1", 1).size() == 13 and Tale.lines("2P1", 1 | Tale.OLD).size() == 14, "Tài liệu 5 chỉ hiện khi đã nhặt")
-	ok(Tale.lines("2C5", 0).size() == 5 and Tale.lines("2C2", 0).size() == 1, "Lần sau chỉ chiếu bản ngắn")
+	ok(Tale.lines("2C5", 0).size() == 3 and Tale.lines("2C6", 0).size() == 3 and Tale.lines("2C2", 0).size() == 1, "Lần sau chỉ chiếu bản ngắn")
 	make(1)
 	s = Sim.new()
 	s.setup(Net.roster, {"next": 2}, true)

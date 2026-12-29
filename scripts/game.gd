@@ -63,6 +63,7 @@ var eyes := Eyes.new()
 var phase := 0
 var round_no := 1
 var swamp: Swamp           # chỉ có ở khu vực 2
+var mire: MireView         # chỉ có ở trận The Mireborn
 var left_n := 0
 var rest := 0
 var stats: Array = []
@@ -122,7 +123,7 @@ var safe_k := 0.0            # két đã mở tới đâu
 
 ## Hình vật phẩm: ở khu vực 2 mỗi phòng có một món phải mang riêng.
 static func items_file(n: int) -> String:
-	return "items%s" % ("" if Items.reg == 0 else {8: "7", 9: "8"}.get(n, "6"))
+	return "items%s" % ("" if Items.reg == 0 else {8: "7", 9: "8", 10: "9"}.get(n, "6"))
 
 ## Tên món đang phải mang ở tầng này.
 func load_name() -> String:
@@ -184,7 +185,11 @@ func _ready() -> void:
 		swamp = Swamp.new()
 		swamp.game = self
 		add_child(swamp)
-	for i in arena.spots.size():
+	if arena.floor_no == 10:
+		mire = MireView.new()
+		mire.game = self
+		add_child(mire)
+	for i in arena.spots.size() if mire == null else 0:
 		var f := Fixture.new()
 		f.game = self
 		f.setup(i)
@@ -246,7 +251,7 @@ func _ready() -> void:
 	cam.position = pos
 	cam.limit_left = 0
 	cam.limit_top = -12
-	cam.limit_right = Arena.W * Arena.T
+	cam.limit_right = arena.span * Arena.T
 	cam.limit_bottom = Arena.H * Arena.T
 	add_child(cam)
 	cam.make_current()
@@ -291,6 +296,8 @@ func _exit_tree() -> void:
 		crane.free()
 
 func _announce() -> void:
+	if mire:
+		return mire.announce()
 	if round_no == Tuning.ROUNDS:
 		hud.banner("THE FURNACE WARDEN", "Kẻ Cai Quản Lò Nung")
 		Sfx.play("roar")
@@ -312,6 +319,8 @@ func _tale(v: Dictionary) -> void:
 			Sfx.mood("battle" if phase == Sim.PLAY else "calm")
 			if is_instance_valid(intro):
 				intro.finish()
+				if mire and phase == Sim.PLAY:
+					mire.announce()
 			elif phase == Sim.PLAY and round_no % Tuning.ROUNDS != 0:
 				_announce()
 		return
@@ -490,7 +499,7 @@ func read_input() -> Dictionary:
 		var o := bot.think()
 		o.heal = bot.wants_heal(o)
 		return o
-	var gun := pos + Fx.UP
+	var gun := Mire.PIVOT if mire and mire.mounted() else pos + Fx.UP
 	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
 		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "heal": _heal_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
@@ -516,7 +525,7 @@ func _use_key() -> bool:
 	if Input.is_action_just_pressed("use"):
 		_use_on = not _use_on
 	var self_heal := mine().state == Sim.DOWNED
-	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read", "crate", "locker", "stand"] or use_target() != "catch" and Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
+	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read", "crate", "locker", "stand", "ride", "riding", "shaft", "putshaft", "relic", "mountpipe", "gauge", "gunfix", "wind", "locked"] or use_target() != "catch" and Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
 		_use_on = false
 	return _use_on
 
@@ -538,7 +547,7 @@ func can_heal() -> bool:
 func _control(dt: float) -> void:
 	var a := mine()
 	var i := read_input()
-	var live := phase <= Sim.REST and not hud.menu_open and hud.shop == null and story == null
+	var live := phase <= Sim.REST and not hud.menu_open and hud.shop == null and story == null and not (mire and mire.showing())
 	if not live:
 		i = {"move": Vector2.ZERO, "aim": aim, "shoot": false, "dodge": false, "reload": false, "use": false, "heal": false, "tap": false, "skill": false, "nade": false, "gun": -1, "trap": -1}
 	using = i.use
@@ -577,6 +586,19 @@ func _control(dt: float) -> void:
 			shake = maxf(shake, 1.6)
 		return
 	aim = i.aim
+	if mire and mire.mounted() and a.state == Sim.NORMAL:   # đang ngồi trên bệ pháo
+		vel = Vector2.ZERO
+		roll_t = 0.0
+		reload_t = 0.0
+		using = false
+		pos = Mire.SEAT
+		a.position = pos
+		a.aim = aim
+		if i.shoot and live:
+			mire.pull_trigger()
+		if i.dodge:
+			Net.act(["ride"])
+		return
 	if hooked >= 0 and i.tap:
 		Net.act(["struggle"])
 		shake = maxf(shake, 1.6)
@@ -588,7 +610,7 @@ func _control(dt: float) -> void:
 	elif roll_t > 0.0:
 		roll_t -= dt
 		vel = roll_dir * Tuning.DODGE_SPEED * (0.45 + 0.55 * clampf(roll_t / Tuning.DODGE_TIME * 1.6, 0, 1))
-		if swamp and arena.ground(pos) != Arena.DRY:
+		if swamp and mire == null and arena.ground(pos) != Arena.DRY:   # qua khoảng nước hẹp ở Hồ Số Năm thì cú lướt là cú nhảy
 			vel *= Tuning.MUD_ROLL
 	else:
 		var tired: bool = a.chr == Skills.BUCKER and a.marks & Skills.M_AFTER
@@ -597,13 +619,15 @@ func _control(dt: float) -> void:
 		var load := burden()
 		var cost: float = Tuning.DODGE_COST * (Tuning.RUSH_DODGE if rush else 1.0) * Tuning.LOAD_DODGE[load] \
 				* (Tuning.DODGE_CHAIN_COST if _rolled < Tuning.DODGE_CHAIN and a.chr != Skills.RENNA else 1.0)
-		var busy: bool = puzzle != null or using and use_target() in ["help", "bandage", "core", "fix", "switch", "hold", "weld", "valve", "safe", "root", "patch", "turn", "plug"]
+		var busy: bool = puzzle != null or using and use_target() in ["help", "bandage", "core", "fix", "switch", "hold", "weld", "valve", "safe", "root", "patch", "turn", "plug", "mountweld", "rewind"]
 		_fix_t -= dt
-		if using and use_target() in ["hold", "weld", "valve", "safe", "root", "patch", "turn", "plug"] and _fix_t <= 0.0:
+		if using and use_target() in ["hold", "weld", "valve", "safe", "root", "patch", "turn", "plug", "mountweld", "rewind"] and _fix_t <= 0.0:
 			_fix_t = 0.26
 			Sfx.play("repair", pos)
 			if use_target() == "weld":
 				fx.burst(arena.spots_of(Arena.BENCH)[0], -PI / 2, 5, Color("9fe8ff"), 90.0)
+			elif use_target() == "mountweld":
+				fx.burst(arena.spots_of(Arena.MOUNT)[0] - Vector2(0, 14), -PI / 2, 7, Color("9fe8ff"), 110.0)
 		if using and use_target() == "switch" and _fix_t <= 0.0:
 			_fix_t = 0.3
 			Sfx.play("repair", pos)
@@ -613,7 +637,7 @@ func _control(dt: float) -> void:
 			fx.burst(pos.lerp(Arena.GEN, 0.6), -PI / 2, 3, Color("ffd27a"), 60.0)
 		var sp: float = Tuning.SPEED * Tuning.CHAR_SPEED[a.chr] * (Tuning.RUSH_SPEED if rush else Tuning.TIRED_SPEED if tired else 1.0)
 		var hauling := a.marks & Skills.M_CARRY != 0
-		sp *= Tuning.CARRY_SPEED[clampi(online() - 1, 0, 3)] if hauling else 1.0
+		sp *= (mire.haul() if mire and mire.part == Mire.DRY_UP else Tuning.CARRY_SPEED[clampi(online() - 1, 0, 3)]) if hauling else 1.0
 		if swamp:
 			sp *= arena.drag(pos, a.chr)
 		sp *= Tuning.WEB_SLOW if web_t > 0.0 else 1.0
@@ -880,11 +904,13 @@ func _play(i: Dictionary, dt: float) -> void:
 			return
 		using = puzzle.step(i, dt)
 		return
-	if what in ["crank", "unclog", "wheel"]:   # mini game, giữ phím suông không ăn thua
+	if what in ["crank", "unclog", "wheel", "relic", "mountpipe", "gauge", "gunfix", "wind"]:   # mini game, giữ phím suông không ăn thua
 		using = false
 	if what == "fix" and online() >= Tuning.PRESS_FROM:
 		using = false  # từ 2 người thì phải giữ áp suất, giữ phím suông không sửa được
 	if not i.tap or _tap_lock > 0.0:
+		return
+	if mire and mire.press(what):
 		return
 	match what:
 		"power":
@@ -927,9 +953,9 @@ func _play(i: Dictionary, dt: float) -> void:
 func _on_duty() -> bool:
 	if phase != Sim.PLAY or mine().state != Sim.NORMAL:
 		return false
-	if mine().marks & Skills.M_CARRY or using and use_target() in ["switch", "hold", "weld", "valve", "catch", "safe", "root", "crank", "unclog", "wheel", "patch", "turn"]:
+	if mine().marks & Skills.M_CARRY or using and use_target() in ["switch", "hold", "weld", "valve", "catch", "safe", "root", "crank", "unclog", "wheel", "patch", "turn", "mountweld", "rewind"]:
 		return true
-	if puzzle and puzzle.target in ["crank", "unclog", "wheel"]:
+	if puzzle and puzzle.target in ["crank", "unclog", "wheel", "relic", "mountpipe", "gauge", "gunfix", "wind"]:
 		return true
 	if round_no == 4:
 		var at := arena.spots_of(Arena.STATION)
@@ -1057,10 +1083,16 @@ func _helping() -> Actor:
 	for a: Actor in actors.values():
 		if a != mine() and a.on and a.state == Sim.DOWNED and a.position.distance_to(pos) < Tuning.REVIVE_RANGE:
 			return a
+	if mire and mine().medkits > 0:   # người đã bị loại: tốn 1 Medkit
+		for a: Actor in actors.values():
+			if a != mine() and a.on and a.state == Sim.OUT and a.position.distance_to(pos) < Tuning.REVIVE_RANGE:
+				return a
 	return null
 
 func _camera(dt: float) -> void:
 	var v: Array = intro.shot() if is_instance_valid(intro) else []
+	if v.is_empty() and mire and phase == Sim.PLAY:
+		v = mire.shot()
 	if v.size() > 0:
 		cam.limit_top = -400
 		cam.limit_bottom = 1400
@@ -1071,7 +1103,8 @@ func _camera(dt: float) -> void:
 		return
 	cam.limit_top = -12
 	cam.limit_bottom = Arena.H * Arena.T
-	cam.zoom = cam.zoom.lerp(Vector2(2, 2), minf(1.0, dt * 5.0))
+	var wide: Array = mire.frame() if mire else [Vector2.INF, 2.0]
+	cam.zoom = cam.zoom.lerp(Vector2.ONE * wide[1], minf(1.0, dt * 5.0))
 	var to := pos
 	var a := mine()
 	if a.state == Sim.OUT:
@@ -1082,10 +1115,14 @@ func _camera(dt: float) -> void:
 			to = alive[watch % alive.size()].position
 	elif not bot:
 		to += (get_global_mouse_position() - pos).limit_length(260.0) * 0.16
+	if mire and a.state != Sim.OUT:
+		to = mire.lean(to)
 	if story and phase != Sim.REST:  # khung chữ nằm ở dưới nên nhìn thấp xuống
 		to = pos + Vector2(0, 40)
 	if phase == Sim.REST:  # phòng nghỉ nhỏ hơn màn hình nên camera đứng yên ở giữa
 		to = Vector2(32, 21) * Arena.T
+	if wide[0] != Vector2.INF:
+		to = wide[0]
 	cam.position = cam.position.lerp(to + Vector2(0, -14), minf(1.0, dt * 9.0))
 	_rattle(dt)
 
@@ -1128,6 +1165,8 @@ func _read_sim() -> void:
 			a.flags = p.flags | (Sim.F_DUTY if p.duty > 0.0 else 0)
 			a.aim = p.aim
 			a.position = a.position.lerp(p.pos, 0.3) if a.position.distance_to(p.pos) < 60.0 else p.pos
+	if mire and s.job is Mire:
+		mire.read(s.job.pack())
 	if s.boss:
 		var w := _boss()
 		w.position = s.boss.pos
@@ -1201,6 +1240,8 @@ func _on_snapshot(b: PackedByteArray) -> void:
 				a.aim = b[o + 5] / 256.0 * TAU
 				a.flags = b[o + 6]
 				_push(a.trail, t, Vector2(b.decode_u16(o + 1), b.decode_u16(o + 3)) / 16.0)
+	elif b[0] == 4 and mire:
+		mire.read(b.slice(6))
 	elif b[0] == 2 and b.size() == 15:
 		if phase != Sim.PLAY:
 			return
@@ -1443,6 +1484,10 @@ func _clear_zombies(c: Color) -> void:
 		_drop_zv(id)
 
 func _on_event(e: Array) -> void:
+	if mire and mire.handle(e):
+		if not e[0] in ["mhit", "mturt", "mburn"]:
+			Dev.say("%s %s hp=%.3f" % [e[0], str(e.slice(1)), mire.hp])
+		return
 	if swamp and swamp.handle(e):
 		if not e[0] in ["cough", "prophit", "emark", "nesthit", "flash"]:
 			Dev.say("%s %s" % [e[0], str(e.slice(1))])

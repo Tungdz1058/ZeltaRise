@@ -239,7 +239,9 @@ func _draw_hud() -> void:
 	_good(7, Vector2(s.x - 112, 12), 24)
 	_txt(Vector2(s.x - 84, 31), "%d TF" % game.bank.tf, 19, Color("6fb7e8"))
 	_txt(Vector2(20, 20), "v" + Door.version(), 14, UI.DIM)
-	if game.phase == Sim.PLAY:  # thanh Tự tin: đầy thì khán giả đòi thêm quái
+	if game.phase == Sim.PLAY and game.mire:
+		_cross(me)
+	elif game.phase == Sim.PLAY:  # thanh Tự tin: đầy thì khán giả đòi thêm quái
 		var full := game.pride >= 95 or game.on_show
 		_txt(Vector2(98, 20), "KHÁN GIẢ ĐÒI MÁU" if game.on_show else "Tự tin", 14, UI.RED if game.on_show else UI.HOT if full else UI.DIM)
 		var from := 236.0 if game.on_show else 146.0
@@ -308,6 +310,8 @@ func _draw_hud() -> void:
 	elif game.phase == Sim.PLAY and game.round_no == 4:
 		line = _cellar_line(s)
 	elif game.swamp and game.phase == Sim.PLAY:
+		if game.mire:
+			head = game.mire.title()
 		line = game.swamp.line(self, s)
 	for w: EliteView in game.elites.values():
 		_pointer(w.position, s, UI.RED, "Tái Sinh" if game.swamp else "Bọc Giáp")
@@ -335,7 +339,7 @@ func _draw_hud() -> void:
 		elif t.state == Sim.DOWNED:
 			st = "Gục! Còn %d giây" % t.bleed
 		elif t.state == Sim.OUT:
-			st = "Bị loại"
+			st = "Bị loại, cần Medkit" if game.mire else "Bị loại"
 		if st != "":
 			_txt(Vector2(70, ty + 20), st, 16, UI.RED if t.on else UI.DIM)
 		else:
@@ -494,7 +498,8 @@ func _prompts(me: Actor, s: Vector2) -> void:
 			t = "Bạn bị hạ gục. Chờ đồng đội tới cứu (còn %d giây)" % me.bleed
 		prog = me.prog
 	elif me.state == Sim.OUT:
-		t = "Bạn sẽ trở lại với %d HP nếu đội xong nhiệm vụ này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
+		t = "Đồng đội còn kéo bạn dậy được, tốn 1 Medkit và %d giây. Bấm chuột để đổi người xem" % int(Tuning.MB_SAVE) if game.mire else "Bạn sẽ trở lại với %d HP nếu đội xong nhiệm vụ này. Bấm chuột để đổi người xem" % Tuning.RETURN_HP
+		prog = me.prog
 		c = UI.DIM
 	elif game.healing:
 		t = "Đang dùng Medkit. Không bắn được, lăn thì phải làm lại"
@@ -511,7 +516,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 			t = ("%s %s để dùng Medkit giải độc và hồi máu" if me.tox > 0.85 else "%s %s để dùng Medkit hồi máu") % ["Bấm" if Settings.v.use_toggle else "Giữ", Settings.key_name("heal")]
 			c = UI.GREEN
 		elif h:
-			t = "%s và đứng yên để cứu %s. Không tốn Medkit" % [_use_text(), h.who]
+			t = ("%s và đứng yên để kéo %s dậy. Tốn 1 Medkit và %d giây" % [_use_text(), h.who, int(Tuning.MB_SAVE)]) if h.state == Sim.OUT else "%s và đứng yên để cứu %s. Không tốn Medkit" % [_use_text(), h.who]
 			prog = h.prog
 		elif game.swamp and game.phase == Sim.PLAY and game.use_target() not in ["", "core", "crate", "safe"]:
 			var x: Array = game.swamp.prompt(game.use_target())
@@ -823,6 +828,11 @@ func _puzzle(m: Mini, s: Vector2) -> void:
 	elif m.target == "unclog":
 		_bar(Rect2(o + Vector2(20, 86), Vector2(380, 8)), m.good / Tuning.CLOG_PRESS, UI.GREEN)
 		_txt(o + Vector2(0, 110), "Để kim chạm đầu nào cũng là sai", 14, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	elif m.target == "gauge":
+		var both := game.online() > 1
+		for k in 2 if both else 1:
+			_bar(Rect2(o + Vector2(20 + k * 194, 86), Vector2(186 if both else 380, 8)), game.aux[4 + k] / 255.0, Color("ffcf5a"))
+		_txt(o + Vector2(0, 110), "Đưa kim vào vùng xanh" if not m.inside() else "Giữ nguyên, người bên kia cũng phải ở vùng xanh" if both else "Giữ nguyên!", 14, UI.GREEN if m.inside() else UI.RED, HORIZONTAL_ALIGNMENT_CENTER, 420)
 	elif m.target == "wheel":
 		for k in 2:   # kim của mình và của người bên kia
 			_bar(Rect2(o + Vector2(20 + k * 194, 86), Vector2(186, 8)), game.aux[4 + k] / 255.0, Color("ffcf5a"))
@@ -904,8 +914,6 @@ func _fill_kept() -> void:
 		_kept.add_child(UI.label("Ván thử nghiệm: không nhận RP, bản vẽ và kinh nghiệm.", 17, UI.DIM))
 		return
 	_kept.add_child(UI.label("Giữ lại cho lần sau: %d/%d bản vẽ, %d RP (lần này được %d RP)" % [l.found(), Legacy.PRINTS, l.rp, l.haul], 17, Color("d79bff")))
-	if Items.reg:
-		_kept.add_child(UI.label("Trận này vẫn được lưu ở phòng nghỉ cuối, bản sau chơi tiếp được từ đó.", 16, UI.GREEN))
 	if game.phase != Sim.WIN or not l.took.has(Net.my_slot):
 		return
 	var mine: int = l.took[Net.my_slot]
@@ -955,10 +963,10 @@ func _open_panel(kind: int) -> void:
 	v.custom_minimum_size.x = 480 if kind == 9 else 720
 	v.add_theme_constant_override("separation", 12 if kind == 9 else 7)
 	frame.add_child(v)
-	var ttl: String = {Sim.WIPE: "CẢ ĐỘI ĐÃ GỤC", Sim.WIN: "HẾT BẢN %s" % Door.version() if Items.reg else "QUA KHU VỰC!", 9: "Menu"}[kind]
+	var ttl: String = {Sim.WIPE: "CẢ ĐỘI ĐÃ GỤC", Sim.WIN: "NHÀ VÔ ĐỊCH" if Items.reg else "QUA KHU VỰC!", 9: "Menu"}[kind]
 	v.add_child(UI.label(ttl, 38 if kind == 9 else 30, UI.RED if kind == Sim.WIPE else UI.HOT))
 	if kind != 9:
-		v.add_child(UI.label(("Dừng ở %s/%d" % [Tuning.spot(game.round_no).to_lower(), Tuning.ROUNDS] if kind == Sim.WIPE else "Trận đấu với The Mireborn sẽ có ở bản sau. Bạn đã qua cả 4 phòng" if Items.reg else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS) + ", mức %s" % Tuning.DIFFS[game.diff], 18, UI.DIM))
+		v.add_child(UI.label(("Dừng ở %s/%d" % [Tuning.spot(game.round_no).to_lower(), Tuning.ROUNDS] if kind == Sim.WIPE else "The Mireborn đã chết. Hết phần một" if Items.reg else "Đội đã vượt qua cả %d tầng" % Tuning.ROUNDS) + ", mức %s" % Tuning.DIFFS[game.diff], 18, UI.DIM))
 		var g := GridContainer.new()
 		g.columns = 5
 		g.add_theme_constant_override("h_separation", 34)

@@ -101,10 +101,10 @@ func leak(_s: Sim, at: Vector2) -> void:
 func _leak_spot(s: Sim) -> Vector2:
 	var who := s.ps.filter(func(p: Sim.P) -> bool: return p.on and p.state == Sim.NORMAL)
 	for i in 60:
-		var at := Vector2(randf_range(5, Arena.W - 5), randf_range(6, Arena.H - 6)) * Arena.T
+		var at := Vector2(randf_range(5, s.arena.span - 5), randf_range(6, Arena.H - 6)) * Arena.T
 		if who.size() > 0 and randf() < 0.65:  # phần lớn là gần một người nào đó, để không phí
 			at = who.pick_random().pos + Vector2.from_angle(randf() * TAU) * randf_range(20.0, 110.0)
-		if at.x > 60 and at.y > 80 and at.x < Arena.W * Arena.T - 60 and at.y < Arena.H * Arena.T - 60 and not s.arena.is_solid(at.x, at.y):
+		if at.x > 60 and at.y > 80 and at.x < s.arena.span * Arena.T - 60 and at.y < Arena.H * Arena.T - 60 and not s.arena.is_solid(at.x, at.y):
 			return at
 	return s.arena.supply
 
@@ -254,7 +254,7 @@ func _spawn_lurkers(s: Sim, dt: float) -> void:
 	if s.zs.filter(func(z: Sim.Z) -> bool: return z.kind == 4).size() >= most:
 		return
 	for i in 40:
-		var at := Vector2(randf_range(4, Arena.W - 4), randf_range(5, Arena.H - 5)) * Arena.T
+		var at := Vector2(randf_range(4, s.arena.span - 4), randf_range(5, Arena.H - 5)) * Arena.T
 		var d := s._to_player(at)
 		if s.arena.mire[s.arena.cell(at)] == Arena.MUD and not s.arena.blocked(at.x, at.y, 6.0) and d > 110.0 and d < 420.0:
 			s.spawn(at, 4)

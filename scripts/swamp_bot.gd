@@ -3,6 +3,8 @@ class_name SwampBot
 ## Trả về chỗ cần tới. Đặt o.stop = true khi đang làm việc, không được đi đâu nữa.
 
 static func plan(b: Bot, o: Dictionary, near_d: float) -> Vector2:
+	if b.g.mire:
+		return MireBot.plan(b, o, near_d)
 	if b._good and near_d > 105.0:
 		_burn_boss(b, o)
 	_burn_tar(b, o)

@@ -38,7 +38,7 @@ func enter(s: Sim) -> void:
 	if s.reg:
 		if s.phase == Sim.PLAY:
 			var one := s.online() < 2
-			chain({6: ["2T1-01", "2T1-02"], 7: ["2T2-01"], 8: ["2T3-01"], 9: ["2T4-01", "2T4-03" if one else "2T4-02"]}.get(s.round_no, []), 1.2)
+			chain({6: ["2T1-01", "2T1-02"], 7: ["2T2-01"], 8: ["2T3-01"], 9: ["2T4-01", "2T4-03" if one else "2T4-02"], 10: ["2T5-01"]}.get(s.round_no, []), 1.2)
 		return
 	if s.phase == Sim.PLAY:  # Mister V đã nói trong cảnh mở tầng, lúc đó trận còn đứng yên
 		chain({1: ["T1-01", "T1-02"], 2: ["T2-01"], 3: ["T3-01"], 4: ["T4-01"]}.get(s.round_no, []), 1.2)

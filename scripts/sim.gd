@@ -401,8 +401,14 @@ func act(slot: int, a: Array) -> void:
 		return
 	if a.size() == 2 and a[0] in ["next", "skip"] and a[1] is int:
 		tale.act(self, p, a[0], a[1])
-	elif tale.on():
+	elif tale.on() or job is Mire and job.show_t > 0.0:
 		return
+	elif a[0] == "ride":
+		if job is Mire:
+			job.ride(self, p)
+	elif a[0] == "fire":
+		if job is Mire:
+			job.fire(self, p)
 	elif a[0] == "press":
 		_steady(p)
 	elif a[0] == "struggle":
@@ -500,7 +506,7 @@ func tap_ok(p: P) -> bool:
 
 ## Nhặt linh kiện, hoặc đặt xuống nếu đang mang.
 func _grab(p: P) -> void:
-	if phase != PLAY or p.state != NORMAL or p.pin or job == null:
+	if phase != PLAY or p.state != NORMAL or p.pin or job == null or job is Mire and job.lift(self, p):
 		return
 	if p.carry:
 		_toss(p)
@@ -789,8 +795,11 @@ func step(dt: float) -> void:
 		if _tick % 3 == 0 and not Net.solo:
 			_send()
 		return
-	if round_no == Tuning.LAST and phase == PLAY:  # bản 1.2: hết cảnh Boss xuất hiện là hết phần chơi được
-		return _curtain()
+	if job is Mire and job.show_t > 0.0 and phase == PLAY:   # The Mireborn đang chuyển giai đoạn: cả trận đứng yên
+		job.show(self, dt)
+		if _tick % 3 == 0 and not Net.solo:
+			_send()
+		return
 	voice.step(self, dt)
 	nerve.step(self, dt)
 	if phase <= CLEAR:
@@ -836,6 +845,8 @@ func _players(dt: float) -> void:
 	for p in ps:
 		if p.state == NORMAL and p.on:
 			_mend(p, dt)
+		if p.state == OUT and p.on and job is Mire:
+			_drag_up(p, dt)
 		if p.state != DOWNED or not p.on:
 			continue
 		var by := _rescuer(p)
@@ -862,6 +873,29 @@ func _players(dt: float) -> void:
 			p.state = OUT
 			Net.send_event(["out", p.slot])
 			_check_wipe()
+
+## Trận The Mireborn rất dài nên người đã bị loại vẫn nằm tại chỗ: đồng đội tốn 1 Medkit và 8 giây để kéo dậy.
+func _drag_up(p: P, dt: float) -> void:
+	for q in ps:
+		if q == p or not q.on or q.state != NORMAL or q.medkits < 1 or q.jolt > 0.0 or not q.flags & F_USE or q.flags & (F_MOVE | F_ROLL) or q.pos.distance_to(p.pos) >= Tuning.REVIVE_RANGE:
+			continue
+		var d := _nearest_down(q)
+		if d and d.pos.distance_to(q.pos) < Tuning.REVIVE_RANGE:   # người còn đang chờ cứu thì cứu trước
+			continue
+		p.prog += dt / Tuning.MB_SAVE / (1.0 - Tuning.SK_K[Legacy.RESCUE] * Net.legacy.lv(q.slot, q.chr, Legacy.RESCUE))
+		if p.prog >= 1.0:
+			q.medkits -= 1
+			q.saves += 1
+			q.work += Tuning.WORK_SAVE * 1.5
+			bank.dirty = true
+			p.state = NORMAL
+			p.hp = bank.revive_hp()
+			p.tox = 0.0
+			p.prog = 0.0
+			p.grace = 1.5
+			Net.send_event(["revive", p.slot, q.slot])
+		return
+	p.prog = 0.0
 
 ## Vết cắn của Kẻ Xé Thịt: chảy máu cho tới khi hết giờ hoặc được băng. Đứng yên giữ phím dùng, đồng đội băng giúp thì nhanh gấp đôi.
 func _gashes(dt: float) -> void:
@@ -1739,7 +1773,7 @@ func hole(at: Vector2, avoid: Vector2) -> Vector2:
 	for i in 40:
 		all.append(at + Vector2.from_angle(randf() * TAU) * randf_range(92.0, 128.0))
 	for v in all:
-		var c := arena.cell(v) if Rect2(20, 20, Arena.W * Arena.T - 40, Arena.H * Arena.T - 40).has_point(v) else -1
+		var c := arena.cell(v) if Rect2(20, 20, arena.span * Arena.T - 40, Arena.H * Arena.T - 40).has_point(v) else -1
 		if c < 0 or arena.blocked(v.x, v.y, 5.0) or _to_player(v) < 78.0 or not _flow.is_empty() and _flow[c] > 24:
 			continue
 		var k := randf() + (0.0 if avoid == Vector2.INF else absf(angle_difference((v - at).angle(), (avoid - at).angle()))) + (0.5 if v in arena.gates else 0.0)
@@ -1801,8 +1835,11 @@ func _begin_round(n: int) -> void:
 		alive_cap = maxi(4, int(Tuning.HOLD_ALIVE[n - 1] * by_team(Tuning.HOLD_K) * Tuning.DIFF_COUNT[diff]))
 	if n == Tuning.LAST:
 		to_spawn = 0
-		return
-	if n == Tuning.ROUNDS:
+		haz = Hazard.new(self)
+		haz._leak_t = INF
+		job = Mire.new(self)
+		loot_left = by_team(Tuning.LOOT_MAX) * online()
+	elif n == Tuning.ROUNDS:
 		to_spawn = 0
 		boss = Brute.new(online(), arena.boss_at, diff)
 	else:
@@ -1825,12 +1862,18 @@ func clock() -> int:
 func remaining() -> int:
 	return to_spawn + surge + rush.size() + zs.size() + elites.size()
 
-## Hạ màn: chưa có trận Boss nên dừng ở đây. File lưu vẫn còn, bản sau chơi tiếp được từ phòng nghỉ này.
-func _curtain() -> void:
+## The Mireborn đã chết: hết khu vực 2, hết phần một.
+func mire_down() -> void:
+	for id: int in drops.keys():
+		if drops[id][0] in [D_PRINT, D_SAMPLE]:
+			Net.legacy.sample(-1, drops[id][0] == D_PRINT)
+			drops.erase(id)
 	phase = WIN
-	Net.legacy.secs = int(clock_s)
-	Net.legacy.push()
+	Net.erase_progress()
+	Net.legacy.win(self)
 	Net.send_event(["phase", phase, round_no, stats()])
+	if Net.tales and _unseen("2KT"):
+		tale.start(["2KT"], 0)
 
 ## 8 số riêng của từng tầng để vẽ. Xem Mission.aux() và Brute.aux().
 func aux() -> PackedByteArray:
@@ -2022,6 +2065,11 @@ func _send() -> void:
 		b[o + 17] = int(p.stress) | (128 if p.gash > 0.0 else 0)
 		o += 18
 	Net.send_snapshot(b)
+	if job is Mire:
+		b = PackedByteArray([4, session, 0, 0, 0, 0])
+		b.encode_u32(2, now)
+		b.append_array(job.pack())
+		Net.send_snapshot(b)
 	if boss:
 		b = PackedByteArray()
 		b.resize(15)

@@ -2,7 +2,7 @@
 
 Game 2D pixel art bắn zombie co-op tối đa 4 người, bối cảnh đấu trường hậu tận thế. Làm bằng Godot 4.7.2 và GDScript.
 
-**Trạng thái:** bản 1.3. Co-op qua IP, tự vào lại khi rớt mạng, 4 nhân vật có kỹ năng riêng, 12 loại zombie, xác văng theo cách chết, thanh Áp lực từng người và Tự tin cả đội, 5 tầng với nhiệm vụ buộc cả đội phối hợp và mini game riêng, Boss 3 giai đoạn, bỏ phiếu độ khó, **khu vực 2 Đầm Lầy Độc với 4 phòng, zombie mới, thanh nhiễm độc và lửa (trận Boss sẽ có ở bản sau)**, cốt truyện hai khu vực với cảnh mở đầu, hồi ức, thoại trong trận và MC Mister V, 5 loại súng và phụ kiện, nguyên liệu, túi đồ có trọng lượng, chế tạo, kho chung và nâng cấp đội, tiến trình lâu dài (bản vẽ, nghiên cứu, nâng cấp nhân vật, phần thưởng sau Boss), Phoenix Core, file lưu, bảng cài đặt.
+**Trạng thái:** bản 1.4. Co-op qua IP, tự vào lại khi rớt mạng, 4 nhân vật có kỹ năng riêng, 12 loại zombie, xác văng theo cách chết, thanh Áp lực từng người và Tự tin cả đội, 5 tầng với nhiệm vụ buộc cả đội phối hợp và mini game riêng, Boss 3 giai đoạn, bỏ phiếu độ khó, **khu vực 2 Đầm Lầy Độc với 4 phòng, zombie mới, thanh nhiễm độc và lửa, siêu Boss The Mireborn 4 giai đoạn**, cốt truyện hai khu vực với cảnh mở đầu, hồi ức, thoại trong trận và MC Mister V, 5 loại súng và phụ kiện, nguyên liệu, túi đồ có trọng lượng, chế tạo, kho chung và nâng cấp đội, tiến trình lâu dài (bản vẽ, nghiên cứu, nâng cấp nhân vật, phần thưởng sau Boss), Phoenix Core, file lưu, bảng cài đặt.
 
 Thay đổi từng bản: xem [CHANGELOG.md](CHANGELOG.md).
 
@@ -27,6 +27,7 @@ godot --headless --path . res://tests/pressure.tscn
 godot --headless --path . res://tests/legacy.tscn
 godot --headless --path . res://tests/story.tscn
 godot --headless --path . res://tests/swamp.tscn
+godot --headless --path . res://tests/mire.tscn
 godot --headless --path . res://tests/ui.tscn
 ```
 

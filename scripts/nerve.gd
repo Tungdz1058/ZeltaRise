@@ -5,6 +5,7 @@ extends RefCounted
 const EASE := ["switch", "part", "online", "vented", "cage", "power", "powered", "purge", "gateopen", "nestdead", "siphon"]   # xong một việc: cả đội nhẹ người
 const WRONG := ["fit", "code", "wire", "needle", "puzzle"]
 var pride := 30.0
+var boss_only := false
 var on_show := 0          # màn khán giả đòi đang diễn: 0 không, 1 đàn, 2 đàn có quái đặc biệt, 3 tinh anh
 var _show_t := 0.0
 var _star := -1           # tinh anh được thả ra theo ý khán giả
@@ -133,9 +134,14 @@ func _done(what: String) -> void:
 
 # ---------- Tự tin ----------
 func gain(n: float) -> void:
+	if boss_only:   # trận The Mireborn: thanh Nổi điên thay chỗ, xem Mire
+		return
 	pride = clampf(pride + n, 0.0, 100.0)
 
 func _team(s: Sim, dt: float) -> void:
+	boss_only = s.job is Mire
+	if boss_only:
+		return
 	_quiet += dt
 	if _quiet >= 10.0:
 		_quiet = 0.0

@@ -1,5 +1,37 @@
 # Nhật ký thay đổi
 
+## 1.4 (2026-12-30): Siêu Boss The Mireborn, bốn giai đoạn, và đoạn kết khu vực 2
+
+### Thêm
+- **Trận The Mireborn** ở phòng 5 của Đầm Lầy Độc, bốn giai đoạn liền nhau, khoảng 12 tới 15 phút:
+  1. **Con đường chìm:** dụ tay Boss đập vào trụ điện, tranh thủ lướt sang ba bệ đá lấy phụ kiện.
+  2. **Pháo lửa:** lắp súng, một người bắn, một người tiếp nhiên liệu. Bắn hạ rùa rồi nhảy lên mai để tránh cú quét cả đảo.
+  3. **Cạn hồ:** dụ tay phá tường, hai người khiêng trụ xoay, quay van rút nước.
+  4. **Lòng hồ cạn:** đánh thẳng mặt, động đất, bão độc tím, rồi tự tay bắn phát cuối.
+- **Thanh Nổi điên của Boss** ở cả bốn giai đoạn, thay cho thanh Tự tin. Né càng giỏi thì nó càng tức, xong chiêu thì nó kiệt sức cho cả đội bắn.
+- **Kéo người đã bị loại dậy** trong trận này: 1 Medkit và giữ E 8 giây.
+- **Boss nhắm người đang làm mini game.** Bắn nhiều thì kéo được sự chú ý của nó trong 4 giây.
+- Kẻ Tái Sinh ra một lần ở mỗi giai đoạn, mỗi lần chuộng một chiêu khác.
+- **Cốt truyện:** cảnh tới Hồ Số Năm, cảnh Boss trồi lên, thoại trong cả bốn giai đoạn, và đoạn kết khu vực 2 với bốn tranh mới. Gặp lại Boss thì cảnh rút ngắn.
+- Sân đấu rộng gần gấp đôi, đổi hình theo từng giai đoạn. Hình mới: Boss không còn lớp nhầy, tay Boss, rùa, khẩu pháo, trụ xoay, máy xả nước.
+- Bảng thắng khu vực 2, RP và phần thưởng.
+- Bài kiểm tra mới `tests/mire.tscn` (92 mục) và bản thiết kế `design/1.4-the-mireborn.md`.
+
+### Sửa
+- Hạ xong phòng 4 thì đi tiếp vào trận Boss, không còn dừng ở cảnh Boss xuất hiện.
+- Kịch bản khu vực 2 (`design/1.2-kich-ban-region-2.docx`) viết lại phần phòng 5 cho khớp trận đấu.
+- Mini game nhớ đèn, giữ nhịp, nối dây, giữ áp suất dùng được ở trận Boss với nhiều mức khó.
+
+### Xóa
+- Đoạn kết tạm của bản 1.3 ở phòng 5.
+- Cửa ra ở phòng 5: trận này chỉ kết thúc khi Boss chết hoặc cả đội gục.
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.4. Tiến trình và file lưu cũ dùng tiếp được: đang ở phòng nghỉ cuối của khu vực 2 thì **Chơi tiếp** là vào thẳng trận.
+- **Cả đội gục hết thì đánh lại từ đầu trận Boss.** Sang giai đoạn mới không ai tự sống dậy, phải cứu nhau.
+- Cách qua từng giai đoạn: xem mục Boss The Mireborn trong HUONG_DAN.md.
+- Muốn thử riêng một giai đoạn khi chơi một mình: `ZeltaRise.exe -- --solo --floor=10 --go --mb=4 --pc=300 --mats=40` (đổi số 4 thành 2 hoặc 3). Lệnh này xóa file lưu chơi đơn cũ.
+
 ## 1.3 (2026-12-29): Xác văng, hai thanh Áp lực và Tự tin, phụ kiện súng, làm khó lại cả hai khu vực
 
 ### Thêm

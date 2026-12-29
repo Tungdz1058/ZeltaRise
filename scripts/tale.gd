@@ -20,12 +20,13 @@ const NAMES := {"MD1": "Thế giới", "MD2": "Phòng tập kết", "MD3": "Mist
 	"BS": "The Furnace Warden", "KT": "Sự thật đầu tiên",
 	"2P0": "Tới đầm lầy", "2V1": "Vào Trạm kiểm soát", "2X1": "Sau cửa thứ nhất", "2P1": "Trước hồ nước", "2D1": "Tài liệu 5",
 	"2V2": "Vào Hồ nước độc", "2X2": "Sau cửa thứ hai", "2P2": "Hai bàn tay", "2D2": "Tài liệu 6", "2V3": "Vào Đầm lầy", "2X3": "Bể cuối cùng",
-	"2P3": "Bốn lõi lọc", "2D3": "Tài liệu 7", "2V4": "Vào Trạm nghiên cứu", "2X4": "Bốn chữ cái", "2P4": "Bốn tiếng gõ", "2D4": "Tài liệu 8", "2BS": "The Mireborn"}
+	"2P3": "Bốn lõi lọc", "2D3": "Tài liệu 7", "2V4": "Vào Trạm nghiên cứu", "2X4": "Bốn chữ cái", "2P4": "Bốn tiếng gõ", "2D4": "Tài liệu 8", "2V5": "Hồ Số Năm", "2BS": "The Mireborn", "2KT": "Lời hứa tự do"}
+const RISE := "2BS4"        # đã xem cảnh Boss trồi lên của bản 1.4; bản cũ có cảnh khác nên tính riêng
 const ONCE := ["CG-16", "CG-17", "CG-18"]  # câu chỉ dạy một lần cho mỗi tiến trình
-const AUTO := ["BS", "C5", "2BS", "2C5"]                 # dựng như phim: chơi một mình cũng tự chạy, bấm Enter thì nhanh hơn
+const AUTO := ["BS", "C5", "2V5", "2BS", "2C5", "2C6"]                 # dựng như phim: chơi một mình cũng tự chạy, bấm Enter thì nhanh hơn
 ## Thứ tự trong mục xem lại ở menu.
 const ORDER := ["MD1", "MD2", "MD3", "MD4", "P0", "V1", "X1", "P1", "D1", "V2", "X2", "P2", "D2", "V3", "X3", "P3", "D3", "V4", "X4", "P4", "D4", "BS", "KT"]
-const ORDER2 := ["2P0", "2V1", "2X1", "2P1", "2D1", "2V2", "2X2", "2P2", "2D2", "2V3", "2X3", "2P3", "2D3", "2V4", "2X4", "2P4", "2D4", "2BS"]
+const ORDER2 := ["2P0", "2V1", "2X1", "2P1", "2D1", "2V2", "2X2", "2P2", "2D2", "2V3", "2X3", "2P3", "2D3", "2V4", "2X4", "2P4", "2D4", "2V5", "2BS", "2KT"]
 
 var queue: Array = []      # cảnh đang chiếu ở đầu hàng
 var at := 0
@@ -37,7 +38,7 @@ var skips := {}            # ô nào muốn bỏ qua
 ## Cảnh mở tầng: lần đầu là V1 tới V4 và BS, từ lần sau là một câu ngắn C1 tới C5.
 static func opening(floor_no: int, first: bool) -> String:
 	var last := Tuning.local(floor_no) == Tuning.ROUNDS
-	return (("2BS" if floor_no > Tuning.ROUNDS else "BS") if last else of("V", floor_no)) if first else of("C", floor_no)
+	return ("BS" if last and floor_no <= Tuning.ROUNDS else of("V", floor_no)) if first else of("C", floor_no)
 
 ## Tên cảnh loại `kind` của một tầng. Cảnh ở khu vực 2 có số 2 đứng đầu.
 static func of(kind: String, floor_no: int) -> String:
@@ -50,15 +51,17 @@ static func core(scene: String) -> String:
 ## Những câu của một cảnh, theo điều kiện đang có. Cảnh D1 tới D4 là riêng phần tài liệu.
 static func lines(scene: String, has: int) -> Array:
 	var two := "2" if scene.begins_with("2") else ""
+	if scene == "2C6":   # Boss trồi lên, bản rút gọn
+		return Lines.SCENES["2BS"].filter(func(e: Array) -> bool: return e[0] in ["2BS-08", "2BS-13", "2BS-16"])
 	if core(scene).begins_with("C"):
 		var id := two + "CV-0" + scene.right(1)
 		var l: Array = Lines.TALK[id]
 		var one := [id, l[0], l[1], "", "“%s”" % l[2]]
 		if core(scene) != "C5":
 			return [one]
-		if two:
-			var l2: Array = Lines.SCENES["2BS"].filter(func(e: Array) -> bool: return e[0] in ["2BS-08", "2BS-13", "2BS-14", "2BS-16"])
-			l2.insert(3, one)
+		if two:   # gặp lại: hồ gõ bốn tiếng, Mister V nói một câu, rồi vào trận
+			var l2: Array = Lines.SCENES["2V5"].filter(func(e: Array) -> bool: return e[0] in ["2V5-05", "2V5-09"])
+			l2.insert(1, one)
 			return l2
 		var o: Array = Lines.SCENES.BS.filter(func(e: Array) -> bool: return e[0] in ["BS-10", "BS-15", "BS-16", "BS-20"])
 		o.insert(3, one)
@@ -74,7 +77,7 @@ static func lines(scene: String, has: int) -> Array:
 static func seconds(e: Array) -> float:
 	if e[1] in ["Shot", "Big"]:
 		return float(e[3]) if e[1] == "Shot" else 3.4
-	if core(e[0]).begins_with("BS"):  # cảnh cắt: nhịp nhanh hơn để giữ căng thẳng
+	if core(e[0]).begins_with("BS") or e[0].begins_with("2V5"):  # cảnh cắt: nhịp nhanh hơn để giữ căng thẳng
 		return 1.6 + (e[3].length() + e[4].length()) * 0.042
 	return 2.4 + (e[3].length() + e[4].length()) * 0.05
 
@@ -157,7 +160,7 @@ func _go() -> void:
 
 func _done() -> void:
 	var k: String = queue.pop_front()
-	Net.legacy.see([k, k.replace("P", "D")] if core(k).begins_with("P") and core(k) != "P0" and flags & 1 << int(k.right(1)) - 1 else [k])
+	Net.legacy.see([k, k.replace("P", "D")] if core(k).begins_with("P") and core(k) != "P0" and flags & 1 << int(k.right(1)) - 1 else [k, RISE] if k == "2BS" else [k])
 
 func _end() -> void:
 	skips.clear()

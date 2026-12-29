@@ -86,7 +86,7 @@ func think() -> Dictionary:
 		o.shoot = true
 		return o
 	if g.puzzle:
-		if _danger():  # bỏ dở mini game để chạy, như người thật
+		if _danger() or g.mire and MireBot.leave(self):  # bỏ dở mini game để chạy, như người thật
 			g.puzzle = null
 			g._tap_lock = 0.8
 		else:
@@ -155,9 +155,17 @@ func think() -> Dictionary:
 	for a: Actor in g.actors.values():
 		if a != me and a.state == Sim.DOWNED and a.on:
 			goal = a.position
+	var hurry := g.mire != null and MireBot.urgent(self)   # sắp bị quét, đang bão độc: lo thân đã
+	if g.mire and g.mire.part == Mire.GUN and g.mire.mounted() or hurry:
+		goal = Vector2.INF
 	if goal != Vector2.INF and goal.distance_to(g.pos) < 20.0:
 		o.use = true
 		return o
+	if hurry:
+		o.stop = false
+		goal = SwampBot.plan(self, o, bd)
+		if o.stop:
+			return o
 	var lamp: Actor = SwampBot._carrier(self) if g.round_no == 9 and g.phase == Sim.PLAY else null
 	_lamp = Vector2.INF
 	if g.round_no == 9 and g.phase == Sim.PLAY and g.aux[4] & 15 < Tuning.PYLONS:
@@ -174,6 +182,8 @@ func think() -> Dictionary:
 				continue
 			if s.position.distance_to(g.pos) < 18.0:
 				_left[s] = _left.get(s, 0) + 1
+			if g.mire and g.arena.ground(s.position) == Arena.WATER:   # đừng lội nước độc vì một món đồ
+				continue
 			if s.position.distance_to(g.pos) < (160.0 if g.round_no != 7 else 60.0) and (s.frame < 5 or s.frame >= Sim.D_MAT and s.frame != Sim.D_CRATE and s.frame != Sim.D_SAFE) and not (s.frame == 2 and me.marks & Skills.M_CORE) and (g.swamp == null or g.arena.sees(g.pos, s.position)) and (_lamp == Vector2.INF or _lamp.distance_to(s.position) < 75.0):
 				goal = s.position
 		for s: Sprite2D in g.drops.values():
@@ -309,6 +319,8 @@ func _risk(p: Vector2, t: float) -> float:
 	for x: Array in g.pools:
 		if p.distance_to(x[0]) < (Tuning.FIRE_RADIUS if x[2] else Tuning.ACID_RADIUS) + 5.0:
 			n += 1.6
+	if g.mire:
+		n += MireBot.risk(self, p)
 	if g.swamp:
 		for f: Array in g.swamp.fires:
 			if p.distance_to(f[0]) < f[1] + 5.0:
@@ -366,6 +378,7 @@ func _steer(want: Vector2, far: float) -> Vector2:
 	return best
 
 func _finish(o: Dictionary, near_d: float) -> Dictionary:
+	var want: Vector2 = o.move
 	_steer_t -= g.get_process_delta_time()
 	if _steer_t <= 0.0:
 		_steer_t = 0.06
@@ -385,6 +398,20 @@ func _finish(o: Dictionary, near_d: float) -> Dictionary:
 		o.move = d if d != Vector2.ZERO else o.move
 		o.dodge = true
 	_hop(o)
+	if g.mire:   # lướt xuyên cánh tay, nhảy qua khoảng nước hẹp
+		var way := MireBot.swipe_roll(self)
+		if way != Vector2.ZERO and _dodge <= 0:
+			var key := "swipe%d" % int(g.mire._t / 3.0)
+			if not _nerve.has(key):
+				_nerve[key] = 0.0 if randf() < 0.85 else INF
+			if _nerve[key] == 0.0:
+				o.move = way
+				o.dodge = true
+				_dodge = 70
+		elif _dodge <= 0 and want.length() > 0.5 and g.arena.flood and g.stamina > 40.0 and g.arena.ground(g.pos) == Arena.DRY and g.arena.ground(g.pos + want * 14.0) == Arena.WATER and g.arena.ground(g.pos + want * 60.0) == Arena.DRY:
+			o.move = want
+			o.dodge = true
+			_dodge = 70
 	var crowd := 0
 	for v: Game.ZV in g.zv.values():
 		if v.node.position.distance_to(g.pos) < 130.0:

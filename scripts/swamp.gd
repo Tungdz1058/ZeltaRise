@@ -2,7 +2,7 @@ class_name Swamp
 extends Node2D
 ## Phần nhìn và điều khiển riêng của khu vực 2 trên từng máy: bùn, nước, khí độc, lửa, thùng dầu, thuyền, ổ, cửa lớn.
 ## Host quyết định mọi chuyện; ở đây chỉ vẽ lại theo các số trong Sim.aux() và theo sự kiện.
-const LOADS := {6: "bình lọc", 8: "thùng dầu", 9: "đèn lọc khí"}
+const LOADS := {6: "bình lọc", 8: "thùng dầu", 9: "đèn lọc khí", 10: "bình nhiên liệu"}
 const EVENTS := ["VỠ ỐNG KHÍ", "SẬP CỬA", "BÌNH BỊ RÒ", "RỄ BÀO TỬ"]
 const TASKS := ["Nối dây", "Quay tay", "Đứng giữ"]
 const TOXIC := Color("9adf4a")
@@ -46,10 +46,7 @@ func _ready() -> void:
 	fog = d.get("fog", fog)
 	_level = 1.0 if ar.flood else 0.0
 	_bx = ar.gen_at.x
-	var im := Image.create(Arena.W, Arena.H, false, Image.FORMAT_RGB8)
-	for i in Arena.W * Arena.H:
-		im.set_pixel(i % Arena.W, i / Arena.W, Color(1, 0, 0) if ar.mire[i] == Arena.MUD else Color(0, 1, 0) if ar.mire[i] == Arena.WATER else Color.BLACK)
-	_mire = _quad(ImageTexture.create_from_image(im), "mire", -9)
+	_mire = _quad(ImageTexture.create_from_image(_map()), "mire", -9)
 	var dot := Image.create(1, 1, false, Image.FORMAT_RGB8)
 	_gas = _quad(ImageTexture.create_from_image(dot), "gas", 3)
 	_fog = 1.0 if ar.murk and game.phase == Sim.PLAY else 0.0
@@ -86,6 +83,17 @@ func _ready() -> void:
 	for o: Array in v.get("props", []):
 		_prop(o[0], o[1], o[2])
 
+## Mặt đất vừa đổi giữa trận: tô lại chỗ nào là nước.
+func remire() -> void:
+	(_mire.texture as ImageTexture).update(_map())
+
+func _map() -> Image:
+	var ar := game.arena
+	var im := Image.create(Arena.W, Arena.H, false, Image.FORMAT_RGB8)
+	for i in Arena.W * Arena.H:
+		im.set_pixel(i % Arena.W, i / Arena.W, Color(1, 0, 0) if ar.mire[i] == Arena.MUD else Color(0, 1, 0) if ar.mire[i] == Arena.WATER else Color.BLACK)
+	return im
+
 func _quad(tex: Texture2D, shader: String, z: int) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = tex
@@ -94,6 +102,7 @@ func _quad(tex: Texture2D, shader: String, z: int) -> Sprite2D:
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var m := ShaderMaterial.new()
 	m.shader = load("res://assets/shader/%s.gdshader" % shader)
+	m.set_shader_parameter("area", Vector2(Arena.W, Arena.H) * Arena.T)
 	s.material = m
 	s.z_index = z
 	add_child(s)
@@ -160,7 +169,7 @@ func _process(dt: float) -> void:
 		var here := (a[0] >> 4) - 1
 		for k in 3:
 			ar.hatch(k, play and k == here and events[k] == Marsh.SHUT and a[7] > 0)
-	_level = move_toward(_level, (1.0 - 0.8 * a[7] / 255.0 if a[6] == Marsh.PUMP and play else 1.0) if ar.flood else 0.0, dt / 2.2)
+	_level = move_toward(_level, game.mire.water() if game.mire else (1.0 - 0.8 * a[7] / 255.0 if a[6] == Marsh.PUMP and play else 1.0) if ar.flood else 0.0, dt / 2.2)
 	for k in _gates.size():
 		_gates[k].goal = 1.0 if ar.hatches[k][1] else 0.0
 	for k in _nests.size():
@@ -226,7 +235,18 @@ func _shade() -> void:
 			var at := ar.spots_of(Arena.LOCKER)[here]
 			g.append(Vector4(at.x, at.y, Tuning.BURST_SMOKE * 1.05, 0.85))
 			c.append(Vector4(at.x, at.y, maxf(12.0, a[5]), 1.0))
-	if fog.size() > 0:   # cả phòng ngập khói, chỉ còn một vòng sạch
+	if game.mire:   # bão độc tím của The Mireborn: chỉ sạch trong các vòng sáng
+		var mv := game.mire
+		var storm: bool = mv.part == Mire.BED and mv.sub == Mire.STORM and mv.safe != Vector2.ZERO
+		_fog = move_toward(_fog, 0.9 if storm else 0.0, get_process_delta_time() * 1.6)
+		var tint: bool = storm or _fog > 0.05
+		_gas.material.set_shader_parameter("thin", Color(0.62, 0.3, 0.86) if tint else Color(0.42, 0.72, 0.18))
+		_gas.material.set_shader_parameter("thick", Color(0.3, 0.08, 0.46) if tint else Color(0.16, 0.34, 0.12))
+		for v: Vector2 in [mv.safe, mv.safe_next]:
+			if v != Vector2.ZERO:
+				c.append(Vector4(v.x, v.y, Tuning.MB_SAFE_R[clampi(game.online() - 1, 0, 3)] + 6.0, 1.0))
+		c.append(Vector4(game.pos.x, game.pos.y, 60.0, 0.3))
+	elif fog.size() > 0:   # cả phòng ngập khói, chỉ còn một vòng sạch
 		_fog = move_toward(_fog, 0.0 if fog[1] > 0.0 else 0.93, get_process_delta_time() * 0.7)
 		c.append(Vector4(fog[0].x, fog[0].y, Tuning.SWALLOW_R[clampi(game.online() - 1, 0, 3)], 1.0))
 		var me := game.pos if game.mine().state != Sim.OUT else game.cam.position
@@ -477,6 +497,8 @@ func target() -> String:
 	var carry := me.marks & Skills.M_CARRY != 0
 	if game.phase != Sim.PLAY:
 		return ""
+	if game.mire:
+		return game.mire.target()
 	if game.round_no == 9:
 		var k := pylon()
 		if k >= 0 and a[k] < 255:
@@ -515,6 +537,8 @@ func pylon() -> int:
 
 ## [chữ, tiến độ, màu] hiện ở giữa dưới màn hình.
 func prompt(what: String) -> Array:
+	if game.mire:
+		return game.mire.prompt(what)
 	var a := game.aux
 	var use := game.hud._use_text()
 	var key := Settings.key_name("use")
@@ -555,6 +579,8 @@ func _pods() -> int:
 
 ## Dòng mục tiêu ở trên cùng, kèm mũi tên chỉ đường.
 func line(h: Hud, s: Vector2) -> String:
+	if game.mire:
+		return game.mire.line(h, s)
 	var a := game.aux
 	var ar := game.arena
 	var bar := Rect2(s.x * 0.5 - 150, 78, 300, 8)

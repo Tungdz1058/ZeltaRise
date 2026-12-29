@@ -22,6 +22,7 @@ var _raid_cd := 9.0
 var _far := false      # cú nhảy này là Bật nhảy
 var _roots := 0        # còn mấy nhát rễ
 var _side := 1.0
+var taste := 0         # trận The Mireborn: thiên về một chiêu, 1 Kéo, 2 Rễ đâm, 3 Bật nhảy
 
 func _init(s: Sim, at: Vector2) -> void:
 	super(s, at)
@@ -63,6 +64,13 @@ func step(s: Sim, dt: float) -> void:
 	_leap_cd -= dt
 	_hook_cd -= dt
 	_raid_cd -= dt
+	match taste:
+		1:
+			_hook_cd -= dt * 1.5
+		2:
+			_root_cd -= dt * 1.5
+		3:
+			_leap_cd -= dt * 1.5
 	t -= dt
 	match state:
 		WALK:

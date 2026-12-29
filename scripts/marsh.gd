@@ -995,7 +995,7 @@ func _clean_spot(s: Sim) -> Vector2:
 	var way := s.arena.flow([mid])
 	for k in 60:
 		var at := mid + Vector2.from_angle(randf() * TAU) * randf_range(60.0, 190.0)
-		if Rect2(110, 130, Arena.W * Arena.T - 220, Arena.H * Arena.T - 240).has_point(at) and not s.arena.blocked(at.x, at.y, 14.0) and way[s.arena.cell(at)] < 18:
+		if Rect2(110, 130, s.arena.span * Arena.T - 220, Arena.H * Arena.T - 240).has_point(at) and not s.arena.blocked(at.x, at.y, 14.0) and way[s.arena.cell(at)] < 18:
 			return at
 	return s.arena.supply
 

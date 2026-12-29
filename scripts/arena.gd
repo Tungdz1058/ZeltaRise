@@ -3,11 +3,11 @@ extends Node2D
 ## Bản đồ từng tầng: dữ liệu ô, va chạm, tìm đường và phần nhìn.
 ## Tầng 0 là phòng nghỉ, 1..5 là tầng chiến đấu của khu vực 1 (xem design/0.5-tang-va-boss.md).
 ## 6..10 là năm phòng của khu vực 2, 11 là phòng nghỉ ở đó (xem design/1.2-dam-lay-doc.md).
-const W := 64
+const W := 112                   # hàng ô trong mảng; sân thường chỉ dùng `span` cột đầu, chỉ sân The Mireborn rộng hết
 const H := 44
 const T := 16
 enum { FLOOR, WALL, CRATE, RED, BLUE, MACHINE, BOX, VOID, POLE, FIX, BARS }  # FIX: chỗ đặt cầu dao, hộp điện, bàn...
-enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION, CAGE, HOLD, VALVE, LOCKER, CRANK, PURIFIER, WHEEL, PYLON }  # loại đồ dùng trong `spots`
+enum { SWITCH, POLE_AT, POWER, LEVER, CRAFT, UPGRADE, BENCH, BUTTON, SCREEN, PAD, STATION, CAGE, HOLD, VALVE, LOCKER, CRANK, PURIFIER, WHEEL, PYLON, RELIC, MOUNT, CANNON, DRAIN, COIL }  # loại đồ dùng trong `spots`
 const PENS := [Color(1.08, 1.0, 0.88), Color(1.12, 1.0, 0.84), Color(0.88, 1.04, 1.06), Color.WHITE, Color(0.8, 0.88, 1.1), Color(0.95, 1.05, 0.92),
 	Color(0.86, 1.0, 0.86), Color(0.8, 0.98, 0.92), Color(0.86, 0.96, 0.78), Color(0.84, 1.0, 0.96), Color(0.7, 0.9, 0.86), Color(0.9, 1.02, 0.9)]
 const REST2 := 11
@@ -18,6 +18,7 @@ const BOAT_SIZE := Vector2(56, 27)
 const LANE := 22                 # phòng 2: hàng ô thuyền đi
 
 var floor_no := 3
+var span := 64                  # sân này rộng bao nhiêu ô
 var grid := PackedByteArray()
 var solid := PackedByteArray()
 var big := PackedByteArray()    # cho Boss: chỉ tường và container cản được
@@ -53,6 +54,20 @@ var zone := Vector2.ZERO        # ô đánh dấu dưới cần cẩu
 var gates: Array[Vector2] = []  # chỗ zombie chui lên
 var starts: Array[Vector2] = []
 var lamps: Array = []           # [vị trí, độ sáng, màu, cỡ]
+# Trận The Mireborn
+const ISLE := Vector2(1368, 360)  # giữa đảo, cũng là bệ súng pháo
+const RUBBLE := Vector2(1024, 208) # chân mảng tường đè lên trụ xoay
+const SEAL := 60 * 16             # đập ngăn con đường với hồ lớn
+const COAST := [990.0, 1746.0]    # mép ngoài của bờ trái và bờ phải khi nước rút
+enum { ROAD, ISLAND, BANKS, BED }
+var tide := -1                   # đang ở mực nước nào
+var bed := false                 # hồ đã cạn: đi trên đáy như đất thường
+var floats: Array = []           # mai rùa lật ngửa đang nổi: [vị trí, bán kính]
+var wires: Array[Rect2] = []     # kẽm gai: đi qua thì chậm
+var isles: Array[Rect2] = []     # ba bệ đá ngoài đường
+var cans: Array[Vector2] = []    # nhiên liệu nằm trên đường
+var wrecks: Array[Vector2] = []
+var whirl := 0.0                 # xoáy nước kéo mọi người ra mép đảo
 var _nb: Array[PackedInt32Array] = []
 var _nb_big: Array[PackedInt32Array] = []
 
@@ -88,6 +103,10 @@ func _finish() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261224 + floor_no
 	for i in W * H:
+		if i % W >= span:
+			solid[i] = 1
+			big[i] = 1
+			continue
 		var g := grid[i]
 		solid[i] = 1 if g != FLOOR else 0
 		big[i] = 1 if g in [WALL, BOX, VOID, BARS] else 0
@@ -429,27 +448,90 @@ func _station() -> void:  # Trạm nghiên cứu: khói dày, sáu trụ điện
 	for l: Array in [[7, 7], [23, 11], [43, 11], [15, 30], [35, 31], [53, 30], [57, 7]]:
 		_lamp(l[0], l[1], 0.42, Color("b8ffe0"))
 
-func _deep() -> void:  # Hồ Số Năm: sân thép giữa hồ ngầm, bản 1.2 chỉ có cảnh Boss xuất hiện
-	_rect(4, 4, 56, 36, FLOOR)
-	for y in range(4, 40):
-		for x in range(4, 60):
-			mire[y * W + x] = WATER
-	flood = true
-	for y in range(19, 31):
-		for x in range(20, 44):
-			mire[y * W + x] = DRY
-	for y in range(31, 40):
-		for x in range(29, 35):
-			mire[y * W + x] = DRY
-	_lifts(Vector2i(30, 36), Vector2i(30, 36))
+## Hồ Số Năm: con đường chìm bên trái, đập ngăn, rồi hồ lớn với hòn đảo ở giữa. Xem design/1.4-the-mireborn.md
+func _deep() -> void:
+	span = W
+	_rect(3, 3, 56, 38, FLOOR)
+	_rect(61, 3, 48, 38, FLOOR)
+	var gate := []
+	for y in range(20, 26):
+		for x in [59, 60]:
+			gate.append(Vector2i(x, y))
+	_hatch(gate, true)
+	_lifts(Vector2i(4, 21), Vector2i(4, 21))
 	starts.clear()
-	for x: float in [492, 511, 530, 549]:
-		starts.append(Vector2(x - 8, 442 if starts.size() % 2 else 434))
-	boss_at = Vector2(32, 15) * T
-	supply = Vector2(32, 25) * T
-	_gate([[22, 20], [40, 20]])
-	for l: Array in [[21, 20], [43, 20], [21, 30], [43, 30], [32, 25]]:
-		_lamp(l[0], l[1], 0.5, Color("8dffcf"), 1.2)
+	for v: Vector2 in [Vector2(118, 352), Vector2(118, 384), Vector2(90, 344), Vector2(90, 392)]:
+		starts.append(v)
+	for r: Array in [[15, 13], [29, 29], [45, 13]]:
+		isles.append(Rect2(r[0] * T, r[1] * T, 5 * T, 4 * T))
+		_spot(RELIC, r[0] + 2, r[1] + 1)
+	_spot(COIL, 22, 24)
+	_spot(COIL, 41, 21)
+	for w: Array in [[12, 22], [50, 24]]:   # xác xe chắn đường
+		_rect(w[0], w[1], 4, 2, FIX)
+		wrecks.append(Vector2(w[0] + 2, w[1] + 2) * T)
+	wires = [Rect2(26 * T, 20 * T, 2 * T, 3 * T), Rect2(46 * T, 23 * T, 2 * T, 3 * T)]
+	cans = [Vector2(32.5, 21.6) * T, Vector2(56.5, 24.4) * T]
+	for b: Array in [[9, 25], [31, 25], [48, 20]]:
+		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
+	# hồ lớn: súng ở giữa đảo, bệ lắp quanh nó, máy xả nước ở bờ phải
+	for x in [84, 86]:
+		for y in [21, 22]:
+			grid[y * W + x] = FIX
+	grid[21 * W + 85] = FIX
+	_spot(CANNON, 85, 22)
+	for m: Array in [[80, 20], [90, 20], [81, 26], [89, 26]]:
+		_spot(MOUNT, m[0], m[1])
+	_spot(DRAIN, 104, 22)
+	_rect(62, 10, 4, 3, FIX)
+	_gate([[8, 12], [24, 11], [38, 11], [54, 12], [10, 34], [24, 35], [42, 35], [56, 34], [68, 5], [101, 5], [68, 38], [101, 38], [84, 38], [64, 20], [106, 30]])
+	boss_at = ISLE - Vector2(0, 142)
+	supply = Vector2(32, 23) * T
+	for l: Array in [[8, 22], [20, 22], [31, 22], [43, 22], [55, 22], [17, 15], [31, 31], [47, 15]]:
+		_lamp(l[0], l[1], 0.5, Color("8dffcf"), 1.3)
+	for l: Array in [[85, 22], [78, 19], [92, 19], [78, 26], [92, 26], [104, 22], [65, 14], [72, 34], [98, 34]]:
+		_lamp(l[0], l[1], 0.5, Color("8dffcf"), 1.5)
+	lake(ROAD)
+
+## Mực nước của trận Boss. Chỉ đổi mặt đất, không đổi tường.
+func lake(k: int) -> bool:
+	if k == tide:
+		return false
+	tide = k
+	flood = k < BED
+	bed = k == BED
+	for y in range(3, 41):
+		for x in range(3, 109):
+			mire[y * W + x] = WATER
+	if k == ROAD:
+		_dry(3, 20, 32, 6)
+		_dry(38, 20, 21, 6)
+		for r in isles:
+			_dry(int(r.position.x) / T, int(r.position.y) / T, 5, 4)
+		_dry(61, 21, 16, 4)
+	_blot(85.5, 22.5, 11.0, 6.5, DRY)
+	for y in range(18, 28):
+		for x in range(78, 94):
+			mire[y * W + x] = DRY if grid[y * W + x] == FIX else mire[y * W + x]
+	if k >= BANKS:
+		_dry(61, 4, 8, 36)
+		_dry(101, 4, 8, 36)
+		_dry(69, 21, 7, 3)
+		_dry(95, 21, 6, 3)
+	return true
+
+func _dry(x: int, y: int, w: int, h: int) -> void:
+	for j in range(y, y + h):
+		for i in range(x, x + w):
+			mire[j * W + i] = DRY
+
+## Tường đè trụ xoay đã vỡ.
+func open_rubble() -> void:
+	for y in range(10, 13):
+		for x in range(62, 66):
+			grid[y * W + x] = FLOOR
+			solid[y * W + x] = 0
+	_nb = _links(solid)
 
 func spots_of(kind: int) -> Array[Vector2]:
 	var o: Array[Vector2] = []
@@ -529,6 +611,8 @@ func _around_gen(p: Vector2, d: Vector2) -> Vector2:
 
 ## Băng chuyền đẩy gì đang đứng trên nó.
 func push(p: Vector2) -> Vector2:
+	if whirl > 0.0 and p.x > SEAL and ground(p) == DRY and not floats.any(func(f: Array) -> bool: return p.distance_to(f[0]) < f[1]):
+		return (p - ISLE).normalized() * whirl
 	return Vector2(belt[cell(p)] * belt_dir * Tuning.BELT_SPEED, 0.0)
 
 ## Đóng hoặc mở một cửa sập, cổng cống.
@@ -549,11 +633,15 @@ func _hatch(list: Array, shut := false) -> void:
 ## Đang đứng trên bùn hay dưới nước. Trên thuyền thì không tính.
 func ground(p: Vector2) -> int:
 	var m := mire[cell(p)]
+	if m == WATER and (bed or floats.any(func(f: Array) -> bool: return p.distance_to(f[0]) < f[1])):
+		return DRY
 	return DRY if m == WATER and gen_dist(p) < 1.0 else m
 
 ## Đi chậm lại bao nhiêu ở chỗ này.
 func drag(p: Vector2, chr: int) -> float:
 	var g := ground(p)
+	if wires.any(func(r: Rect2) -> bool: return r.has_point(p)):
+		return Tuning.WIRE_SLOW
 	if g == DRY:
 		return 1.0
 	return Tuning.DEEP_SPEED if g == WATER and flood else Tuning.MUD_SPEED[chr] if g == MUD else lerpf(1.0, Tuning.MUD_SPEED[chr], 0.5)
@@ -658,7 +746,7 @@ const WALL_RISE := 36.0          # tường cao hơn chân tường bao nhiêu
 func draw_into(world: Node2D) -> void:
 	z_index = -10
 	for cy in 4:
-		for cx in 4:
+		for cx in span / 16:
 			var ch := FloorChunk.new()
 			ch.arena = self
 			ch.at = Vector2i(cx * 16, cy * 11)
@@ -808,10 +896,10 @@ class Litter extends Node2D:
 		var two := a.floor_no >= 6
 		var safe := a.floor_no in [0, REST2]
 		for i in 40 if safe else 130:
-			var c := r.randi_range(0, W * H - 1)
-			var x := c % W
-			var y := c / W
-			if x < 3 or x > W - 4 or y < 2 or y > H - 3:
+			var x := r.randi_range(0, a.span - 1)
+			var y := r.randi_range(0, H - 1)
+			var c := y * W + x
+			if x < 3 or x > a.span - 4 or y < 2 or y > H - 3:
 				continue
 			var ok := true
 			for dy in [-1, 0, 1]:

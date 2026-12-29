@@ -43,7 +43,8 @@ var _from := Vector2.ZERO
 var torch := false          # tầng tối: đèn pin chiếu theo hướng ngắm
 var _cone := PointLight2D.new()
 var load_round := 1         # tầng nào, để biết đang mang món gì
-var tox := 0.0              # thanh nhiễm độc
+var tox := 0.0
+var keep := false      # trận The Mireborn: người bị loại vẫn nằm đó, còn kéo dậy được              # thanh nhiễm độc
 var stress := 0.0           # thanh Áp lực
 var gash := false           # đang chảy máu
 var fit := 0                # phụ kiện trên khẩu đang cầm
@@ -130,8 +131,8 @@ func _process(dt: float) -> void:
 	var d := position.distance_to(_last)
 	_last = position
 	_moved = lerpf(_moved, d / maxf(dt, 0.001), minf(1.0, dt * 14.0))
-	visible = state != 2
-	modulate = Color(1, 1, 1, 1.0 if on else 0.35)
+	visible = state != 2 or keep
+	modulate = Color(1, 1, 1, 1.0 if on else 0.35) if state != 2 else Color(0.5, 0.55, 0.62, 0.9)
 	_body.self_modulate = Color(1 + _flash * 2, 1 - _flash * 0.4, 1 - _flash * 0.4)
 	if tox > 0.5:
 		_body.self_modulate = _body.self_modulate.lerp(Color(0.72, 1.12, 0.62), (tox - 0.5) * 1.2)
@@ -149,7 +150,7 @@ func _process(dt: float) -> void:
 	var bob := 0.0
 	var stuck := marks & Skills.M_PIN != 0
 	var carry := marks & Skills.M_CARRY != 0
-	if state == 1 or stuck:
+	if state > 0 or stuck:
 		f = 22 + int(_t * 1.5) % 2
 	elif flags & Sim.F_ROLL:
 		_roll += dt * 17.0

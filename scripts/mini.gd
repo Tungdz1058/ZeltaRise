@@ -29,12 +29,14 @@ var typed := 0         # đã bấm đúng mấy đèn
 var show := 0.0        # đang chiếu mẫu tới đâu
 var lit := -1          # đèn đang sáng
 var _lap := -1
+var level := -1        # trận The Mireborn: bước thứ mấy, càng về sau càng dài
 var _t := 0.0
 var _v := 0.0
 var _g: Game
 
-func _init(g: Game, k: int, what := "") -> void:
+func _init(g: Game, k: int, what := "", lv := -1) -> void:
 	_g = g
+	level = lv
 	kind = k
 	target = what if what != "" else TARGETS[k]
 	width = Tuning.PRESS_WIDTH
@@ -72,7 +74,7 @@ func _aim() -> void:
 	width = Tuning.NEEDLE_WIDTH[mini(hits(), 2)]
 
 func wires() -> int:
-	return Tuning.WIRES[clampi(_g.online() - 1, 0, 3)]
+	return 3 + level if level >= 0 else Tuning.WIRES[clampi(_g.online() - 1, 0, 3)]
 
 func _shuffle() -> void:
 	order = range(wires())
@@ -124,7 +126,7 @@ func flowing() -> int:
 # ---------- Đèn ----------
 func _flash() -> void:
 	lamps = []
-	for i in 4 if _g.online() == 1 else 5:
+	for i in 3 + level if level >= 0 else 4 if _g.online() == 1 else 5:
 		lamps.append((lamps[-1] + randi_range(1, 3)) % 4 if i > 0 else randi() % 4)
 	typed = 0
 	show = -0.5
@@ -207,7 +209,7 @@ func step(i: Dictionary, dt: float) -> bool:
 		if good >= Tuning.CLOG_PRESS and wait <= 0.0:
 			_say(true)
 		return true
-	if target == "wheel":
+	if target in ["wheel", "gauge"]:
 		return true
 	if good >= Tuning.PRESS_GOAL:
 		good = 0.0

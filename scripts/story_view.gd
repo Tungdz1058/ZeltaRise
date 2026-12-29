@@ -17,10 +17,11 @@ const BG := {"MD1-01": "city", "MD1-02": "rise", "MD1-03": "horde", "MD1-04": "w
 	"P3-15": "kho", "P3-18": "renna", "P3-20": "chase", "P3-23": "kho2", "P3-25": "", "P4-12": "mend", "P4-16": "hide", "P4-19": "kenza", "P4-21": "fire", "P4-22": "",
 	"X1-06": "cam", "X2-03": "shard", "X2-06": "", "X3-01": "cable", "X3-05": "", "X4-01": "carve", "X4-07": "", "KT-09": "control", "KT-11": "pulse", "KT-17": "pulsev", "KT-22": "truck",
 	"2P0-01": "swamp", "2P0-07": "", "2P0-09": "tv", "2P0-12": "hand", "2X1-04": "tape", "2X1-08": "", "2X2-02": "lake", "2X2-09": "pull", "2X2-10": "door", "2X3-01": "tank", "2X3-09": "tank0", "2P3-02": "filter", "2P3-09": "",
-	"2X4-01": "eter", "2X4-07": "box", "2X4-13": "door", "2P4-04": "knock", "2P4-06": ""}
+	"2X4-01": "eter", "2X4-07": "box", "2X4-13": "door", "2P4-04": "knock", "2P4-06": "",
+	"2KT-02": "ring", "2KT-08": "", "2KT-13": "party", "2KT-21": "truck", "2KT-22": "mask", "2KT-24": "dossier", "2KT-26": "dark"}
 ## Tranh thay cho trận đấu khi xem lại ở menu.
 const REPLAY := {"P": "rest", "X": "lift", "V": "tv", "V4": "dark", "BS": "dark", "BS-10": "warden", "KT": "warden",
-	"2P": "rest2", "2X": "door", "2V": "tv", "2V4": "dark", "2BS": "deep", "2BS-09": "mireborn"}
+	"2P": "rest2", "2X": "door", "2V": "tv", "2V4": "dark", "2BS": "deep", "2BS-09": "mireborn", "2V5": "deep", "2KT": "deep"}
 const PIC := Rect2(160, 0, 960, 540)  # tranh 320x180 phóng 3 lần, chữ nằm ở dải bên dưới nên không che tranh
 
 var world := true          # có trận đấu ở phía sau
