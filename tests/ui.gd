@@ -219,7 +219,7 @@ func _legacy(main: Node) -> void:
 	hits(g, "Chọn")[1].pressed.emit()
 	await wait(4)
 	ok(l.prints[1] == 1 and l.gift and hits(g, "Chọn").is_empty(), "Bấm chọn bản vẽ Tiểu liên miễn phí")
-	hits(g, "50 RP")[0].pressed.emit()
+	hits(g, "50 RP")[1].pressed.emit()
 	await wait(4)
 	ok(l.lab[0] == 1 and l.rp == 10, "Bấm nghiên cứu vũ khí")
 	s.show_tab(ShopPanel.HERO)

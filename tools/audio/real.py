@@ -24,7 +24,7 @@ def room(x,wet=.2,d=1.1,br=3200,dark=140):                      # vang của nh�
     n=int(d*R); t=np.arange(n)/R; h=rng.standard_normal(n)*np.exp(-t*6.9/d); h=hp(lp(h,br),dark); h[:int(.012*R)]=0
     for q,g in((.017,.9),(.029,.7),(.043,.55),(.071,.4)): h[int(q*R)]+=g*6
     w=fftconvolve(x,h); w*=wet*np.abs(x).max()/np.abs(w).max()*1.0; y=np.zeros(len(w)); y[:len(x)]=x; return y+w
-LV=dict(shot=.30,smg=.20,shotgun=.50,sniper=.46,reload=.13,reload_smg=.13,reload_sniper=.13,shell=.12,empty=.05,brass=.03,swap=.09,hurt=.33,down=.30,cough=.22,siren=.27,alarm=.16,roar=.46,rage=.40,screech=.20,snarl=.24,gurgle=.20,groan=.25,breath=.30,fuse=.14,boom=.60,slam=.55,clang=.17,splash=.18,drip=.10,burn=.09,kill=.24,hit=.13,far=.16)
+LV=dict(shot=.30,smg=.20,shotgun=.50,sniper=.46,reload=.13,reload_smg=.13,reload_sniper=.13,shell=.12,empty=.05,brass=.03,swap=.09,hurt=.33,down=.30,cough=.22,siren=.27,alarm=.16,roar=.46,rage=.40,screech=.20,snarl=.24,gurgle=.20,howler=.30,groan=.25,breath=.30,fuse=.14,boom=.60,slam=.55,clang=.17,splash=.18,drip=.10,burn=.09,kill=.24,hit=.13,far=.16)
 def loud(x): k=int(.05*R); return np.sqrt(np.convolve(x*x,np.ones(k)/k,'same').max())
 def save(n,x,g=.95,o=.06):
     x=fade(hp(x,25),.0008,o); v=LV.get(n) or LV.get(n.rstrip('0123456789')) or LV[n.split('_')[0]]; x=nm(x); q=v/loud(x)
@@ -72,6 +72,7 @@ def more():
     x=shape(crea(cow,.50,45,1500)[:int(1.9*R)],.06,.45); y=shape(crea(pig,.55,50,1900)[:int(1.9*R)],.05,.5); save('roar',room(lim(mix((0,nm(x)),(.03,nm(y)*.8),(0,nm(lp(near,260)[:int(1.6*R)])*.5)),2.2),.35,2.2,2200),o=.5)
     save('rage',room(lim(mix((0,shape(nm(crea(pig,.72,60,2300)[:int(1.*R)]),.05,.5)),(.02,shape(nm(crea(cow2,.62,60,1700)[:int(.9*R)]),.05,.5)*.6)),2.),.28,1.5,2400),o=.4)
     save('screech',room(shape(lp(rate(sq,.62),2300)[:int(.62*R)],.08,.35),.22,1.),o=.2); save('snarl',room(shape(crea(pig,.85,80,2600)[:int(.6*R)],.06,.5),.18,.9),o=.2)
+    save('howler',room(shape(lp(crea(cow2,.78,70,1500),1300)[:int(1.05*R)],.12,.6),.25,1.2,1600),o=.35)   # Kẻ Tru: một tiếng rống ngắn, trầm
     save('gurgle',room(shape(crea(pig2,.62,60,1300)[:int(.9*R)],.1,.6),.2,1.),o=.2)
     zd=[trim(rd(CC+f'mon_death/zombie_death/zombie_death_{i}.ogg')) for i in(1,3,4)]
     for i,(x,k) in enumerate(zip(zd,(.86,.55,.84))): save(f'groan{3+i}',room(lp(rate(x,k),3000),.22,1.),o=.2)

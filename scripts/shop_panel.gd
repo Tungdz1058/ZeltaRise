@@ -1,8 +1,8 @@
 class_name ShopPanel
 extends Control
 ## Bảng ở phòng nghỉ: mua bán và bỏ phiếu, chế tạo, túi đồ, kho chung, nghiên cứu, nâng cấp nhân vật. Trong trận chỉ mở được túi đồ.
-enum { TRADE, CRAFT, BAG, STORE, LAB, HERO }
-const TABS := ["Mua bán", "Chế tạo", "Túi đồ", "Kho chung", "Nghiên cứu", "Nhân vật"]
+enum { TRADE, CRAFT, PARTS, BAG, STORE, LAB, HERO }
+const TABS := ["Mua bán", "Chế tạo", "Phụ kiện", "Túi đồ", "Kho chung", "Nghiên cứu", "Nhân vật"]
 const TILE := 50
 var game: Game
 var tab := TRADE
@@ -11,6 +11,7 @@ var _box: VBoxContainer
 var _next: Label
 var _note: Label
 var _seen := ""
+var _roll := 0             # danh sách bản vẽ đang cuộn tới đâu
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -72,8 +73,8 @@ func _process(_dt: float) -> void:
 func _icon(i: int, size := 40) -> TextureRect:
 	return UI.pic("shop" if i >= 0 else "bag", Rect2((i if i >= 0 else -1 - i) * 16, 0, 16, 16), Vector2(size, size))
 
-func _gun_pic(g: int, w := 90.0) -> TextureRect:
-	return UI.pic("guns", Rect2(g * 30, 0, 30, 10), Vector2(w, w * 0.4))
+func _gun_pic(g: int, w := 90.0, fit := 0) -> TextureRect:
+	return UI.pic("guns", Rect2(g * 30, fit * 10, 30, 10), Vector2(w, w * 0.4))
 
 ## Hình của vật phẩm i.
 func _item_pic(i: int, size := 40) -> TextureRect:
@@ -105,7 +106,7 @@ func _build() -> void:
 	cols.size_flags_vertical = SIZE_EXPAND_FILL
 	cols.add_theme_constant_override("separation", 20)
 	_box.add_child(cols)
-	[_trade, _craft, _bag_tab, _store, _lab, _hero][tab].call(cols)
+	[_trade, _craft, _parts, _bag_tab, _store, _lab, _hero][tab].call(cols)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 12)
 	_box.add_child(foot)
@@ -238,7 +239,7 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 		why = "Đã có"
 	elif r == 14 and d.bag[Items.NADE] >= Tuning.NADE_MAX or r in [8, 9] and d.bag[r + 1] >= Tuning.TRAP_MAX or r == 11 and d.pack >= 3 or r == 10 and d.heavy and game.my_bank()[1] >= Tuning.VEST_HEAVY:
 		why = "Tối đa"
-	elif ammo and d.bag[Items.made(r)] >= Items.limit(Items.made(r)):
+	elif ammo and d.bag[Items.made(r)] >= Items.limit(Items.made(r), d.fit):
 		why = "Đã đầy"
 	elif ammo and d.packs >= Tuning.AMMO_PACKS:
 		why = "Hết lượt"
@@ -284,6 +285,81 @@ func _recipe(r: int, chr: int, d: Dictionary, pc: int) -> Control:
 	low.add_child(bt)
 	return p
 
+# ---------- Phụ kiện súng ----------
+func _parts(cols: Control) -> void:
+	var me := game.mine()
+	var d := game.my_bag()
+	var pc: int = game.my_bank()[0]
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 10)
+	cols.add_child(v)
+	var have := HBoxContainer.new()
+	have.add_theme_constant_override("separation", 8)
+	have.add_child(_icon(6, 28))
+	have.add_child(UI.label("%d PC   " % pc, 19, Color("f0c04a")))
+	for k: int in [Items.SCRAP, Items.ELEC]:
+		have.add_child(_icon(-1 - k, 28))
+		have.add_child(UI.label("%s %d   " % [Tuning.ITEMS[k], d.bag[k]], 17))
+	v.add_child(have)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	v.add_child(row)
+	for g in 5:
+		if not g in d.guns and d.bag[Items.gun(g)] < 1:
+			continue
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", UI.box(UI.PANEL, UI.LINE, 1, 10))
+		p.size_flags_horizontal = SIZE_EXPAND_FILL
+		p.custom_minimum_size.x = 236
+		row.add_child(p)
+		var c := VBoxContainer.new()
+		c.add_theme_constant_override("separation", 6)
+		p.add_child(c)
+		var pic := _gun_pic(g, 170, d.fit[g])
+		pic.size_flags_horizontal = SIZE_SHRINK_CENTER
+		c.add_child(pic)
+		var nm := UI.label(Tuning.GUNS[g], 19, UI.HOT)
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.add_child(nm)
+		for k: int in Items.parts(g):
+			c.add_child(_part_row(g, k, me.chr, d, pc))
+	v.add_child(_note_box("Mở bản vẽ một lần ở Nghiên cứu hoặc trong két, giữ mãi. Mỗi lần chơi khu vực mới thì lắp lại bằng nguyên liệu. Mất súng hoặc đưa súng cho người khác thì mất phụ kiện."))
+
+func _part_row(g: int, k: int, chr: int, d: Dictionary, pc: int) -> Control:
+	var i := Items.part_print(g, k)
+	var known := Net.legacy.has(i)
+	var on: bool = d.fit[g] & 1 << k != 0
+	var c := Items.part_cost(k, chr)
+	var ok: bool = known and not on and pc >= c[0] and d.bag[Items.SCRAP] >= c[1] and d.bag[Items.ELEC] >= c[2]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 1)
+	v.add_child(UI.label(["Ống đạn dài" if g == Items.SHOTGUN else "Băng đạn lớn", "Tay cầm", "Báng súng"][k], 17, UI.GREEN if on else UI.TEXT))
+	var t: String = Tuning.PARTS_HELP[k] % [Tuning.G_MAG_BIG[g], Tuning.G_MAG[g]] if k == 0 else Tuning.PARTS_HELP[k]
+	var s := UI.label(t if known else "Bản vẽ ở két %s, hoặc mua bằng RP ở Nghiên cứu" % Tuning.SAFE_WHERE[i], 13, UI.DIM)
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s.custom_minimum_size = Vector2(200, 52)
+	v.add_child(s)
+	var low := HBoxContainer.new()
+	low.add_theme_constant_override("separation", 4)
+	v.add_child(low)
+	if not on:
+		for x: Array in [[6, c[0], pc], [-1 - Items.SCRAP, c[1], d.bag[Items.SCRAP]], [-1 - Items.ELEC, c[2], d.bag[Items.ELEC]]]:
+			if x[1] > 0:
+				low.add_child(_icon(x[0], 20))
+				low.add_child(UI.label("%d " % x[1], 15, UI.TEXT if x[2] >= x[1] else UI.RED))
+	var fill := Control.new()
+	fill.size_flags_horizontal = SIZE_EXPAND_FILL
+	low.add_child(fill)
+	var bt := UI.button("Đã lắp" if on else "Lắp" if known else "Thiếu bản vẽ", ok)
+	bt.disabled = not ok
+	bt.custom_minimum_size = Vector2(76, 30)
+	bt.add_theme_font_size_override("font_size", 14)
+	bt.pressed.connect(func() -> void: Net.act(["part", g, k]))
+	low.add_child(bt)
+	v.modulate.a = 1.0 if known else 0.6
+	return v
+
 # ---------- Túi đồ ----------
 func _bag_tab(cols: Control) -> void:
 	var me := game.mine()
@@ -299,7 +375,7 @@ func _bag_tab(cols: Control) -> void:
 		var bt := UI.button("Cất vào túi")
 		bt.disabled = g < 0 or game.guns[1 - k] < 0
 		bt.pressed.connect(func() -> void: Net.act(["item", Items.UNHOLD, k]))
-		_slot(l, _gun_pic(g, 80) if g >= 0 else null, "%s. %s" % [Settings.key_name("gun%d" % (k + 1)), Tuning.GUNS[g] if g >= 0 else "Trống"],
+		_slot(l, _gun_pic(g, 80, d.fit[g]) if g >= 0 else null, "%s. %s" % [Settings.key_name("gun%d" % (k + 1)), Tuning.GUNS[g] if g >= 0 else "Trống"],
 			"%d / %d viên" % [game.mags[k], game.spare(g)] if g >= 0 else "Chế tạo hoặc nhặt súng", bt)
 	var top: int = Tuning.VEST_HEAVY if d.heavy else Tuning.VEST_MAX
 	_slot(l, _icon(-12 if d.heavy else 1), "Giáp nặng" if d.heavy else "Áo giáp", ("Còn %d/%d" % [bank[1], top] if bank[1] > 0 else "Không có") + (", mặc trong áo chống độc" if d.suit else ""), null)
@@ -456,6 +532,17 @@ func _lab(cols: Control) -> void:
 	var l := Net.legacy
 	var v := _col(cols, "Bản vẽ của đội: %d/%d" % [l.found(), Legacy.PRINTS], -13)
 	v.add_theme_constant_override("separation", 5)
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 404
+	sc.size_flags_vertical = SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 5)
+	sc.add_child(list)
+	sc.set_deferred("scroll_vertical", _roll)
+	sc.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: _roll = int(x))
 	for i in Legacy.PRINTS:
 		var bt: Button
 		if l.prints[i] > 0 or l.open_all:
@@ -463,7 +550,10 @@ func _lab(cols: Control) -> void:
 			bt.disabled = true
 		else:
 			bt = _ballot(Legacy.PRINT + i)
-		_line(v, [0, 0, 0, -11, -12, -13, -13, 0][i], Tuning.PRINT_NAME[i], "Két %s" % Tuning.SAFE_WHERE[i], bt, _gun_pic(i + 1, 60) if i < 3 else _gun_pic(4, 60) if i == Legacy.FLAMER else null, 5)
+		var pic: Control = _gun_pic(i + 1, 60) if i < 3 else _gun_pic(4, 60) if i == Legacy.FLAMER else null
+		if i >= Legacy.MAG_R:   # phụ kiện: vẽ khẩu súng đã lắp món đó
+			pic = _gun_pic([0, 1, 2, 0, 3][i - Legacy.MAG_R], 60, [1, 1, 1, 2, 4][i - Legacy.MAG_R])
+		_line(list, [0, 0, 0, -11, -12, -13, -13][mini(i, 6)], Tuning.PRINT_NAME[i], "Két %s" % Tuning.SAFE_WHERE[i], bt, pic, 5)
 	var r := _col(cols, "Điểm nghiên cứu: %d RP" % l.rp, 7)
 	if l.open_all:
 		r.add_child(_note_box("Đang chơi thử nghiệm: mọi công thức đều mở, đổi lại không nhận RP, bản vẽ và kinh nghiệm."))

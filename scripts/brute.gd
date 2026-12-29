@@ -51,6 +51,13 @@ var _burnt := Vector2.INF
 var _mark: Sim.P       # cú lao đang nhắm ai
 var _lead := 0.0       # và đón đầu bao nhiêu phần
 var _locked := true
+var _coal_cd := 7.0
+var _rain_cd := 14.0
+var coals: Array = []  # than đang rơi: [thời gian, vị trí]
+var rain: Array = []   # vùng đỏ dưới chân: [thời gian, người, vị trí]
+var _prey: Sim.P       # đang dí ai, và được bao lâu
+var _prey_t := 0.0
+var hyped := 0.0       # khán giả đòi: đánh dồn hơn trong bao lâu
 
 func _init(players: int, at: Vector2, diff := 0) -> void:
 	_diff = diff
@@ -68,7 +75,9 @@ func step(s: Sim, dt: float) -> void:
 	_jolt_cd -= dt
 	_leap_cd -= dt
 	_chain_cd -= dt
+	hyped = maxf(0.0, hyped - dt)
 	_ripple(s, dt)
+	_embers(s, dt)
 	crane_cd = maxf(0.0, crane_cd - dt)
 	slow = maxf(0.0, slow - dt)
 	_fall(s, dt)
@@ -109,7 +118,7 @@ func step(s: Sim, dt: float) -> void:
 				state = WALK
 
 func quick() -> float:
-	return [1.0, 0.92, 0.84 - 0.16 * fury][stage - 1] * lerpf(1.0, Tuning.DIFF_QUICK[_diff], 0.6)
+	return [1.0, 0.92, 0.84 - 0.16 * fury][stage - 1] * (Tuning.SHOW_BOSS_K if hyped > 0.0 else 1.0) * lerpf(1.0, Tuning.DIFF_QUICK[_diff], 0.6)
 
 ## Đang ra đòn lớn thì Kẻ Bọc Giáp đợi.
 func busy() -> bool:
@@ -137,9 +146,25 @@ func _pick(s: Sim) -> Vector2:
 	for p in s.ps:
 		if p.on and p.state == Sim.NORMAL and (best == Vector2.INF or p.pos.distance_squared_to(pos) < best.distance_squared_to(pos)):
 			best = p.pos
+	if _team > 0 and best != Vector2.INF and (best.distance_to(pos) > Tuning.BOSS_SLAM_AT or _slam_cd > 0.0):
+		if _prey == null or not _prey.on or _prey.state != Sim.NORMAL or _prey_t > Tuning.PREY_MAX:
+			var was := _prey
+			_prey = null
+			_prey_t = 0.0
+			for p in s.ps:   # người lâu chưa bị đánh nhất
+				if p.on and p.state == Sim.NORMAL and p != was and (_prey == null or _due(p) > _due(_prey)):
+					_prey = p
+			_prey = _prey if _prey else was
+		if _prey and _prey.on and _prey.state == Sim.NORMAL:
+			return _prey.pos
 	return best
 
+## Càng lâu chưa bị đánh và càng gần thì càng dễ bị nhắm.
+func _due(p: Sim.P) -> float:
+	return minf(p.calm, 40.0) - p.pos.distance_to(pos) * 0.04
+
 func _walk(s: Sim, dt: float) -> void:
+	_prey_t += dt
 	goal = _pick(s)
 	if goal == Vector2.INF:
 		return
@@ -166,7 +191,7 @@ func _walk(s: Sim, dt: float) -> void:
 		_burnt = pos
 		Net.send_event(["btel", 1, pos, dir * Tuning.BOSS_CHARGE_SPEED * Tuning.BOSS_CHARGE_TIME, t, ID])
 		return
-	if stage >= 2 and _rock_cd <= 0.0 and d > 70.0:
+	if stage >= 2 and _team == 0 and _rock_cd <= 0.0 and d > 70.0:
 		_throw(s)
 	if d < 20.0:
 		return
@@ -478,6 +503,64 @@ func aux() -> PackedByteArray:
 	var m := (1 if poles[0] else 0) | (2 if poles[1] else 0) | (4 if power_on() else 0) | (8 if crane_ready() else 0) | (16 if refills > 0 else 0)
 	return PackedByteArray([m, hits | (need << 4), int(crane_cd / Tuning.CRANE_CD * 255.0), ceili(open) if stage < 3 else 0, 0, 0, 0, 0])
 
+# ---------- Than hồng ----------
+## Hai đòn tầm xa, không cần dừng bước: Phun than vào người đứng xa nhất, Mưa than hồng dưới chân từng người.
+func _embers(s: Sim, dt: float) -> void:
+	_coal_cd -= dt
+	_rain_cd -= dt
+	var calm := state in [WALK, SLAM, AIM]
+	if calm and _coal_cd <= 0.0 and rain.is_empty():
+		var who: Sim.P = null
+		for p in s.ps:
+			if p.on and p.state == Sim.NORMAL and p.pos.distance_to(pos) > Tuning.COAL_FAR and (who == null or p.pos.distance_to(pos) > who.pos.distance_to(pos)):
+				who = p
+		if who:
+			_coal_cd = Tuning.COAL_CD[stage - 1] * _pace()
+			_puke(who)
+		else:
+			_coal_cd = 1.0
+	if calm and _team > 0 and _rain_cd <= 0.0 and coals.is_empty() and s.elites.is_empty():   # Kẻ Bọc Giáp đang ở đó thì thôi mưa than
+		_rain_cd = Tuning.RAIN_CD[stage - 1] * _pace()
+		for p in s.ps:
+			if p.on and p.state == Sim.NORMAL:
+				rain.append([Tuning.RAIN_WARN, p, p.pos])
+				Net.send_event(["btel", 10, p.pos, Vector2(Tuning.RAIN_RADIUS, p.slot), Tuning.RAIN_WARN])
+		Net.send_event(["brain"])
+	for c: Array in coals.duplicate():
+		c[0] -= dt
+		if c[0] <= 0.0:
+			coals.erase(c)
+			Net.send_event(["bcoal", c[1], Tuning.COAL_RADIUS])
+			_sear(s, c[1], Tuning.COAL_RADIUS, Tuning.COAL_DMG)
+	for r: Array in rain.duplicate():
+		r[0] -= dt
+		if r[0] > Tuning.RAIN_LOCK and r[1].on and r[1].state == Sim.NORMAL:
+			r[2] = r[1].pos
+		if r[0] <= 0.0:
+			rain.erase(r)
+			Net.send_event(["bcoal", r[2], Tuning.RAIN_RADIUS])
+			_sear(s, r[2], Tuning.RAIN_RADIUS, Tuning.RAIN_DMG)
+			if stage == 3:
+				for k in 3:
+					s.burn(r[2] + Vector2.from_angle(TAU * k / 3.0) * 20.0)
+
+func _puke(who: Sim.P) -> void:
+	var spots: Array = []
+	for k: int in Tuning.COAL_N[_team]:
+		var at := who.pos + who.going * 0.45 * k + (Vector2.ZERO if k == 0 else Vector2.from_angle(randf() * TAU) * 22.0)
+		var time := Tuning.COAL_WARN + 0.22 * k
+		coals.append([time, at])
+		spots.append([at, time])
+		Net.send_event(["btel", 11, at, Vector2(Tuning.COAL_RADIUS, 0), time])
+	left = who.pos.x < pos.x
+	Net.send_event(["bpuke", pos, spots])
+
+func _sear(s: Sim, at: Vector2, r: float, dmg: int) -> void:
+	for p in s.ps:
+		if p.pos.distance_to(at) < r:
+			p.grace = minf(p.grace, 0.05) if _team > 0 else p.grace   # đứng chụm thì ăn cả vùng của nhau
+			s._hurt(p, dmg)
+
 # ---------- Đòn khác ----------
 ## Ném đá vào chỗ từng người đang đứng.
 func _throw(s: Sim) -> void:
@@ -509,7 +592,7 @@ func _reinforce(s: Sim, dt: float) -> void:
 	_trickle -= dt
 	if _trickle <= 0.0:
 		_trickle = Tuning.BOSS_TRICKLE[stage - 1]
-		_call(s, roundi(Tuning.BOSS_TRICKLE_N * s.mood()))
+		_call(s, Tuning.BOSS_TRICKLE_N)
 
 func _call(s: Sim, n: int) -> void:
 	var k: float = Tuning.BOSS_ADD_K[_team]

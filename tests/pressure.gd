@@ -10,6 +10,7 @@ func _ready() -> void:
 	_feints()
 	_nag_test()
 	_audience_test()
+	_new_beasts()
 	_economy()
 	_jams()
 	print("%d/%d đạt" % [n - bad, n])
@@ -213,45 +214,161 @@ func _nag_test() -> void:
 	s.act(0, ["wires"])
 	ok(s.job._nags.size() == 2, "Mở bảng nối dây: 2 nhịp, đóng mở lại không gọi thêm")
 
+## Bản 1.3: Áp lực từng người, Tự tin cả đội.
 func _audience_test() -> void:
 	var s := arena_of(1, 2)
-	s.job.siren_t = 999.0
-	var base := s.crowd()
-	for i in 2 * 40 * 10 + 5:
-		s._audience(0.1)
-	ok(s.hype == 2, "Không mất máu: cứ 40 giây tăng một mức")
-	for i in 400:
-		s._audience(0.1)
-	ok(s.hype == 2 and s.crowd() > base * 1.15 and s.crowd() < base * 1.25, "Tối đa 2 mức, zombie đông hơn khoảng một phần năm")
-	for p in s.ps:
-		p.hp = 5
-		p.lost += 500
-	for i in 400:
-		s._audience(0.1)
-	ok(s.hype == 2, "Gặp khó thì giữ nguyên, không giảm")
+	var n := s.nerve
+	s.alive_cap = 0
+	n.hurt(s.ps[0], s.ps[0].max_hp / 5)
+	ok(absf(s.ps[0].stress - 16.0) < 1.0 and s.ps[1].stress == 0.0, "Mất 20% máu thì tăng 16 Áp lực, chỉ người đó")
+	n.hear(s, ["down", 0])
+	ok(s.ps[1].stress == 20.0, "Đồng đội gục: +20")
+	s.ps[1].calm = 9.0
+	s.ps[0].pos = s.ps[1].pos + Vector2(400, 0)
+	for i in 60:
+		n._each(s, 1.0 / 60.0)
+	ok(absf(s.ps[1].stress - 16.0) < 0.3, "5 giây không trúng đòn: giảm 4 mỗi giây")
+	s.ps[0].pos = s.ps[1].pos + Vector2(30, 0)
+	for i in 60:
+		n._each(s, 1.0 / 60.0)
+	ok(absf(s.ps[1].stress - 10.0) < 0.3, "Có đồng đội bên cạnh: giảm nhanh gấp rưỡi")
+	s.ps[1].stress = 100.0
+	s.ps[1].calm = 0.0
+	for i in 250:
+		n._each(s, 1.0 / 60.0)
+		s.ps[1].calm = 0.0
+	ok(s.ps[1].stress <= 60.0, "Đầy 100 trong 4 giây thì tự tụt về 60")
 	s = arena_of(1, 2)
+	n = s.nerve
+	n.gain(100.0)
+	n._team(s, 0.1)
+	ok(s.hype == 1 and s.surge >= 3 and n.pride == 30.0, "Tự tin đầy: khán giả đòi thêm quái, thanh về 30")
+	s.surge = 0
+	var tf: int = s.bank.tf
+	for i in 80:
+		n._team(s, 0.1)
+	ok(s.bank.tf == tf + Tuning.SHOW_TF[0] and s.drops.values().any(func(d: Array) -> bool: return d[0] == Sim.D_CRATE), "Qua được thì có TF và thùng tiếp tế")
+	n.gain(100.0)
+	s.ps[0].state = Sim.DOWNED
+	n._team(s, 0.1)
+	ok(s.hype == 1, "Có người đang gục thì không thả thêm")
+	s.ps[0].state = Sim.NORMAL
 	for p in s.ps:
-		p.hp = 5  # máu thấp sẵn, nhưng không mất thêm
-	for i in 405:
-		s._audience(0.1)
-	ok(s.hype == 1, "Cố tình giữ máu thấp không ngăn được MC")
-	s = arena_of(1, 2)
-	for i in 305:
-		s._audience(0.1)
-		if i == 100:
-			s.ps[0].lost += 60
-	ok(s.hype == 0, "Đội đang mất nhiều máu thì không tăng")
+		p.stress = 80.0
+	n._team(s, 0.1)
+	ok(s.hype == 1, "Cả đội đang căng thẳng thì không thả thêm")
+	for p in s.ps:
+		p.stress = 0.0
+	n._team(s, 0.1)
+	ok(s.hype == 2 and s.spice > 0, "Lần hai: đàn có quái đặc biệt")
+	s.surge = 0
+	for i in 80:
+		n._team(s, 0.1)
+	n.gain(100.0)
+	n._team(s, 0.1)
+	ok(s.hype == 3 and s.elites.size() == 1 and s.elites[0].hp < s.by_team(Tuning.ELITE_HP) * 0.6, "Lần ba: một tinh anh nửa máu")
+	n.hear(s, ["edead", s.elites[0].id, Vector2.ZERO])
+	ok(n.on_show == 0, "Hạ nó là xong màn")
+	n.gain(100.0)
+	n._team(s, 0.1)
+	ok(s.hype == 3, "Mỗi tầng tối đa 3 lần")
+	n.pride = 50.0
+	n._played(["fit", 0, false, 0])
+	ok(n.pride == 42.0, "Làm sai mini game: -8")
+	n._played(["fit", 0, true, Tuning.FIT_HITS])
+	ok(n.pride == 42.0, "Đã sai một lần thì làm xong cũng không được cộng")
+	n._played(["wire", 0, true, 0])
+	ok(n.pride == 50.0, "Đúng ngay lần đầu: +8")
 	s = arena_of(3)
-	s.gen.hp *= 0.7
-	for i in 305:
-		s._audience(0.1)
-	ok(s.hype == 0, "Máy phát điện đang bị phá thì không tăng")
-	s = arena_of(1)
-	s.hype = 2
-	s.bank.round_end(s)
-	ok(s.bank.tf == Tuning.TF_ROUND[0] + 2 * Tuning.HYPE_TF, "Xong tầng: thưởng TF theo mức áp lực")
+	n = s.nerve
+	n._team(s, 0.1)
+	n.pride = 50.0
+	s.gen.hp -= s.gen.hp_max * 0.1
+	n._team(s, 0.1)
+	ok(absf(n.pride - 42.0) < 0.1, "Máy mất 10% máu: -8")
 	var t := arena_of(2)
 	ok(t.hype == 0, "Sang tầng mới thì tính lại từ đầu")
+
+## Bản 1.3: Kẻ Xé Thịt, Kẻ Tru, Kẻ Bọc Nhựa, phụ kiện súng.
+func _new_beasts() -> void:
+	Dev.a.erase("god")
+	var s := arena_of(2, 2)
+	s.to_spawn = 0
+	var p := s.ps[0]
+	s.zs.clear()
+	s.spawn(p.pos + Vector2(12, 0), 8)
+	var z: Sim.Z = s.zs[-1]
+	z.pos = p.pos + Vector2(12, 0)
+	z.foe = p
+	z.kind = 8
+	s._strike(z)
+	ok(p.gash == Tuning.GASH_TIME, "Kẻ Xé Thịt cắn trúng thì chảy máu 10 giây")
+	s.zs.clear()
+	var hp := p.hp
+	for i in 120:
+		s._gashes(1.0 / 60.0)
+	ok(hp - p.hp in [3, 4], "Mất 2 máu mỗi giây (%d)" % (hp - p.hp))
+	p.jolt = 0.0
+	p.flags = Sim.F_USE
+	for i in 95:
+		s._gashes(1.0 / 60.0)
+	ok(p.gash == 0.0, "Đứng yên giữ phím 1,5 giây thì cầm máu")
+	p.gash = 9.0
+	p.flags = 0
+	s.ps[1].pos = p.pos + Vector2(10, 0)
+	s.ps[1].flags = Sim.F_USE
+	for i in 48:
+		s._gashes(1.0 / 60.0)
+	ok(p.gash == 0.0, "Đồng đội băng giúp thì nhanh gấp đôi")
+	s.ps[1].flags = 0
+	s.zs.clear()
+	for i in 4:
+		s.spawn(p.pos + Vector2(120, i * 8), 0)
+	s.spawn(p.pos + Vector2(150, 0), 9)
+	z = s.zs[-1]
+	z.foe = p
+	z.cool = 0.0
+	z.state = Sim.WALK
+	s._lead_pack(z, 0.016)
+	ok(z.state == Sim.WINDUP, "Kẻ Tru có bầy quanh nó thì ngửa cổ tru")
+	s._strike(z)
+	ok(s.zs.filter(func(o: Sim.Z) -> bool: return o.mad > 0.0).size() == 4, "Tru xong cả bầy phát cuồng, nó thì không")
+	z.state = Sim.WINDUP
+	var b := Sim.B.new()
+	b.vel = Vector2.RIGHT * 600.0
+	b.dmg = 1
+	s._hit(z, b)
+	ok(z.state == Sim.RECOVER and z.cool > 5.0, "Bắn trúng lúc đang tru thì ngắt được")
+	s.spawn(p.pos, 10)
+	z = s.zs[-1]
+	s.harm(z, 200, 0, 0.0, z.pos)
+	ok(z.hp == Tuning.Z_HP[10], "Kẻ Bọc Nhựa không sợ đạn")
+	s.harm(z, 200, 0, 0.0, z.pos, Gore.FIRE)
+	ok(z.hp <= 0, "Chỉ lửa giết được nó")
+	s = rest_room(1)
+	p = s.ps[0]
+	p.pc = 300
+	p.bag[Items.SCRAP] = 30
+	p.bag[Items.ELEC] = 9
+	var l := Net.legacy
+	var had := l.prints.duplicate()
+	l.prints.fill(0)
+	s.act(0, ["part", 0, 0])
+	ok(p.fit[0] == 0, "Chưa có bản vẽ thì không lắp được")
+	l.prints.fill(1)
+	s.act(0, ["part", 0, 0])
+	s.act(0, ["part", 0, 1])
+	ok(p.fit[0] == 3 and Items.mag(0, p.fit) == 45 and Items.limit(Items.AMMO, p.fit) == 225 and p.pc < 300, "Lắp băng đạn và tay cầm: 45 viên, mang được 225")
+	s.act(0, ["part", 1, 0])
+	ok(p.fit[1] == 0, "Không có khẩu đó thì không lắp được")
+	var snap := s.snapshot_for(2)
+	ok(SaveGame._player(JSON.parse_string(JSON.stringify(snap.players[0]))).fit == [3, 0, 0, 0, 0], "Phụ kiện nằm trong file lưu")
+	p.guns = [1, -1]
+	p.stir = true
+	Gear.step(s)
+	ok(p.fit[0] == 0, "Mất súng thì mất phụ kiện")
+	l.prints = had
+	Dev.a["god"] = "1"
 
 func _economy() -> void:
 	var s := make(1)

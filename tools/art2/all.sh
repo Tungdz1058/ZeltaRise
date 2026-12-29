@@ -1,6 +1,6 @@
 #!/bin/sh
 # Vẽ lại toàn bộ hình của game vào assets/img/hd (cần python3, numpy, opencv, pillow)
-cd "$(dirname "$0")" && for f in people zed big tiles fixt doors faces uiart; do python3 $f.py || exit 1; done
+cd "$(dirname "$0")" && for f in people zed big gib tiles fixt doors faces uiart; do python3 $f.py || exit 1; done
 python3 story.py && SCENE_W=960 SCENE_H=540 python3 story.py
 python3 - <<'P'
 import glob,os

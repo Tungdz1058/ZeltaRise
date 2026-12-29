@@ -13,6 +13,7 @@ func _ready() -> void:
 	_room2()
 	_room3()
 	_room4()
+	_fates()
 	_gear()
 	_flow_of_regions()
 	print("%d/%d đạt" % [n - bad, n])
@@ -22,6 +23,8 @@ func room(k: int, no: int) -> Sim:
 	var s := floor_at(k, no)
 	s.haz._leak_t = 9999.0
 	s.haz._lurk_t = 9999.0
+	s.job.fate = Marsh.NONE
+	s.job._tar_t = 9999.0
 	for p in s.ps:
 		p.grace = 0.0
 	return s
@@ -33,6 +36,9 @@ func safe_spot(s: Sim) -> void:
 func _map() -> void:
 	for no in range(6, 12):
 		var a := Arena.new(no)
+		if no == 7:   # đập chắn kín, chỉ thông khi mở cổng
+			for k in 3:
+				a.hatch(k, false)
 		var f := a.flow([a.lift.get_center()])
 		var lost := a.gates.filter(func(g: Vector2) -> bool: return f[a.cell(g)] >= 9999)
 		ok(lost.is_empty() and a.starts.all(func(v: Vector2) -> bool: return f[a.cell(v)] < 9999), "%s: cửa ra tới được từ mọi cửa zombie và chỗ xuất phát %s" % [Tuning.FLOORS[no] if no < 11 else "Phòng nghỉ", lost])
@@ -55,15 +61,15 @@ func _tox() -> void:
 	s.haz.cloud(p.pos, 60, 30, 1.0, Hazard.LEAK)
 	for q in s.ps.slice(1):
 		q.pos += Vector2(300, 0)
-	run(s, 6)
-	ok(absf(p.tox - 6.0 / Tuning.TOX_FILL) < 0.03 and s.ps[1].tox == 0.0, "Đứng trong khí thì ngấm độc, người ở ngoài thì không")
+	run(s, 3)
+	ok(absf(p.tox - 3.0 / Tuning.TOX_FILL) < 0.03 and s.ps[1].tox == 0.0, "Đứng trong khí thì ngấm độc, người ở ngoài thì không")
 	ok(p.hp == p.max_hp, "Chưa đầy thanh thì chưa mất máu")
-	run(s, 7)
+	run(s, 4.2)
 	ok(p.tox == 1.0 and p.hp < p.max_hp, "Đầy thanh thì mất máu dần")
 	var hp := p.hp
 	s.haz.clouds.clear()
 	run(s, 3)
-	ok(p.tox < 0.7, "Ra chỗ thoáng thì độc tan")
+	ok(p.tox < 0.75, "Ra chỗ thoáng thì độc tan")
 	p.tox = 0.9
 	p.hp = p.max_hp
 	p.medkits = 1
@@ -73,7 +79,7 @@ func _tox() -> void:
 	p.flags = 0
 	s.ps[1].suit = true
 	s.haz.cloud(s.ps[1].pos, 60, 30, 1.0, Hazard.LEAK)
-	run(s, 6)
+	run(s, 3)
 	ok(absf(s.ps[1].tox - 0.5 * Tuning.TOX_SUIT) < 0.03, "Áo chống độc làm độc ngấm chậm hơn")
 	s = room(4, 6)
 	ev.clear()
@@ -209,11 +215,33 @@ func _reviver() -> void:
 	ev.clear()
 	e.scorch(s)
 	ok(s.elites.is_empty() and s.phase == Sim.CLEAR, "Đốt lúc đang nằm thì chết hẳn, xong phòng")
-	s = room(1, 9)
-	s.job.lit = [true, true, true]
-	s.job.boss_t = 0.1
-	run(s, 0.3)
-	ok(s.elites.size() == 1 and s.elites[0].lives == 0 and s.elites[0].hp_max == Tuning.REV_HP[0] * Tuning.REV_WEAK, "Phòng 4 có bản yếu hơn, không đứng dậy")
+	s = room(3, 8)
+	e = s.spawn_elite()
+	e.pos = s.arena.supply
+	for p in s.ps:
+		p.pos = e.pos + Vector2(180 + p.slot * 20, 0)
+	e._leap_cd = 0.0
+	ev.clear()
+	run(s, 0.05)
+	e.state = Elite.WALK
+	e._far = false
+	ok(e._special(s) and e.state == Elite.SLAM and e._far, "Đội đứng chụm ở xa thì nó bật nhảy tới")
+	e.state = Elite.WALK
+	e._leap_cd = 99.0
+	e._root_cd = 0.0
+	ok(e._special(s) and e.state == Reviver.ROOTS, "Người đứng xa bị rễ đâm")
+	s.job.stabs.clear()
+	run(s, 2.2)
+	ok(heard("eroot") >= 2, "Rễ trồi lên liên tiếp dưới chân (%d)" % heard("eroot"))
+	s = room(2, 6)
+	e = s.spawn_elite()
+	e.thick = true
+	hp = e.hp
+	e.hit(s, 500)
+	ok(e.hp == hp, "Nợ nhầy: lớp nhầy dày chặn hết đạn")
+	e.scorch(s)
+	e.hit(s, 100)
+	ok(e.hp < hp, "Đốt rồi thì đạn mới ăn")
 	Dev.a.erase("god")
 
 func use(s: Sim, i: int, at: Vector2, sec: float) -> void:
@@ -241,7 +269,9 @@ func _room1() -> void:
 	ok(heard("case") == 1, "Mỗi lúc chỉ một tủ")
 	s.ps[1].pos = at + Vector2(0, 110)
 	ok(s.haz.toxic(s, s.ps[1]) > 0.0 and s.haz.toxic(s, s.ps[0]) == 0.0, "Vỡ ống: cạnh tủ sạch, xa hơn thì độc")
-	run(s, Tuning.BURST_TIME + 0.3)
+	run(s, Tuning.BURST_TIME * 0.5)
+	ok(s.job._ring_r() < Tuning.BURST_RADIUS - 8.0, "Vòng sạch thu nhỏ dần")
+	run(s, Tuning.BURST_TIME * 0.5 + 0.3)
 	ok(s.job.loose and s.drops.values().any(func(d: Array) -> bool: return d[0] == 5), "Giữ đủ lâu thì lấy được bình")
 	s.zs.clear()
 	s._grab(s.ps[0])
@@ -252,7 +282,16 @@ func _room1() -> void:
 	at = _open(s, 1, Marsh.SHUT)
 	ok(s.arena.hatches[1][1], "Sập cửa: nhà kho bị khóa")
 	s.job.shut_t = 26.0
-	use(s, 1, s.arena.spots_of(Arena.CRANK)[1] + Vector2(16, 0), s.by_team(Tuning.CRANK_NEED) + 0.2)
+	s.ps[1].pos = s.arena.spots_of(Arena.CRANK)[1] + Vector2(16, 0)
+	s.act(1, ["crank", true])
+	var one_beat: float = s.job.bar
+	run(s, 0.4)
+	s.act(1, ["crank", false])
+	ok(one_beat > 0.0 and s.job.bar < one_beat, "Quay đúng nhịp thì cửa lên, sai nhịp thì tuột")
+	for i in 12:
+		run(s, 0.4)
+		s.act(1, ["crank", true])
+	run(s, 0.1)
 	ok(not s.arena.hatches[1][1], "Người ở ngoài quay tay thì cửa mở")
 	s.job.filters = 1
 	s.job.here = -1
@@ -296,10 +335,15 @@ func _room1() -> void:
 	var left: float = s.job.left
 	run(s, 2)
 	ok(s.job.left == left, "Đang tắc thì đồng hồ đứng yên")
-	for i in 60:
+	s.ps[0].pos = s.arena.spots_of(Arena.PURIFIER)[0] + Vector2(0, 16)
+	s.act(0, ["puzzle", false])
+	ok(s.job.clog >= 0 and s.job.left > left, "Làm sai mini game thì khói tràn vào lại, phải giữ lâu hơn")
+	for i in 80:
 		if s.phase != Sim.PLAY:
 			break
-		use(s, 0, s.arena.spots_of(Arena.PURIFIER)[0] + Vector2(0, 16), 1)
+		run(s, 1)
+		if s.job.clog >= 0:
+			s.act(0, ["puzzle", true])
 	ok(s.phase == Sim.CLEAR and s.zs.is_empty(), "Gỡ tắc và giữ đủ giờ thì xong phòng")
 	s = room(1, 6)
 	_open(s, 1, Marsh.SHUT)
@@ -316,64 +360,138 @@ func _clear_load(s: Sim) -> void:
 func _room2() -> void:
 	Dev.a["god"] = "1"
 	var s := room(4, 7)
-	safe_spot(s)
 	s.gen.hp = 99999
-	ok(s.job.tide == Marsh.HIGH and s.arena.flood, "Mở phòng: nước đang cao, thuyền ra bến đầu")
+	ok(s.job.leg == Marsh.AWAIT and s.arena.flood, "Mở phòng: nước cao, thuyền chờ đủ người")
 	var w := s.ps[1]
-	w.pos = Vector2(9, 20) * 16
-	ok(s.haz.toxic(s, w) > 0.0, "Lội nước độc thì ngấm")
-	run(s, 7.2)
-	ok(s.job.tide == Marsh.DRY and absf(s.arena.gen_at.x - s.arena.docks[1]) < 1.0, "Nước rút, thuyền nằm ở bến một")
-	ok(s.haz.toxic(s, w) == 0.0, "Nước cạn thì lội được")
+	w.pos = Vector2(5, 26) * 16
+	ok(s.haz.toxic(s, w) == Tuning.WATER_TOX, "Rơi xuống nước thì ngấm độc rất nhanh")
+	for p in s.ps:
+		p.pos = s.arena.gen_at + Vector2(p.slot * 8 - 12, 4)
+	ok(s.haz.toxic(s, w) == 0.0, "Đứng trên thuyền thì không")
+	run(s, 0.1)
+	ok(s.job.leg == Marsh.SAIL and s.job.dock == 1, "Đủ người thì thuyền chạy")
+	s.zs.clear()
+	var z := zed(s, s.arena.gen_at + Vector2(10, 4))
+	z.stun = 99.0
+	var was := z.pos.x - s.arena.gen_at.x
+	run(s, Tuning.SAIL_TIME * 0.6 + 0.2)
+	ok(s.job.leg == Marsh.GATE and absf(s.arena.gen_at.x - s.arena.docks[1]) < 1.0 and absf(z.pos.x - s.arena.gen_at.x - was) < 12.0, "Tới cổng một, zombie trên thuyền trôi theo")
+	s.zs.clear()
+	s.surge = 0
+	s._spawn_t = 9999.0
+	for p in s.ps:
+		p.pos = s.arena.gen_at + Vector2(p.slot * 8 - 12, -4)
+	z = zed(s, s.arena.gen_at + Vector2(0, 40))
+	z.hp = 5000
+	z.siege = false
+	z.state = Sim.WALK
+	var out := 0.0
+	for i in 60:
+		run(s, 0.1)
+		if s.arena.gen_dist(z.pos) < 1.0:
+			break
+		out += 0.1 if s.arena.gen_dist(z.pos) < 1.12 else 0.0
+	ok(out > Tuning.CLIMB - 0.25 and s.arena.gen_dist(z.pos) < 1.0, "Zombie bám mạn thuyền một lúc rồi mới trèo lên được (%.2f)" % out)
+	s.zs.clear()
 	var wh := s.arena.spots_of(Arena.WHEEL)
 	s.ps[0].pos = wh[0] + Vector2(-16, 0)
+	ok(s.arena.ground(s.ps[0].pos) == Arena.DRY, "Bệ van khô ráo")
 	s.ps[0].flags = Sim.F_USE
 	run(s, 3)
-	ok(s.job.turn[0] == 0.0, "Bốn người: một bánh quay thì không nhúc nhích")
+	ok(s.job.turn[0] == 0.0, "Bốn người: một kim thì van không nhúc nhích")
 	s.ps[1].pos = wh[1] + Vector2(-16, 0)
 	s.ps[1].flags = Sim.F_USE
 	run(s, Tuning.WHEEL_NEED[3] + 0.5)
-	ok(s.job.gate_open and not s.arena.hatches[0][1] and s.job.tide_t <= Tuning.EBB_LEFT, "Quay cả hai bánh thì cổng mở, nước lên sớm")
-	s.ps[0].flags = 0
-	s.ps[1].flags = 0
-	run(s, Tuning.EBB_LEFT + Tuning.FLOOD + 0.2)
-	ok(s.job.dock == 2 and absf(s.arena.gen_at.x - s.arena.docks[2]) < 1.0, "Nước lên đưa thuyền qua cổng")
+	ok(s.job.leg == Marsh.AWAIT and not s.arena.hatches[0][1], "Hai người cùng giữ kim thì cổng mở")
+	for p in s.ps:
+		p.flags = 0
+		p.pos = s.arena.gen_at + Vector2(p.slot * 8 - 12, 4)
+	run(s, 0.1)
+	for p in s.ps:
+		p.pos = s.arena.supply
 	s.gen.hp = 99999
-	run(s, Tuning.EBB + 1.0)
-	ok(s.job.tide == Marsh.HIGH and s.job.dock == 2, "Không mở kịp thì thuyền nằm yên chờ lượt sau")
-	run(s, 1)
+	run(s, Tuning.SAIL_TIME + 0.2)
+	ok(s.job.leg == Marsh.GATE and s.job.dock == 2, "Thuyền qua cổng tới bến hai")
+	s.ps[0].pos = wh[3] + Vector2(-16, 0)
+	s.act(0, ["puzzle", false])
+	ok(s.job.leg == Marsh.GATE and s.surge > 0, "Làm sai thì gọi thêm zombie")
+	run(s, 1.0)
+	s.ps[0].pos = wh[0] + Vector2(-16, 0)
+	s.act(0, ["puzzle", true])
+	ok(s.job.leg == Marsh.GATE, "Không phải bệ van của cổng này thì không tính")
+	s.ps[0].pos = wh[3] + Vector2(-16, 0)
+	run(s, 1.0)
+	s.act(0, ["puzzle", true])
+	ok(s.job.leg == Marsh.AWAIT and not s.arena.hatches[1][1], "Làm đúng thì cổng mở")
 	s.gen.hp = 100
-	s.job.tide = Marsh.DRY
-	s.job.tide_t = 20
 	s.zs.clear()
-	s.spits.clear()
 	s.surge = 0
-	s._spawn_t = 99
-	use(s, 1, s.arena.gen_at + Vector2(0, 20), 1)
-	ok(s.gen.hp > 100, "Giữ phím cạnh thuyền thì vá được")
+	s._spawn_t = 9999.0
+	use(s, 1, s.arena.gen_at + Vector2(0, 14), 1)
+	ok(s.gen.hp > 100, "Giữ phím trên thuyền thì vá được")
 	s._hit_gen(99999)
 	ok(s.phase == Sim.LOST, "Thuyền hỏng hẳn thì thua phòng này")
 	s = room(1, 7)
-	run(s, 7.2)
 	s.gen.hp = 99999
-	wh = s.arena.spots_of(Arena.WHEEL)
-	use(s, 0, wh[1] + Vector2(-16, 0), Tuning.WHEEL_NEED[0] + 0.3)
-	ok(s.job.gate_open, "Một mình thì một bánh là đủ")
-	for k in 2:
-		s.job.gate_open = true
-		s.arena.hatch(k + 1, false)
-		s.job.tide = Marsh.DRY
-		s.job.tide_t = 0.05
-		run(s, Tuning.FLOOD + 0.3)
-		s.gen.hp = 99999
-	s.job.gate_open = true
-	s.job.tide_t = 0.05
-	run(s, Tuning.FLOOD + 0.5)
-	ok(s.phase == Sim.CLEAR, "Thuyền qua cổng cuối và cập bến thì xong phòng")
+	for k in 3:
+		s.arena.hatch(k, false)
+	s.job.dock = 3
+	s.ps[0].pos = s.arena.gen_at
+	run(s, 0.1)
+	ok(s.job.dock == 4, "Chặng cuối")
+	run(s, Tuning.SAIL_TIME + 0.2)
+	s.gen.hp = 99999
+	ok(s.job.leg == Marsh.PLUG, "Cuối hồ thì phải nối máy bơm")
+	use(s, 0, s.arena.gen_at + Vector2(0, 8), Tuning.PLUG_NEED + 0.2)
+	ok(s.job.leg == Marsh.PUMP, "Nối xong thì bơm chạy")
+	s.ps[0].pos = Vector2(56, 6) * 16
+	var held: float = s.job.pump
+	run(s, 1.0)
+	ok(s.job.pump == held, "Không ai trên thuyền thì bơm đứng yên")
+	s.ps[0].pos = s.arena.gen_at
+	run(s, Tuning.PUMP_TIME + 0.2)
+	ok(s.phase == Sim.CLEAR and not s.arena.flood, "Giữ đủ 30 giây thì nước rút, xong phòng")
+	Dev.a.erase("god")
+
+## Kẻ Bọc Nhựa và hai sự kiện chung.
+func _fates() -> void:
+	Dev.a["god"] = "1"
+	var s := room(4, 6)
+	s.job._tar_t = 0.0
+	run(s, 0.2)
+	var tar: Array = s.zs.filter(func(z: Sim.Z) -> bool: return z.kind == 10)
+	var near := s.haz.props.filter(func(o: Hazard.Prop) -> bool: return o.kind == Hazard.BARREL and o.gone <= 0.0 and s.ps.any(func(p: Sim.P) -> bool: return p.pos.distance_to(o.pos) < 215.0))
+	ok(tar.size() == 1 and near.size() > 0 and s.job.tars == Tuning.TARS[3] - 1, "Kẻ Bọc Nhựa ra từng con, luôn có thùng dầu ở gần")
+	run(s, 3.0)
+	ok(s.zs.filter(func(z: Sim.Z) -> bool: return z.kind == 10).size() == 1, "Con này còn thì con sau chưa ra")
+	s.haz.ignite(tar[0])
+	run(s, 4.0)
+	ok(tar[0].hp <= 0, "Bén lửa thì cháy tới chết")
+	s = room(4, 6)
+	s.job.fate = Marsh.SWALLOW
+	s.job.fate_t = 0.1
+	ev.clear()
+	run(s, 0.3)
+	ok(heard("swallow") == 1 and s.job.fog.size() == 3, "Khói nuốt phòng: có báo trước")
+	s.ps[0].pos = s.job.fog[0]
+	s.ps[1].pos = s.job.fog[0] + Vector2(200, 0)
+	ok(s.job.toxic(s, s.ps[1]) == 0.0, "Trong 5 giây báo trước thì chưa độc")
+	run(s, Tuning.SWALLOW_WARN + 0.2)
+	s.ps[1].pos = s.job.fog[0] + Vector2(200, 0)
+	ok(s.job.toxic(s, s.ps[1]) > 0.0 and s.job.toxic(s, s.ps[0]) == 0.0 and s.rush.size() + s.zs.size() >= 8, "Rồi chỉ còn vòng sạch, zombie tới từ bốn phía")
+	run(s, Tuning.SWALLOW_TIME + 0.3)
+	ok(s.job.fog.is_empty() and s.job.fate == Marsh.NONE, "Hết giờ thì khói tan, không tới lần nữa")
+	s = room(2, 6)
+	s.job.fate = Marsh.SLIME
+	for k in Tuning.DEBT[1]:
+		s.spawn(s.arena.supply, 7)
+		s.harm(s.zs[-1], 9999, 0, 0.0, s.zs[-1].pos)
+	ok(s.elites.size() == 1 and s.elites[0].thick and s.elites[0].weak, "Nợ nhầy: hạ đủ số thì Kẻ Tái Sinh bọc nhầy tới")
 	Dev.a.erase("god")
 
 func _room3() -> void:
 	Dev.a["god"] = "1"
+	var told_shell := false
 	var s := room(2, 8)
 	safe_spot(s)
 	run(s, 0.1)
@@ -388,7 +506,7 @@ func _room3() -> void:
 	run(s, 0.1)
 	var put: Array = s.haz.props.filter(func(o: Hazard.Prop) -> bool: return o.once)
 	ok(not s.ps[0].carry and put.size() == 1, "Vác thùng tới ổ thì tự đặt xuống")
-	s.ps[0].pos = s.arena.entry.get_center()
+	s.ps[0].pos = s.arena.nests[0] + Vector2(0, 110)
 	s.haz._hit(s, put[0], 999, 0)
 	run(s, 1)
 	ok(s.job.nest[0] > 0.5 and heard("nestcry") >= 1, "Bắn nổ thì ổ bốc cháy, đàn kéo tới")
@@ -398,10 +516,34 @@ func _room3() -> void:
 	ok(s.job.nest[0] == was, "Lửa tắt thì vỏ còn nóng một lúc")
 	run(s, 2)
 	ok(s.job.nest[0] < was, "Để nguội thì vỏ liền lại")
+	for o: Hazard.Prop in s.haz.props.duplicate():
+		if o.kind == Hazard.EYE:
+			s.haz._hit(s, o, 999, 0)
+	run(s, 0.1)
+	s.job.nest[0] = 0.0
+	s.job._shut_at[0] = 1
 	for i in 3:
-		s.haz.flame(s, s.arena.nests[i], 0, 44, 20)
-	run(s, Tuning.NEST_NEED[1] + 0.5)
-	ok(s.job.burnt() == 3 and heard("nestdead") == 3, "Cháy đủ lâu thì ổ rụi")
+		s.haz.flame(s, s.arena.nests[i], 0, 44, 60)
+	was = s.job.nest[1]
+	run(s, 2)
+	ok(s.job.nest[1] == was, "Không có ai ở gần thì ổ không cháy")
+	for i in 3:
+		s.ps[0].pos = s.arena.nests[i] + Vector2(0, 60) if i != 1 else s.arena.nests[i] + Vector2(-60, 0)
+		ev.clear()
+		for k in 30:
+			run(s, 0.5)
+			for o: Hazard.Prop in s.haz.props.duplicate():
+				if o.kind == Hazard.EYE and s.job.nest[i] >= 0.0:
+					if heard("nestshut") == 1 and k < 29 and s.job.shells[i].size() > 0 and i == 0 and not told_shell:
+						told_shell = true
+						was = s.job.nest[0]
+						run(s, 1.0)
+						ok(s.job.nest[0] == was, "Khép vỏ thì lửa không ăn thua")
+					s.haz._hit(s, o, 999, 0)
+			if s.job.nest[i] < 0.0:
+				break
+		ok(s.job.nest[i] < 0.0 and heard("nestshut") >= (1 if i == 0 else 2), "Ổ %d: khép vỏ, bắn vỡ mắt nhầy rồi mới cháy rụi" % (i + 1))
+	ok(s.job.burnt() == 3, "Cháy đủ lâu thì ổ rụi")
 	s.haz.fires.clear()
 	run(s, Tuning.REV_WAIT[1] + 1)
 	ok(s.job.risen and s.elites.size() == 1, "Hết ba ổ thì Kẻ Tái Sinh trồi lên")
@@ -427,6 +569,10 @@ func _room4() -> void:
 	s.job.wire_open(s, s.ps[1])
 	s.job.wire(s, s.ps[1], true)
 	ok(s.job.lights() == 1, "Nối dây xong thì trụ chạy")
+	ok(s.elites.size() == 1 and s.elites[0].stalk, "Trụ thứ nhất sáng: Kẻ Tái Sinh bắt đầu rình")
+	s.elites[0].scorch(s)
+	s.elites[0].hit(s, 99999)
+	ok(s.elites.size() == 1 and s.elites[0].hp >= s.elites[0].hp_max * Tuning.STALK_FLOOR - 1.0, "Đang rình thì chưa giết được")
 	s.ps[0].carry = false
 	ok(s.haz.toxic(s, s.ps[1]) == 0.0, "Quanh trụ đang chạy thì sạch khói")
 	s.ps[1].flags = Sim.F_USE
@@ -435,6 +581,14 @@ func _room4() -> void:
 	ok(s.job.work[1] < 0.01, "Bốn người: một người quay thì không đủ sức")
 	s.ps[2].flags = Sim.F_USE
 	s.ps[2].pos = b + Vector2(16, 0)
+	run(s, 0.3)
+	ok(s.job._pods.size() >= 2, "Trụ thứ hai bị rễ quấn")
+	var part: float = s.job.work[1]
+	run(s, 1.0)
+	ok(s.job.work[1] - part < 0.6 / Tuning.HAND_NEED[3], "Còn rễ thì sửa rất chậm")
+	for o: Hazard.Prop in s.haz.props.duplicate():
+		if o.kind == Hazard.POD:
+			s.haz._hit(s, o, 999, 0)
 	run(s, Tuning.HAND_NEED[3] + 0.3)
 	ok(s.job.lights() == 2, "Hai người cùng quay thì trụ chạy")
 	for p in s.ps:
@@ -443,8 +597,11 @@ func _room4() -> void:
 	run(s, Tuning.STAND_TIME[3] + 0.3)
 	ok(s.job.lights() == 3 and heard("clearair") == 1, "Đứng giữ đủ lâu thì trụ cuối chạy, khói tan")
 	ok(s.job.toxic(s, s.ps[0]) == 0.0, "Hết khói thì đâu cũng sạch")
-	run(s, 5.5)
-	ok(s.elites.size() == 1 and s.elites[0].weak, "Kẻ Tái Sinh yếu xuất hiện")
+	run(s, 4.5)
+	ok(s.elites.size() == 1 and not s.elites[0].stalk and heard("hunt") == 1, "Đủ ba trụ thì nó đánh thật")
+	s.elites[0].scorch(s)
+	s.elites[0].hit(s, 99999)
+	ok(s.phase == Sim.CLEAR, "Giết nó là xong phòng")
 	s = room(1, 9)
 	s.ps[0].carry = true
 	s.shoot(0, s.ps[0].pos, 0.0, Items.RIFLE)

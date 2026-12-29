@@ -83,14 +83,15 @@ def down(who,k):
     f=F(CW,CH,SEED[who]); b=k*1.4
     P=dict(h=(-8,4),s=(20,0-b),s1=(22,3),e1=(14,10),w1=(2,9),s0=(19,-4-b),e0=(8,-7-b),w0=(5,-1-b),k0=(-26,-10-k),a0=(-38,6),t0=(-46,3),k1=(-28,6),a1=(-46,8),t1=(-52,3),n=(37,-3-b*.6),rot=(1.35,0)); bent(f,who,(FX+8,FY-13),0.,P); f.wound(FX+14,FY-14,4,3.4,77,f.a); f.drip(FX+12,FY-12,9,5,f.a,3); return f.done()
 GX=dict(rifle=(15,38),shotgun=(15,41),smg=(15,36),sniper=(16,44),flame=(9,42)); HOLD=dict(fort=(0,1),kenza=(1,0),bucker=(-1,-3),renna=(2,2))
-def gspr(gun): return gun2(gun)
-def arms(who,gun):
+def gspr(gun,fit=0): return gun2(gun,fit,30 if fit&1 else 26)
+def fits(gun): return [0]+[k for k in range(1,8) if not(k&1 and gun in('sniper','flame')) and not(k&4 and gun=='flame')]
+def arms(who,gun,fit=0):
     f=F(AW,AH,SEED[who]); T_,B_,r,w=cols(who); U=np.array([PX+2.,PY-6.]); ox,oy=HOLD[who]; at=T_ if who!='bucker' else r; atx='cloth' if who!='bucker' else 'skin'; gl=Q['black'] if who!='bucker' else r
     if gun=='carry':
         sf=U+np.array([8*w,3]); hf=U+np.array([17,-30.]); f.limb([sf,sf+np.array([13,-9]),hf],[4.6*w,4*w,3.2],at,atx,20,mul=.74); f.limb([hf,hf+np.array([1,-3])],[3.1,3],gl,'leather',80,mul=.8)
         sn=U+np.array([-10*w,4]); hn=U+np.array([-6,-30.]); en=sn+np.array([-8,-13]); f.off(*sn); m=f.limb([sn,en,hn],[5.6*w,4.6*w,3.4],at,atx,60); f.limb([hn,hn+np.array([1,-3])],[3.2,3],gl,'leather',81); return f.done()
     gx,gy=U[0]-2+ox,U[1]+oy; a,b=GX[gun]; sf=U+np.array([9*w,3]); hf=np.array([gx+b,gy+13.]); ef=(sf+hf)/2+np.array([-1,6.+(2 if who=='renna' else 0)]); f.limb([sf,ef,hf],[4.6*w,3.9*w,3.2],at,atx,20,mul=.72)
-    g=gspr(gun); x0,y0=int(gx),int(gy); h_,w_=g.a.shape; h_=min(h_,f.h-y0); w_=min(w_,f.w-x0); s=(slice(y0,y0+h_),slice(x0,x0+w_)); G=g.a[:h_,:w_]; f.c[s][G]=g.c[:h_,:w_][G]; f.a[s]|=G; f.e[s][G]=g.e[:h_,:w_][G]
+    g=gspr(gun,fit); x0,y0=int(gx),int(gy); h_,w_=g.a.shape; h_=min(h_,f.h-y0); w_=min(w_,f.w-x0); s=(slice(y0,y0+h_),slice(x0,x0+w_)); G=g.a[:h_,:w_]; f.c[s][G]=g.c[:h_,:w_][G]; f.a[s]|=G; f.e[s][G]=g.e[:h_,:w_][G]
     f.off(*hf); f.limb([hf+np.array([-2,1]),hf+np.array([2,.5])],[2.9,2.8],gl,'leather',80,flat=.2); [f.dots(gl[1],[(hf[0]+q,hf[1]+2)]) for q in(-2,0,2)]
     sn=U+np.array([-10.5*w,4]); hn=np.array([gx+a,gy+17.]); en=np.array([sn[0]+(3 if who!='bucker' else -2),sn[1]+(17. if who!='renna' else 19)]); f.off(*sn); m=f.limb([sn,en,hn],[5.6*w,4.6*w,3.4],at,atx,60)
     if who=='bucker': f.limb([sn,sn*.4+en*.6],[6.4*w,6.*w],T_,'cloth',61); f.line((en[0]+3,en[1]-2),(en[0]+8,en[1]+1),BL[2],m)
@@ -105,9 +106,9 @@ def cell(a):
     if kind=='idle': return stand(who,kind,k)[0]
     if kind=='roll': return roll(who,k)
     if kind=='down': return down(who,k)
-    return arms(who,k)
+    return None if k is None else arms(who,*k)
 if __name__=='__main__':
-    J=[(m,w,k) for w in WHO for m,n in(('idle',4),('run',12),('roll',6),('down',2)) for k in range(n)]; A=[('arms',w,g) for w in WHO for g in GUN+['carry']]
+    J=[(m,w,k) for w in WHO for m,n in(('idle',4),('run',12),('roll',6),('down',2)) for k in range(n)]; A=[('arms',w,(g,ft) if ft==0 or g!='carry' and ft in fits(g) else None) for ft in range(8) for w in WHO for g in GUN+['carry']]
     with Pool(2) as p: S=p.map(cell,J+A,4)
     sheet('players',S[:len(J)],24,CW,CH); sheet('arms',S[len(J):],6,AW,AH)
-    sheet('guns',[gspr(g) for g in GUN],5,90,30,center=True)
+    sheet('guns',[gun2(g,ft,30 if ft&1 else 26) if ft in fits(g) else None for ft in range(8) for g in GUN],5,90,30,off=[(3,0 if ft&1 else 1) for ft in range(8) for g in GUN])

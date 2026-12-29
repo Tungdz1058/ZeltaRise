@@ -132,7 +132,7 @@ class Warns extends Node2D:
 			draw_arc(w[0], w[1] + 5.0, 0, TAU, 72, Color(1.0, 0.86, 0.6, a), 2.5)
 		for w: Array in list:
 			var k: float = w[4] / w[3]
-			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0") if w[0] == 5 else Color("ffcf4a") if w[0] < 8 else Color("ff4a3a")  # axit xanh lá, tơ trắng
+			var c := Color("ff4a3a") if w[0] < 4 else Color("a8e83c") if w[0] == 4 else Color("e8e4f0") if w[0] == 5 else Color("ffcf4a") if w[0] < 8 else Color("ff8a2a") if w[0] == 11 else Color("ff4a3a")  # axit xanh lá, tơ trắng
 			if w[6]:  # đã khóa hướng: nháy sáng, đây là lúc né
 				c = c.lerp(Color.WHITE, 0.65 if fmod(w[4], 0.12) < 0.06 else 0.2)
 			if w[0] == 1 or w[0] == 6:  # 6 là đường xích, hẹp hơn
@@ -160,6 +160,12 @@ class Warns extends Node2D:
 				draw_circle(Vector2.ZERO, w[2].x * k, Color(c, 0.26))
 				draw_arc(Vector2.ZERO, w[2].x, 0, TAU, 44, Color(c, 0.9), 2.0)
 				draw_set_transform(Vector2.ZERO)
+				if w[0] in [10, 11] and k > 0.4:   # cục than đang rơi
+					var fall: float = (1.0 - (k - 0.4) / 0.6) * 170.0
+					var z := 7.0 if w[0] == 10 else 4.5
+					draw_circle(w[1] - Vector2(0, fall + 6), z + 3.0, Color(1.0, 0.35, 0.05, 0.45))
+					draw_circle(w[1] - Vector2(0, fall + 6), z, Color("5a1c10"))
+					draw_circle(w[1] - Vector2(1, fall + 7), z * 0.55, Color("ffb040"))
 				if w[0] == 2 and k > 0.35:  # đá rơi từ trên cao
 					var h: float = (1.0 - (k - 0.35) / 0.65) * 150.0
 					draw_circle(w[1] - Vector2(0, h + 8), 10.0, Color("4a5058"))

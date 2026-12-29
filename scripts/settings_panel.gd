@@ -3,7 +3,7 @@ extends Control
 ## Bảng cài đặt, dùng chung cho menu chính và trong trận.
 signal closed
 const TABS := ["Âm thanh", "Điều khiển", "Hình ảnh", "Trợ giúp"]
-const GROUPS := [["master", "music", "sfx"], ["keys"], ["fullscreen", "vsync", "fps", "bright", "shadow", "hud", "shake"], ["use_toggle", "mc", "replay", "cross_color", "cross_size"]]
+const GROUPS := [["master", "music", "sfx"], ["keys"], ["fullscreen", "vsync", "fps", "bright", "shadow", "gore", "hud", "shake"], ["use_toggle", "mc", "replay", "cross_color", "cross_size"]]
 var _tab := 0
 var _wait := ""      # việc đang chờ bấm phím
 var _body: VBoxContainer
@@ -123,6 +123,7 @@ func _show(msg := " ") -> void:
 			_choice("V-Sync", "vsync", [["Tắt", false], ["Bật", true]])
 			_choice("Giới hạn FPS", "fps", [["60", 60], ["120", 120], ["165", 165], ["240", 240], ["Không", 0]])
 			_slider("Độ sáng trong trận", "bright", 70, 160, 5)
+			_choice("Mức máu me", "gore", [["Tắt", 0], ["Vừa", 1], ["Đầy đủ", 2]])
 			_choice("Bóng đổ của đèn", "shadow", [["Tắt (máy yếu)", false], ["Bật", true]])
 			_choice("Cỡ chữ trong trận", "hud", [["Nhỏ", 85], ["Vừa", 100], ["Lớn", 120], ["Rất lớn", 140]])
 			_slider("Rung màn hình", "shake", 0, 100, 10)

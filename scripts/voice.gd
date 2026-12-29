@@ -150,7 +150,7 @@ func _swamp(s: Sim) -> void:
 			if clock > 15.0:
 				say("2T3-05")
 			for i in 3:
-				if m.nest[i] > 1.0 and m.heat[i] <= 0.0:
+				if m.nest[i] > 1.0 and m.heat[i] <= 0.0 and m.shells[i].is_empty():
 					say("2T3-08")
 		9:
 			if clock > 15.0:
@@ -183,19 +183,21 @@ func _hear2(s: Sim, e: Array) -> void:
 		"clog":
 			say("2T1-16")
 		"kill":
-			if s.reg and e[4] == -1 and s.haz and s.haz.clouds.size() > 0 and s.haz.clouds[-1][5] == Hazard.SPORE and s._to_player(e[2]) < Tuning.SPORE_RADIUS:
+			if s.reg and e[4] == Gore.BLAST and s.haz and s.haz.clouds.size() > 0 and s.haz.clouds[-1][5] == Hazard.SPORE and s._to_player(e[2]) < Tuning.SPORE_RADIUS:
 				say("2T1-14", 0.3)
 		"leak":
 			once("2CG-08", 0.0)
-		"tide":
-			if not e[1]:
+		"leg":
+			if e[1] == Marsh.GATE and e[2] == 1:
 				say("2T2-02" if s.online() >= Tuning.WHEEL_BOTH else "2T2-03", 0.6)
-			elif s.job is Marsh and s.job.gate_open:
+			elif e[1] == Marsh.SAIL and e[2] == 2:
 				say("2T2-07", 0.5)
-			elif e[3] > 1 or said.has("2T2-02") or said.has("2T2-03"):
-				say("2T2-08", 0.5)
-		"tidewarn":
+			elif e[1] == Marsh.GATE and e[2] == 2:
+				say("2T2-08", 18.0)
+		"climb":
 			say("2T2-06")
+		"tar":
+			chain(["2T2-11", "2T2-12"], 0.6)
 		"hatch":
 			if s.round_no == 7 and e[1] > 0:
 				say("2T2-09" if e[1] == 1 else "2T2-10", 0.5)
@@ -213,7 +215,12 @@ func _hear2(s: Sim, e: Array) -> void:
 		"nestdead":
 			say("2T3-09" if e[2] == 1 else "2T3-10" if e[2] == Tuning.NESTS else "", 0.5)
 		"elite":
-			chain(["2T3-11", "2T3-12"] if s.round_no == 8 else ["2T4-11", "2T4-12"], 0.8)
+			if s.round_no == 8:
+				chain(["2T3-11", "2T3-12"], 0.8)
+		"stalk":
+			say("2T4-11", 1.2)
+		"hunt":
+			say("2T4-12", 1.0)
 		"elie":
 			chain(["2T3-13", "2T3-14"])
 		"eback":

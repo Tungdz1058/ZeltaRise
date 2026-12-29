@@ -14,7 +14,7 @@ const REST2 := 11
 enum { DRY, MUD, WATER }         # mặt đất ở khu vực 2: mỗi ô khô, bùn, hay lòng hồ
 const GEN_SIZE := Vector2(25, 14)
 const GEN := Vector2(512, 356)   # chân máy phát điện giữa tầng 3
-const BOAT_SIZE := Vector2(30, 17)
+const BOAT_SIZE := Vector2(56, 27)
 const LANE := 22                 # phòng 2: hàng ô thuyền đi
 
 var floor_no := 3
@@ -347,41 +347,44 @@ func _checkpoint() -> void:  # Trạm kiểm soát: ba nhà kho nhỏ, mỗi nh�
 		_lamp(l[0], l[1], 0.42, Color("d8ffb0"))
 	_lamp(49.5, 14, 0.5, Color("8dffcf"), 0.9)
 
-func _lake() -> void:  # Hồ nước độc: thuyền đi giữa hồ, ba con đập chắn ngang
+func _lake() -> void:  # Hồ nước độc: cả đội sống trên thuyền, ba con đập chắn kín từ bờ này sang bờ kia
 	_rect(3, 4, 58, 36, FLOOR)
 	_doors(5, 55, 4)
-	for y in range(11, 34):
+	for y in range(9, 36):
 		for x in range(3, 61):
 			mire[y * W + x] = WATER
 	has_gen = true
-	docks = [9.0 * T, 18.5 * T, 32.5 * T, 46.5 * T, 56.5 * T]
+	docks = [9.5 * T, 18.0 * T, 32.0 * T, 46.0 * T, 56.0 * T]
 	gen_at = Vector2(docks[0], (LANE + 0.5) * T)
-	for x: int in [22, 36, 50]:  # đập: tường suốt chiều ngang hồ, cổng ở giữa, hai đầu bờ đi vòng được
-		_rect(x, 11, 2, 23, WALL)
+	for x: int in [22, 36, 50]:  # đập: tường suốt chiều dọc phòng, chỉ có cổng giữa hồ là qua được
+		_rect(x, 4, 2, 36, WALL)
 		var list := []
 		for y in range(LANE - 2, LANE + 3):
 			for i in 2:
 				list.append(Vector2i(x + i, y))
 		_hatch(list, true)
-		for y: int in [16, 28]:
+		for y: int in [15, 29]:  # bệ van: hai phía của cổng
 			for j in range(y - 2, y + 3):
-				for i in range(x - 4, x):
+				for i in range(x - 5, x):
 					mire[j * W + i] = DRY
 			_spot(WHEEL, x - 1, y)
-	for p: Array in [[5, 14], [5, 28], [13, 18], [12, 26], [27, 13], [27, 29], [29, 19], [29, 25], [41, 13], [41, 29], [43, 19], [43, 25], [55, 14], [55, 28]]:  # bệ đá: chỗ đứng lúc nước lên
+	for i in range(3, 9):  # cầu tàu từ cửa vào tới thuyền
+		for y in range(9, 21):
+			mire[y * W + i] = DRY if i in [5, 6, 7] else WATER
+	for p: Array in [[13, 13], [12, 30], [26, 12], [27, 31], [41, 12], [40, 31], [54, 31]]:  # bệ đá nổi giữa hồ
 		for j in 3:
 			for i in 4:
 				mire[(p[1] + j) * W + p[0] + i] = DRY
-	_put([[14, 6, CRATE], [15, 6, CRATE], [26, 6, MACHINE], [27, 6, MACHINE], [40, 7, CRATE], [48, 6, CRATE], [10, 37, CRATE], [11, 37, BLUE], [24, 37, MACHINE], [25, 37, MACHINE], [38, 37, CRATE], [52, 37, CRATE], [53, 37, CRATE]])
-	for b: Array in [[17, 35], [31, 7], [32, 36], [45, 8], [46, 36], [13, 9], [57, 35]]:
+	_put([[14, 6, CRATE], [15, 6, CRATE], [27, 6, MACHINE], [28, 6, MACHINE], [41, 7, CRATE], [48, 6, CRATE], [10, 37, CRATE], [11, 37, BLUE], [26, 37, MACHINE], [27, 37, MACHINE], [40, 37, CRATE], [53, 37, CRATE], [54, 37, CRATE]])
+	for b: Array in [[14, 14], [13, 31], [27, 13], [28, 32], [42, 13], [41, 32], [55, 32]]:
 		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
-	_gate([[20, 5], [34, 5], [46, 5], [8, 38], [20, 38], [34, 38], [48, 38], [58, 38], [3, 34], [59, 9]])
-	supply = Vector2(31.5, 8.5) * T
-	for l: Array in [[10, 8], [24, 8], [38, 8], [52, 8], [10, 36], [24, 36], [38, 36], [52, 36]]:
+	_gate([[18, 5], [11, 5], [6, 38], [17, 38], [3, 30], [25, 5], [32, 5], [30, 38], [24, 38], [39, 5], [45, 5], [44, 38], [38, 38], [52, 5], [58, 9], [57, 38], [59, 28]])
+	supply = gen_at + Vector2(0, 8)
+	for l: Array in [[10, 7], [29, 7], [43, 7], [54, 7], [10, 37], [29, 37], [43, 37], [56, 37], [18, 22], [32, 22], [46, 22]]:
 		_lamp(l[0], l[1], 0.42, Color("c8ffd8"))
 	for x: int in [21, 35, 49]:
-		_lamp(x, 16.5, 0.3, Color("ffcf5a"), 0.6)
-		_lamp(x, 28.5, 0.3, Color("ffcf5a"), 0.6)
+		_lamp(x, 15.5, 0.3, Color("ffcf5a"), 0.6)
+		_lamp(x, 29.5, 0.3, Color("ffcf5a"), 0.6)
 
 func _bog() -> void:  # Đầm lầy: bùn khắp nơi, ổ nằm trên ba gò xa nhau
 	_rect(3, 4, 58, 36, FLOOR)
@@ -389,7 +392,7 @@ func _bog() -> void:  # Đầm lầy: bùn khắp nơi, ổ nằm trên ba gò x
 	for y in range(4, 40):
 		for x in range(3, 61):
 			mire[y * W + x] = MUD
-	for g: Array in [[7, 6, 5.5, 3.4], [57, 6, 5.0, 3.4], [32, 21, 7.5, 4.2], [11, 31, 6.4, 5.0], [35, 36, 6.8, 4.0], [52, 26, 6.4, 5.2], [20, 17, 3.6, 2.4], [44, 14, 3.8, 2.6], [22, 25, 2.8, 2.0], [43, 31, 2.8, 2.0], [31, 8, 5.0, 2.8]]:
+	for g: Array in [[7, 6, 5.5, 3.4], [57, 6, 5.0, 3.4], [32, 21, 7.5, 4.2], [9.5, 32, 3.8, 3.0], [36.5, 37, 4.2, 2.6], [53.5, 26, 3.8, 3.0], [20, 17, 3.6, 2.4], [44, 14, 3.8, 2.6], [22, 25, 2.8, 2.0], [43, 31, 2.8, 2.0], [31, 8, 5.0, 2.8]]:
 		_blot(g[0], g[1], g[2], g[3], DRY)
 	for v: Array in [[9.5, 32], [36.5, 37], [53.5, 26]]:
 		nests.append(Vector2(v[0], v[1]) * T)
@@ -397,7 +400,7 @@ func _bog() -> void:  # Đầm lầy: bùn khắp nơi, ổ nằm trên ba gò x
 		_put([[t[0], t[1], CRATE]])
 	_put([[29, 18, MACHINE], [35, 18, MACHINE], [30, 24, CRATE]])
 	kegs = [Vector2(28.5, 20.5) * T, Vector2(36.5, 21.5) * T]
-	for b: Array in [[13, 28], [6, 34], [32, 34], [40, 38], [49, 24], [56, 29], [20, 16], [44, 13], [31, 9]]:
+	for b: Array in [[13, 28], [5, 34], [31, 36], [41, 38], [49, 24], [57, 29], [20, 16], [44, 13], [31, 9]]:
 		barrels.append(Vector2(b[0] + 0.5, b[1] + 0.8) * T)
 	_gate([[13, 35], [33, 39], [57, 22], [3, 26], [22, 5], [40, 5], [59, 34], [18, 38], [59, 11], [3, 18], [48, 39]])
 	supply = Vector2(32.5, 22.5) * T
@@ -413,7 +416,7 @@ func _station() -> void:  # Trạm nghiên cứu: khói dày, sáu trụ điện
 	_room(8, 24, 15, 13, [[13, 24, 4, 1], [22, 29, 1, 4], [8, 30, 1, 4]])
 	_room(29, 26, 13, 11, [[33, 26, 4, 1], [29, 30, 1, 4], [41, 30, 1, 4]])
 	_room(47, 23, 12, 14, [[51, 23, 4, 1], [47, 29, 1, 4]])
-	for p: Array in [[23, 7], [44, 7], [15, 33], [35, 33], [53, 33], [33, 19]]:
+	for p: Array in [[17, 5], [49, 14], [9, 35], [40, 27], [57, 25], [54, 19]]:
 		_spot(PYLON, p[0], p[1])
 	_put([[19, 13, MACHINE], [20, 13, MACHINE], [27, 6, CRATE], [39, 13, MACHINE], [40, 13, MACHINE], [48, 6, CRATE], [11, 27, MACHINE], [12, 27, MACHINE], [19, 35, CRATE], [31, 28, CRATE], [39, 35, MACHINE], [49, 26, MACHINE], [50, 26, MACHINE], [57, 35, CRATE],
 		[8, 14, CRATE], [9, 14, CRATE], [26, 21, MACHINE], [27, 21, MACHINE], [43, 21, CRATE], [5, 21, BLUE], [58, 19, CRATE], [25, 38, CRATE], [44, 38, CRATE]])

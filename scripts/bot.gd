@@ -21,6 +21,8 @@ var _was := {}             # id zombie: [vị trí, vận tốc]
 var _went := Vector2.ZERO
 var _steer_t := 0.0
 var _clock := 0.0
+var _lamp := Vector2.INF   # phòng 4: đèn lọc của đội đang ở đâu
+var _dt := 0.0
 var _nerve := {}           # đòn đã thấy: có kịp né không
 
 ## Máu thấp thì dùng Medkit: bị vây thì lùi ra trước, đã bắt đầu thì làm cho xong.
@@ -61,12 +63,17 @@ func wants_heal(o: Dictionary) -> bool:
 		o.move = _steer(away.normalized(), 44.0)
 	return _mending
 
+## Đúng một lần sau mỗi t giây trong game, dù chạy nhanh hay chậm.
+func every(t: float) -> bool:
+	return fmod(_clock, t) < _dt
+
 func think() -> Dictionary:
 	_t += 1
 	var dt := g.get_process_delta_time()
 	_dodge -= dt * 120.0
 	_tap += dt
 	_clock += dt
+	_dt = dt
 	var mash := _tap > 0.14  # người thật bấm khoảng 7 lần mỗi giây
 	if mash:
 		_tap = 0.0
@@ -97,7 +104,9 @@ func think() -> Dictionary:
 		if d < 60.0:
 			push += (g.pos - v.node.position) / maxf(d, 1) * (60.0 - d) / 30.0
 		if _good and d > 70.0:  # ưu tiên con nguy hiểm khi còn kịp
-			d -= {2: 45.0, 3: 35.0, 4: 60.0, 6: 30.0}.get(v.kind, 0.0)
+			d -= {2: 45.0, 3: 35.0, 4: 60.0, 6: 30.0, 8: 25.0, 9: 60.0}.get(v.kind, 0.0)
+		if v.kind == 10 and g.guns[g.gi] != Items.FLAME:   # chỉ lửa giết được: xem SwampBot
+			continue
 		if d < bd and g.arena.sees(g.pos, v.node.position):
 			bd = d
 			near = v
@@ -126,6 +135,8 @@ func think() -> Dictionary:
 		o.shoot = true
 	elif not Dev.has("idle"):  # không có zombie gần thì bắn Kẻ Bọc Giáp, cố nhắm lúc nó quay lưng
 		for w: EliteView in g.elites.values():
+			if g.round_no == 9 and g.aux[4] & 15 < Tuning.PYLONS and w.position.distance_to(g.pos) > 105.0:   # nó mới rình, bắn chỉ phí đạn
+				continue
 			if w.position.distance_to(g.pos) < minf(230.0, _range()) and g.arena.sees(g.pos, w.position):
 				if _good and not w.rage and not w is ReviverView and absf(angle_difference((w.position - g.pos).angle(), w.face)) > Tuning.ELITE_ARC:
 					continue
@@ -137,6 +148,9 @@ func think() -> Dictionary:
 	if me.state == Sim.DOWNED:
 		o.use = true
 		return o
+	if g.use_target() == "bandage" and bd > 62.0 and _calm():
+		o.use = true
+		return o
 	goal = Vector2.INF
 	for a: Actor in g.actors.values():
 		if a != me and a.state == Sim.DOWNED and a.on:
@@ -144,9 +158,15 @@ func think() -> Dictionary:
 	if goal != Vector2.INF and goal.distance_to(g.pos) < 20.0:
 		o.use = true
 		return o
+	var lamp: Actor = SwampBot._carrier(self) if g.round_no == 9 and g.phase == Sim.PLAY else null
+	_lamp = Vector2.INF
+	if g.round_no == 9 and g.phase == Sim.PLAY and g.aux[4] & 15 < Tuning.PYLONS:
+		_lamp = SwampBot._load(self) if lamp == null else lamp.position if not lamp.me else Vector2.INF
+	if goal == Vector2.INF and lamp and not lamp.me and lamp.position.distance_to(g.pos) > 82.0:   # lạc khỏi vòng đèn thì chạy về đã
+		goal = lamp.position
 	if goal == Vector2.INF and g.low_ammo():  # sắp hết đạn thì đi nhặt, dù ở xa
 		for s: Sprite2D in g.drops.values():
-			if s.frame == 0 and (goal == Vector2.INF or s.position.distance_to(g.pos) < goal.distance_to(g.pos)):
+			if s.frame == 0 and (_lamp == Vector2.INF or _lamp.distance_to(s.position) < 100.0) and (goal == Vector2.INF or s.position.distance_to(g.pos) < goal.distance_to(g.pos)):
 				goal = s.position
 	if goal == Vector2.INF:
 		for s: Sprite2D in g.drops.values():
@@ -154,7 +174,7 @@ func think() -> Dictionary:
 				continue
 			if s.position.distance_to(g.pos) < 18.0:
 				_left[s] = _left.get(s, 0) + 1
-			if s.position.distance_to(g.pos) < 160.0 and (s.frame < 5 or s.frame >= Sim.D_MAT and s.frame != Sim.D_CRATE and s.frame != Sim.D_SAFE) and not (s.frame == 2 and me.marks & Skills.M_CORE) and (g.swamp == null or g.arena.sees(g.pos, s.position)):
+			if s.position.distance_to(g.pos) < (160.0 if g.round_no != 7 else 60.0) and (s.frame < 5 or s.frame >= Sim.D_MAT and s.frame != Sim.D_CRATE and s.frame != Sim.D_SAFE) and not (s.frame == 2 and me.marks & Skills.M_CORE) and (g.swamp == null or g.arena.sees(g.pos, s.position)) and (_lamp == Vector2.INF or _lamp.distance_to(s.position) < 75.0):
 				goal = s.position
 		for s: Sprite2D in g.drops.values():
 			if goal == Vector2.INF and s.frame == Sim.D_CRATE and s.position.distance_to(g.pos) < 200.0 and bd > 70.0 and _handy(s.position):
@@ -163,7 +183,7 @@ func think() -> Dictionary:
 			o.tap = _t % 20 == 0
 			return o
 		for s: Sprite2D in g.drops.values():
-			if goal == Vector2.INF and s.frame == Sim.D_SAFE and g.phase == Sim.PLAY and s.position.distance_to(g.pos) < 230.0 and bd > 90.0 and _handy(s.position) and _mine_to_do(s.position):
+			if goal == Vector2.INF and s.frame == Sim.D_SAFE and g.phase == Sim.PLAY and g.round_no != 7 and s.position.distance_to(g.pos) < 230.0 and bd > 90.0 and _handy(s.position) and _mine_to_do(s.position):
 				goal = s.position
 		if g.use_target() == "safe" and _calm() and bd > 60.0:
 			o.use = true
@@ -248,7 +268,7 @@ func think() -> Dictionary:
 func _calm() -> bool:
 	if not _good:
 		return g.mine().hp > 45 or not _danger()
-	return not _danger() and not g.zv.values().any(func(v: Game.ZV) -> bool: return v.node.position.distance_to(g.pos) < 58.0)
+	return not _danger() and not g.zv.values().any(func(v: Game.ZV) -> bool: return v.node.position.distance_to(g.pos) < (58.0 if v.kind != 10 else 44.0))
 
 func _watch(dt: float) -> void:
 	for id: int in g.zv:
@@ -296,12 +316,28 @@ func _risk(p: Vector2, t: float) -> float:
 		for c: Array in g.swamp.clouds.values():
 			if p.distance_to(c[0]) < c[1]:
 				n += 0.35 + g.mine().tox * 1.4
+		if g.round_no == 7 and g.arena.flood and g.arena.ground(p) == Arena.WATER:
+			n += 1.5 if g.arena.ground(g.pos) != Arena.WATER else 0.4
+		if g.round_no == 7 and g.phase == Sim.PLAY:   # quanh quẩn thuyền và bệ van, đừng chạy ra bờ xa
+			var home := p.distance_to(g.arena.gen_at)
+			if goal != Vector2.INF:
+				home = minf(home, p.distance_to(goal))
+			n += maxf(0.0, home - 62.0) / 30.0
+		if g.round_no == 9 and _lamp != Vector2.INF:
+			n += clampf((p.distance_to(_lamp) - 60.0) / 40.0, 0.0, 1.5)
+		if g.swamp.fog.size() > 0 and p.distance_to(g.swamp.fog[0]) > Tuning.SWALLOW_R[clampi(g.online() - 1, 0, 3)] - 8.0:
+			n += 1.2
+		for x: Array in g.swamp.props.values():
+			if x[0] == Hazard.BARREL and p.distance_to(x[1].position) < Tuning.BOOM_RADIUS:
+				n += 0.45
 		for b: Array in g.swamp._bubbles.values():
 			if p.distance_to(b[0]) < 26.0:
 				n += 1.5
 	return n
 
 func _hits(w: Array, p: Vector2, pad: float) -> bool:
+	if w[0] == 10 and not w[6]:   # vùng đỏ còn bám theo: của mình thì chạy không thoát, của người khác thì đừng đứng chung
+		return int(w[2].y) != Net.my_slot and p.distance_to(w[1]) < w[2].x + pad
 	if w[0] == 1 or w[0] == 6:
 		var u: Vector2 = w[2].normalized()
 		var a := u.dot(p - w[1])
@@ -355,7 +391,7 @@ func _finish(o: Dictionary, near_d: float) -> Dictionary:
 			crowd += 1
 	if crowd > 6 and g.my_bank()[2] > 0 and near_d > 45.0 and _t % 40 == 0:
 		o.nade = true
-	if near_d > 140.0 and g.reload_t <= 0.0 and g.mag < Tuning.G_MAG[g.guns[g.gi]] * 0.5 and not o.shoot:
+	if near_d > 140.0 and g.reload_t <= 0.0 and g.mag < g.full() * 0.5 and not o.shoot:
 		o.reload = true
 	return o
 
@@ -560,7 +596,7 @@ func _shop() -> void:
 		for k: int in [0, 4, 5, 1]:
 			if l.lv(Net.my_slot, me.chr, k) < Tuning.SK_MAX:
 				return Net.act(["train", k])
-	for k: int in [0, 11, 10, 12, 21, 22, 23]:  # Shotgun miễn phí, rồi nghiên cứu, rồi bản vẽ
+	for k: int in [0, 11, 28, 10, 32, 12, 21, 22, 23, 29, 30, 31]:  # Shotgun miễn phí, rồi nghiên cứu, rồi bản vẽ
 		var c := l.price(k)
 		if not l.open_all and c >= 0 and l.rp >= c:
 			if not Net.my_slot in l.votes.get(k, []):
@@ -580,6 +616,15 @@ func _shop() -> void:
 			var mats := Items.mats()
 			if (d.bag[i] < top if i >= 0 else not d.suit) and b[0] >= c[0] and range(mats.size()).all(func(k: int) -> bool: return d.bag[mats[k]] >= c[k + 1]):
 				return Net.act(["craft", r])
+	var fit: Array = g.my_bag().fit   # phụ kiện cho khẩu chính trước
+	for j in 2:
+		var x: int = g.guns[j]
+		if x < 0 or me.medkits < 1:
+			continue
+		for k: int in Items.parts(x):
+			var c := Items.part_cost(k, me.chr)
+			if not fit[x] & 1 << k and l.has(Items.part_print(x, k)) and b[0] >= c[0] and g.my_bag().bag[Items.SCRAP] >= c[1] and g.my_bag().bag[Items.ELEC] >= c[2]:
+				return Net.act(["part", x, k])
 	var order := [Bank.MEDKIT, Bank.ARMOR, Bank.NADE] if me.medkits < 2 else [Bank.ARMOR, Bank.NADE, Bank.MEDKIT]
 	for i: int in order:
 		if b[0] >= Bank.cost(me.chr, i) and not Bank.full(i, me.medkits, b[1], b[2], b[3]):
@@ -597,6 +642,9 @@ func _fight(o: Dictionary, near_d: float, push: Vector2) -> Dictionary:
 	var to := g.boss.position - g.pos
 	var d := to.length()
 	if me.state == Sim.DOWNED:
+		o.use = true
+		return o
+	if me.gash and g.use_target() == "bandage" and near_d > 75.0 and d > 140.0 and not _danger():
 		o.use = true
 		return o
 	var tgt := to
@@ -729,9 +777,20 @@ func _mine_to_do(at: Vector2) -> bool:
 func _solve(o: Dictionary) -> Dictionary:
 	var m := g.puzzle
 	if m.kind == Mini.CODE or m.kind == Mini.WIRES:
-		if _t % 40 == 0 and m.wait <= 0.0:
+		if every(0.67) and m.wait <= 0.0:
 			var n := int(str(g.code)[m.digits.length() % 4]) if m.kind == Mini.CODE else m.order.find(mini(m.linked, m.order.size() - 1)) + 1
 			m.key(n if not _human or randf() > 0.06 * _clumsy else randi_range(1, m.order.size() if m.kind == Mini.WIRES else 9))
+	elif m.kind == Mini.PIPES:
+		if every(0.57) and m.wait <= 0.0:
+			for c: int in Mini.ROUTES[m.route][0]:
+				if not m.right(c):
+					m.key(c + 1)
+					break
+	elif m.kind == Mini.SEQ:
+		if every(0.67) and m.show >= m.lamps.size() and m.wait <= 0.0 and m.typed < m.lamps.size():
+			m.key((m.lamps[m.typed] if randf() > 0.02 else randi() % 4) + 1)
+	elif m.kind == Mini.CRANK:
+		o.tap = m.off() < 0.05 and m.wait <= 0.0
 	elif m.kind == Mini.FIT:
 		o.tap = m.off() < Tuning.FIT_WIDTH * (1.5 if _human and randf() < 0.1 else 0.6)
 	elif m.kind == Mini.NEEDLE:

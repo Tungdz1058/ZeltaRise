@@ -84,14 +84,21 @@ def genr(i):
     if i==2: patch(f,f.a,.9,D,13,14,-.8); embers(f,f.a,14,.05,12); f.wound(X+20,g-120,14,10,15,f.a); [spike(f,X-20+j*12,g-100,-1.5+j*.2,16,4,S,j) for j in range(3)]
     return f.done()
 def boat(i):
-    f=O(252,168,470+i); X,Y=126,100; r=L_ if i<2 else D; 
-    f.paint(((f.X-X)/120)**2+((f.Y-Y)/58)**2<1,-(f.Y-Y)*.008+.1,r,'cloth',1); q=((f.X-X)/108)**2+((f.Y-Y+4)/47)**2<1; f.paint(q,np.full(q.shape,-.45),r,'cloth',2)
-    for j in range(-3,4): f.line((X-104,Y-4+j*12),(X+104,Y-4+j*12),r[1],q)
-    [f.poly([(X+x-6,Y-44),(X+x+6,Y-44),(X+x+6,Y+38),(X+x-6,Y+38)],r,'cloth',3+j,flat=.3) for j,x in enumerate((-62,62))]
-    f.box(X-20,Y-40,X+20,Y+14,S if i<2 else D,8,10,rust=.8); f.screen(X-13,Y-34,X+13,Y-16,CY,3,3,i<2); f.wheel(X,Y+2,11,Q['yellow'],9); f.limb([(X+8,Y-48),(X+8,Y-88)],[2.4,2],S,'flat',14); f.box(X-6,Y-98,X+22,Y-86,Q['yellow'],15); i<2 and f.led(X-2,Y-95,AM,20,6)
-    f.box(X-50,Y-20,X-30,Y+12,Q['red'],16,5); f.box(X+34,Y-12,X+52,Y+14,OL,17,5); f.poly([(X-96,Y+2),(X-76,Y-10),(X-72,Y+4),(X-90,Y+14)],OL,'cloth',18); weeds(f,f.a&(f.Y>Y+20),20,3)
-    if i>=1: [ (f.paint(((f.X-X-a)/w)**2+((f.Y-Y-b)/h)**2+f.noise(5,5,20)*.12<1,np.full((f.h,f.w),-.6),D,'flat',21), f.line((X+a-w,Y+b-3),(X+a+w,Y+b+4),r[4])) for a,b,w,h in((-80,22,16,9),(84,-14,15,8),(4,40,18,7))]
+    """sà lan chở máy bơm: đủ chỗ cho bốn người, vòi hút cuộn ở mũi"""
+    W,H=384,264; f=O(W,H,470+i); X,Y=192,150; r=L_ if i<2 else D; el=lambda a,b,dy=0:((f.X-X)/a)**2+((f.Y-Y-dy)/b)**2
+    f.paint(el(184,94,8)<1,-(f.Y-Y)*.006-.25,D,'flat',1); f.paint(el(182,90)<1,-(f.Y-Y)*.006+.15,S if i<2 else D,'flat',2); patch(f,f.a,.9,U,3,12,.1); q=el(168,78,-4)<1; f.paint(q,np.full(q.shape,-.35),r,'cloth',4)
+    for j in range(-7,8): f.line((X-168,Y-4+j*11),(X+168,Y-4+j*11),r[1],q)
+    rd=random.Random(4); [f.line((x:=rd.randint(30,350),Y+rd.randint(-7,6)*11+1),(x,Y+rd.randint(-7,6)*11),r[1],q) for _ in range(20)]
+    for a in np.linspace(0,6.283,26,False): x,y=X+math.cos(a)*175,Y+math.sin(a)*84; f.box(x-2,y-11,x+2,y,S if i<2 else D,5)      # lan can thấp
+    for sd in(-1,1): P=[(X+math.cos(a)*175,Y+math.sin(a)*84-10) for a in np.linspace(.25 if sd>0 else math.pi+.25,(math.pi if sd>0 else 2*math.pi)-.25,20)]; [f.line(p,q_,Q['yellow'][3]) for p,q_ in zip(P,P[1:])]
+    f.haz(X-150,X-116,Y+30,8); f.haz(X+116,X+150,Y+30,8)
+    f.box(X-34,Y-58,X+34,Y+10,S if i<2 else D,8,14,rust=.8); f.box(X-46,Y-14,X-34,Y+8,U,9,4); f.box(X+34,Y-14,X+46,Y+8,U,10,4); f.screen(X-24,Y-52,X+4,Y-30,CY,3,3,i<2); f.wheel(X+18,Y-22,12,Q['red'],9); [f.led(X-22+k*9,Y-22,(GN,AM,RD)[k],5,5,i<2) for k in range(3)]; f.limb([(X+22,Y-60),(X+22,Y-112)],[2.6,2.2],S,'flat',14); f.box(X+10,Y-122,X+40,Y-110,Q['yellow'],15); i<2 and f.led(X+22,Y-119,AM,20,6)
+    for k in range(4): q=np.abs(np.hypot((f.X-X-112)/1.5,f.Y-Y-6)-(20-k*4.6))<1.9; f.paint(q,-(f.X-X-112)*.01-(f.Y-Y-6)*.03,OL,'flat',20+k)     # vòi hút cuộn tròn
+    f.limb([(X+46,Y-3),(X+66,Y-10),(X+82,Y+2)],[4,4,4],OL,'flat',26); f.box(X-126,Y-26,X-104,Y+2,Q['red'],16,5); f.box(X-102,Y-18,X-84,Y+4,OL,17,5); f.poly([(X-140,Y+10),(X-112,Y+2),(X-104,Y+16),(X-130,Y+24)],OL,'cloth',18); weeds(f,f.a&(f.Y>Y+60),30,3)
+    if i>=1: [ (f.paint(((f.X-X-a)/w)**2+((f.Y-Y-b)/h)**2+f.noise(5,5,20)*.12<1,np.full((f.h,f.w),-.7),D,'flat',21), f.line((X+a-w,Y+b-3),(X+a+w,Y+b+4),r[4])) for a,b,w,h in((-130,36,20,11),(134,-34,18,9),(10,54,24,10),(-60,-50,15,8))]
     return f.done()
+def eyeprop(i):
+    f=O(72,84,515); X=36; g=78; [tent(f,[(X+a*.4,g-18),(X+a,g-14),(X+a*1.7,g-1)],4,1.4,Q['raw'],j) for j,a in enumerate((-16,-6,8,17))]; f.limb([(X,g-6),(X-2,g-24),(X+1,g-36)],[7,5.4,6],Q['flesh'],'skin',3); m=blob(f,[(X+1,g-46,17,16)],Q['slime'],'skin',5); eye(f,X+2,g-46,12.5-i*1.5,(.25-i*.5,.2),(196,220,60)); veins(f,m,8,BL[2],2,14); [boil(f,X+a,g+b,q,G5,True) for a,b,q in((-13,-36,3.2),(15,-34,2.6))]; return f.done()
 def nestf(i):
     f=O(216,180,480+i); X=108; g=168
     if i==2: m=blob(f,[(X,g-12,84,20),(X-20,g-26,44,18),(X+34,g-24,36,15)],Q['coal'],'skin',1); embers(f,m,3,.10,9); [spike(f,X-40+j*20,g-34,-1.8+j*.12,20+j%2*10,4,Q['bone'],j) for j in range(5)]; return f.done()
@@ -169,8 +176,8 @@ ITEMS=lambda nade,five,chem,goo:['ammo','med','core',nade,'vest',five,'card','sc
 def run(a): fn,arg=a; return globals()[fn](*arg)
 if __name__=='__main__':
     with Pool(2) as p:
-        sheet('fixtures',p.map(fx1,range(21)),7,144,252); sheet('fixtures2',p.map(fx2,range(12)),6,144,252); sheet('generator',p.map(genr,range(3)),3,150,180); sheet('boat',p.map(boat,range(3)),3,252,168); sheet('nest',p.map(nestf,range(3)),3,216,180)
-    sheet('oil',[oil()],1,54,78,off=[(3,5)]); sheet('pod',[pod(0),pod(1)],2,72,96); sheet('chest',[chest()],1,108,90); sheet('safe',[safe()],1,108,114); sheet('devices',[dev(i) for i in range(7)],7,84,84)
+        sheet('fixtures',p.map(fx1,range(21)),7,144,252); sheet('fixtures2',p.map(fx2,range(12)),6,144,252); sheet('generator',p.map(genr,range(3)),3,150,180); sheet('boat',p.map(boat,range(3)),3,384,264); sheet('nest',p.map(nestf,range(3)),3,216,180)
+    sheet('oil',[oil()],1,54,78,off=[(3,5)]); sheet('pod',[pod(0),pod(1)],2,72,96); sheet('eye',[eyeprop(0),eyeprop(1)],2,72,84); sheet('chest',[chest()],1,108,90); sheet('safe',[safe()],1,108,114); sheet('devices',[dev(i) for i in range(7)],7,84,84)
     from tiles import raw
     def icons(name,L,cols=99): sheet(name,[None if k=='x' else ic(k) for k in L],min(cols,len(L)),48,48,center=True)
     icons('items',ITEMS('nade','gear','chem','x')); icons('items6',ITEMS('fnade','filter','spore','goo')); icons('items7',ITEMS('fnade','jerry','spore','goo')); icons('items8',ITEMS('fnade','lamp','spore','goo'))

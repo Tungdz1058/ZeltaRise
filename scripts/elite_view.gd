@@ -39,6 +39,9 @@ func _ready() -> void:
 func _look() -> void:
 	Art.put(_spr, "elite", 11, 2, Vector2(3, -33))
 
+func flipped() -> bool:
+	return _spr.flip_h
+
 func hurt() -> void:
 	_flash = 1.0
 

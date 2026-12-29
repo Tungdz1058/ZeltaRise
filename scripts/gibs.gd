@@ -1,0 +1,40 @@
+class_name Gibs
+## Tâm từng mảnh xác, đơn vị pixel thế giới trong ô hình. File do tools/art2/gib.py sinh ra, đừng sửa tay.
+const MID := [[
+	[Vector2(30.7, 24.3), Vector2(32.3, 12.8), Vector2(38.5, 25.4), Vector2(28.6, 38.6), Vector2(33.5, 38.3)],
+	[Vector2(31.3, 24.5), Vector2(33.5, 14.3), Vector2(38.6, 25.4), Vector2(28.5, 39.5), Vector2(33.2, 37.9)],
+	[Vector2(31.0, 24.1), Vector2(32.7, 13.4), Vector2(38.5, 25.3), Vector2(28.7, 38.3), Vector2(33.4, 38.2)],
+	[Vector2(34.1, 25.5), Vector2(39.0, 16.9), Vector2(44.9, 23.7), Vector2(28.0, 38.0), Vector2(34.1, 38.3)],
+	[Vector2(29.7, 24.8), Vector2(33.8, 15.6), Vector2(38.8, 25.5), Vector2(29.2, 37.8), Vector2(33.7, 37.0)],
+	[Vector2(30.2, 24.0), Vector2(32.5, 14.5), Vector2(37.7, 25.8), Vector2(28.2, 38.6), Vector2(32.8, 37.7)],
+	[Vector2(20.1, 22.2), Vector2(45.5, 23.9), Vector2(11.2, 32.0), Vector2(35.0, 22.1), Vector2(44.5, 37.2)],
+	[Vector2(29.7, 23.1), Vector2(32.8, 13.6), Vector2(39.6, 25.6), Vector2(29.8, 38.7), Vector2(34.3, 38.2)],
+	[Vector2(21.4, 22.6), Vector2(37.7, 18.8), Vector2(15.1, 33.1), Vector2(37.8, 32.4), Vector2(52.2, 29.5)],
+	[Vector2(30.2, 23.6), Vector2(32.8, 13.6), Vector2(38.1, 25.3), Vector2(28.4, 38.5), Vector2(33.2, 38.4)],
+	[Vector2(31.1, 24.2), Vector2(33.8, 13.9), Vector2(38.5, 25.1), Vector2(28.6, 38.7), Vector2(33.2, 37.8)],
+	[Vector2(30.7, 24.1), Vector2(32.4, 12.7), Vector2(38.4, 25.1), Vector2(28.6, 38.9), Vector2(33.2, 37.8)],
+	[Vector2(31.1, 24.3), Vector2(33.6, 14.6), Vector2(38.5, 25.4), Vector2(28.6, 38.4), Vector2(33.4, 38.1)],
+	[Vector2(31.3, 24.7), Vector2(34.3, 14.5), Vector2(39.6, 26.1), Vector2(28.6, 38.6), Vector2(33.9, 37.8)],
+	[Vector2(10.3, 11.0), Vector2(10.3, 11.0), Vector2(10.3, 11.0), Vector2(10.3, 11.0), Vector2(10.3, 11.0)],
+], [
+	[Vector2(30.3, 23.7), Vector2(32.8, 14.5), Vector2(38.9, 25.4), Vector2(29.0, 38.5), Vector2(33.9, 37.8)],
+	[Vector2(30.3, 24.3), Vector2(34.0, 14.3), Vector2(38.8, 25.3), Vector2(28.9, 38.6), Vector2(33.6, 37.4)],
+	[Vector2(30.3, 24.3), Vector2(33.0, 13.3), Vector2(38.8, 25.2), Vector2(29.0, 39.0), Vector2(33.8, 37.7)],
+	[Vector2(43.5, 23.1), Vector2(15.5, 23.6), Vector2(29.0, 22.2), Vector2(10.3, 35.6), Vector2(44.3, 36.5)],
+	[Vector2(32.0, 12.9), Vector2(30.8, 21.6), Vector2(32.4, 29.3), Vector2(28.9, 39.6), Vector2(34.1, 40.7)],
+	[Vector2(35.3, 15.3), Vector2(31.2, 40.1), Vector2(29.8, 30.2), Vector2(28.4, 21.9), Vector2(36.0, 25.6)],
+	[Vector2(30.7, 37.2), Vector2(35.4, 18.0), Vector2(12.5, 37.5), Vector2(48.9, 36.7), Vector2(22.1, 24.5)],
+	[Vector2(10.3, 11.0), Vector2(10.3, 11.0), Vector2(10.3, 11.0), Vector2(10.3, 11.0), Vector2(10.3, 11.0)],
+	[Vector2(31.4, 24.3), Vector2(34.1, 14.6), Vector2(38.8, 25.5), Vector2(29.0, 38.2), Vector2(33.8, 38.3)],
+	[Vector2(37.1, 37.4), Vector2(27.0, 25.8), Vector2(21.6, 36.6), Vector2(41.9, 23.4), Vector2(26.1, 13.7)],
+	[Vector2(30.0, 24.0), Vector2(32.7, 14.8), Vector2(38.8, 25.3), Vector2(29.0, 38.6), Vector2(33.8, 37.8)],
+	[Vector2(30.2, 24.2), Vector2(34.1, 14.1), Vector2(38.7, 25.2), Vector2(29.1, 38.4), Vector2(33.8, 37.9)],
+	[Vector2(30.2, 24.4), Vector2(33.0, 13.5), Vector2(38.7, 25.2), Vector2(28.9, 38.8), Vector2(33.6, 37.3)],
+	[Vector2(30.7, 24.4), Vector2(37.1, 13.9), Vector2(38.4, 25.7), Vector2(29.2, 38.6), Vector2(33.5, 37.9)],
+	[Vector2(30.0, 24.1), Vector2(32.7, 14.0), Vector2(38.2, 25.7), Vector2(28.9, 38.1), Vector2(32.4, 37.7)],
+]]
+const BIG := [
+	[Vector2(48.8, 34.6), Vector2(28.8, 36.0), Vector2(32.6, 49.7), Vector2(38.3, 67.0), Vector2(44.5, 20.8), Vector2(30.7, 24.7), Vector2(44.5, 52.7), Vector2(62.3, 47.6)],
+	[Vector2(40.2, 47.5), Vector2(43.8, 22.8), Vector2(28.5, 39.5), Vector2(30.3, 26.8), Vector2(51.4, 33.5), Vector2(32.0, 62.5), Vector2(46.5, 64.1), Vector2(62.6, 48.2)],
+	[Vector2(44.8, 34.1), Vector2(53.1, 15.3), Vector2(32.1, 48.8), Vector2(31.8, 14.8), Vector2(25.8, 32.9), Vector2(51.4, 59.5), Vector2(27.4, 63.5), Vector2(68.2, 34.1)],
+]

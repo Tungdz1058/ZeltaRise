@@ -350,7 +350,7 @@ func _engine() -> void:
 	ok(s.job.over < 0.0 and heard("vented") == 2, "Vặn đủ hai van thì xả được áp")
 	s.job.wave = 2
 	s.job._overs = 9
-	s.hold = Tuning.FINALE - 0.1
+	s.hold = s.by_team(Tuning.FINALE) - 0.1
 	run(s, 0.1)
 	ok(s.elites.size() == 1 and s.elites[0].siege and not s.elites[0].red and s.surge > 0, "Cuối đợt 3: Kẻ bọc thép và đàn nhỏ nhắm vào máy")
 	s.surge = 0

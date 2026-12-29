@@ -69,7 +69,7 @@ func _ready() -> void:
 	Sfx.mood("")
 
 func _zed(row: int) -> Sprite2D:
-	var s := Art.pic("zombies", 10, 13, Vector2(0, -18.6))
+	var s := Art.pic("zombies", 10, 15, Vector2(0, -18.6))
 	s.frame_coords = Vector2i(0, row)
 	s.visible = false
 	game.world.add_child(s)

@@ -96,8 +96,60 @@ def drown(n):
             weeds(f,f.a&(f.Y<shd[1]+20)&(f.Y>hd[1]-10),16,k+7); weeds(f,f.a&(f.Y>hip[1]-6),10,k+9)
         if st=='head' and n%3==2: return mutB(st,f,hip,shd,hd,r,ph,k)
     return lambda ph,act:zombie2(('hair','helm','plain')[n%3],ph,n*3+1,*a,mut=mu,size=(140,134),ox=16,act=act,extra='vest' if n%3==1 else None)
-R1=[norm('bald','zgreen','shirt','pants',mutA,1),norm('hair','zgrey','red','pants',mutC,2,female=True),norm('brain','zrot','navy','brown',mutB,3),runner,bloat,acid,leaper,thief,weaver,scrap,norm('helm','zgrey','orange','navy',None,6,extra='vest'),norm('gas','zblue','olive','black',mutA,8),norm('brain','zgreen','white','brown',mutC,11)]
-R2=[drown(0),drown(1),drown(2),lambda p,a:crawl(p,a,Q['rotg'],Q['raw'],(255,214,110),True),'spore','spit','bur',None,'bare','slime',drown(3),drown(4),drown(5)]
+def ripper(ph,act):
+    """Kẻ Xé Thịt: da lột từng mảng, hàm dưới tách đôi, hai cẳng tay là lưỡi xương móc"""
+    def mu(st,f,hip,shd,hd,r,ph,k):
+        s=math.sin(ph)*2.5
+        if st=='back':
+            b=shd+np.array([9,3.]); e=b+np.array(([8,9+s*.4],[7,-12],[14,2])[act],float); L=(22,22,27)[act]; f.off(*b); armblade(f,b,e,L if act!=1 else 20,r,90)
+            for i in range(4): f.line((shd[0]-13+i,shd[1]+8+i*5),(shd[0]-20-i%2*4,shd[1]+15+i*6+s),Q['raw'][3+i%2])
+        if st=='body':
+            m=f.a&(f.Y>shd[1]-4)&(f.Y<hip[1]+4); patch(f,m,.15,Q['raw'],8,7,.5); veins(f,m,12,BL[3],4,18)
+            for i in range(5): f.limb([(shd[0]-8+i*.4,shd[1]+7+i*4.4),(shd[0]+4+i*.3,shd[1]+9+i*4.4)],[1.6,1.1],Q['bone'],'flat',i)
+            tent(f,[(hip[0]+4,hip[1]-9),(hip[0]+13,hip[1]-3),(hip[0]+6,hip[1]+8),(hip[0]+12,hip[1]+17+s)],2.2,1.1,Q['raw'],93)
+        if st=='head':
+            x,y=hd; m=blob(f,[(x-1,y-4,8.6,8,.1),(x+2,y+1,7,5)],Q['raw'],'skin',50); f.wound(x-4,y-8,3.4,2.6,51,m); patch(f,m,.7,r,52,4,.4); o=(4.6,7.6,6.4)[act]
+            for a_,q in((.62,1.),(-.12,.86)): c,s_=math.cos(a_),math.sin(a_); f.limb([(x+1,y+4),(x+1+c*o*1.3,y+4+s_*o*1.7+2),(x+3+c*o*1.7,y+5+s_*o*2.2+2)],[4,3,1.8],Q['raw'],'skin',53,mul=q); [spike(f,x+2+c*(i+1)*o*.42,y+4+s_*(i+1)*o*.55,-1.2,4.4,1.1,Q['bone'],i) for i in range(4)]
+            [spike(f,x-1+i*2.1,y+3.4,1.5,4.6+i%2,1.1,Q['bone'],i) for i in range(5)]; f.poly([(x+1,y+6),(x+4+o,y+6+o*.3),(x+8+o,y+9+o*.8),(x+3,y+9)],Q['raw'],'skin',56,flat=.2)
+            for a in(-2,4): f.dots((255,60,40),[(round(x)+a,round(y)-4),(round(x)+a+1,round(y)-4)],True); f.dots(OUT,[(round(x)+a-1,round(y)-4),(round(x)+a+2,round(y)-4),(round(x)+a,round(y)-5),(round(x)+a+1,round(y)-5)])
+            drool(f,x+7+o,y+9+o*.8,6+s,BL[4]); return True
+        if st=='front':
+            b=shd+np.array([-9,4.]); e=b+np.array(([9,12-s*.4],[3,-11],[15,4])[act],float); f.off(*b); armblade(f,b,e,(25,22,30)[act],r,96); f.wound(b[0]+2,b[1]+3,4,4,97,f.a); [f.line((e[0]+4+i*5,e[1]+6+i*5),(e[0]+4+i*5,e[1]+11+i*6),BL[4]) for i in range(3)]
+    return zombie2('plain',ph,16,'zrot','raw','leather',mut=mu,size=(140,134),ox=16,act=act,reach=0,A=16)
+def howler(ph,act):
+    """Kẻ Tru: gầy đét, cổ dài, bầu họng phồng. Lấy đà là lúc nó ngửa cổ tru"""
+    def mu(st,f,hip,shd,hd,r,ph,k):
+        if st=='back':
+            for i in range(6): spike(f,shd[0]-8+i*.2-i,shd[1]-2+i*5,-2.7,8-i*.6,1.8,Q['bone'],i)
+            tent(f,[(shd[0]-8,shd[1]+2),(shd[0]-20,shd[1]+10),(shd[0]-16,shd[1]+26),(shd[0]-24,shd[1]+36+math.sin(ph)*3)],3,1,Q['flesh'],88)
+        if st=='body':
+            for i in range(6): f.line((shd[0]-9,shd[1]+7+i*4),(shd[0]+7,shd[1]+10+i*4),r[1],f.a); f.line((shd[0]-8,shd[1]+8+i*4),(shd[0]+7,shd[1]+11+i*4),r[5],f.a)
+        if st=='head':
+            up=(0,1,.35)[act]; n=shd+np.array([4,-2.]); h=n+np.array([10-up*6,-17-up*9.]); sw=(5.6+math.sin(ph)*.6,10.5,8)[act]
+            f.limb([n,(n+h)/2+[-3,0],h],[5.2,4.4,4.2],r,'skin',50); m=blob(f,[(*(n*.55+h*.45+[5,1]),sw,sw*1.05),(*(n*.3+h*.7+[4,0]),sw*.7,sw*.7)],Q['pus'],'skin',51); veins(f,m,7,Q['raw'][3],3,14); act==1 and f.dots(PG[3],[(n[0]*.55+h[0]*.45+4+i,n[1]*.55+h[1]*.45-3) for i in range(3)],True)
+            x,y=h; a=-.1-up*1.05; c,s=math.cos(a),math.sin(a); R_=lambda u,v:(x+u*c-v*s,y+u*s+v*c); j=(3.2,7.4,5)[act]
+            blob(f,[(*R_(0,-2),8,7.4,a),(*R_(6.4,-4),7.6,4.6,a-.12)],r,'skin',52); blob(f,[(*R_(5.6,3+j*.7),6.8,3.2,a+.3+j*.02)],r,'skin',53); q=np.zeros((f.h,f.w),np.uint8); cv2.fillPoly(q,[np.round(np.array([R_(2,0),R_(13,-2.4),R_(12,2+j),R_(3,3+j*.4)])*8).astype(np.int32)],1,cv2.LINE_8,3); q=q>0; f.c[q]=(26,4,8); f.a|=q; f.e[q]=False
+            [spike(f,*R_(5+i*2.6,-1.2),a+1.5,3.4,.9,Q['bone'],i) for i in range(4)]; [spike(f,*R_(5+i*2.0,2+j*.86),a-1.4,3.4,.9,Q['bone'],i) for i in range(4)]
+            X,Y=R_(3,-5); X,Y=round(X),round(Y); f.dots((220,255,120),[(X,Y),(X+1,Y)],True); f.dots(OUT,[(X-1,Y),(X+2,Y),(X,Y-1),(X+1,Y-1)]); [f.line(R_(-4-i,-5+i),R_(-13-i*2,2+i*4),Q['black'][2+i%2]) for i in range(6)]; return True
+    return zombie2('plain',ph,18,'zgrey','olive','mud' if 'mud' in Q else 'pants',mut=mu,size=(140,146),ox=16,act=act,reach=0,A=13)
+def tarman(ph,act):
+    """Kẻ Bọc Nhựa: người bị nhựa đông cứng bọc kín, bóng loáng, đạn găm vào mà không xuyên"""
+    T=rp('0c0806','20120a','3a2210','5c3616','8a5420','c88a38','ffe0a0')
+    def mu(st,f,hip,shd,hd,r,ph,k):
+        if st=='back': blob(f,[(shd[0]-9,shd[1]+8,13,15,.2),(shd[0]-6,shd[1]-2,11,8)],T,'flat',90)
+        if st=='body':
+            m=blob(f,[(shd[0]-2,shd[1]+6,17,12),(hip[0]+3,hip[1]-13,15,15),(hip[0],hip[1]-2,15,9)],T,'flat',91)
+            for x,y in((shd[0]+5,shd[1]+10),(hip[0]-4,hip[1]-12),(hip[0]+7,hip[1]-5)): f.dots(Q['steel'][5],[(x,y),(x+1,y)]); f.dots(T[0],[(x-1,y),(x,y+1),(x+1,y+1),(x+2,y)])
+        if st=='head':
+            x,y=hd; zhead(f,x,y,Q['zgrey'],'bald',55,2.6); q=blob(f,[(x-2,y-6,11,8),(x-7,y+2,6,9),(x+2,y+11,8,4.6)],T,'flat',92,cut=~((np.abs(f.X-x-2)<6.5)&(np.abs(f.Y-y-1)<6))); return True
+        if st=='front':
+            blob(f,[(shd[0]-11,shd[1]+4,10,9),(shd[0]-3,shd[1]+17,9,7)],T,'flat',93); rd=random.Random(3+int(k)); a=f.a.copy(); lit=a&(f.noise(5,7,94)>.95)&(f.c.sum(-1)<330); f.c[lit]=T[5]; lit&=f.noise(1.6,2,95)>.3; f.c[lit]=T[6]
+            for _ in range(20):
+                x=rd.randint(int(hip[0]-18),int(hip[0]+24)); col=np.nonzero(a[:,x])[0]
+                if len(col): L=rd.randint(3,9); y=col[-1] if rd.random()<.4 else rd.randint(int(shd[1]),int(hip[1]+12)); a[min(f.h-1,y),x] and [f.line((x+d,y),(x+d,min(f.h-10,y+L-abs(d)*2)),T[2 if d else 4]) for d in(-1,0,1)]
+    return zombie2('bald',ph,19,'zgrey','olive','black',mut=mu,size=(140,134),ox=14,act=act,A=9)
+R1=[norm('bald','zgreen','shirt','pants',mutA,1),norm('hair','zgrey','red','pants',mutC,2,female=True),norm('brain','zrot','navy','brown',mutB,3),runner,bloat,acid,leaper,thief,weaver,scrap,norm('helm','zgrey','orange','navy',None,6,extra='vest'),norm('gas','zblue','olive','black',mutA,8),norm('brain','zgreen','white','brown',mutC,11),ripper,None]
+R2=[drown(0),drown(1),drown(2),lambda p,a:crawl(p,a,Q['rotg'],Q['raw'],(255,214,110),True),'spore','spit','bur',None,'bare','slime',drown(3),drown(4),drown(5),howler,tarman]
 def big3(c,w,dy=0): return c
 def cell(a):
     reg,row,col=a; fn=(R1,R2)[reg][row]; act=max(0,col-7); ph=col*math.pi/4 if col<8 else (.6,1.2)[act-1]
@@ -118,10 +170,10 @@ if __name__=='__main__':
     only=sys.argv[1:]
     for reg,n in((0,'zombies'),(1,'zombies2')):
         if only and str(reg) not in only: continue
-        J=[(reg,r,c) for r in range(13) for c in range(10)]
+        J=[(reg,r,c) for r in range(15) for c in range(10)]
         with Pool(2) as p: S=p.map(cell,J,3)
         off=[]
         for (g,r,c),s in zip(J,S):
             if s is None: off.append((0,0)); continue
-            ys=np.nonzero(s.a.any(1))[0]; h=s.h-2; base={134:125,132:118,140:126,130:121,120:117}.get(h,h-9); off.append((round((W_-(s.w-2))/2),GY-base))
+            ys=np.nonzero(s.a.any(1))[0]; h=s.h-2; base={134:125,132:118,140:126,130:121,120:117,146:137}.get(h,h-9); off.append((round((W_-(s.w-2))/2),GY-base))
         sheet(n,S,10,W_,H_,off=off)

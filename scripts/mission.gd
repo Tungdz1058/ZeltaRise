@@ -62,6 +62,7 @@ var wiring := [false, false]  # đã nối dây, đang khởi động
 var wired := [false, false]   # trạm đã chạy hẳn
 var warm := [0.0, 0.0]
 var _pour_t := 0.0
+var _guard := false       # Kẻ Bọc Giáp canh trạm thứ hai đã ra
 var _burst := [0, 0]      # trạm đã gọi mấy đợt dồn
 var papers: Array[int] = []  # chỗ của từng mảnh giấy, theo arena.notes
 var found := 0            # bit: mảnh nào đã có người đọc
@@ -132,7 +133,11 @@ func _pester(s: Sim, dt: float) -> void:
 ## Người chơi vừa mở bảng nối dây ở một trạm điện.
 func wire_open(s: Sim, p: Sim.P) -> void:
 	var i := s._by(p, Arena.STATION)
-	if i < 0 or wiring[i] or not opened or _beats.has("wires%d" % i):
+	if i < 0 or wiring[i] or not opened:
+		return
+	if wiring[0] or wiring[1]:
+		_call_guard(s)
+	if _beats.has("wires%d" % i):
 		return
 	var at := s.arena.spots_of(Arena.STATION)[i]
 	for k in 2:
@@ -243,6 +248,9 @@ func shot(_s: Sim, _b: Sim.B) -> bool:
 	return false
 
 func blast(_s: Sim, _at: Vector2) -> void:
+	pass
+
+func slain(_s: Sim, _z: Sim.Z) -> void:
 	pass
 
 func switched(s: Sim, i: int) -> void:
@@ -604,8 +612,8 @@ func _engine(s: Sim, dt: float) -> void:
 	var done := 1.0 - s.hold / length
 	s._spawn_t -= dt
 	var k: Array = Tuning.WAVES[wave]
-	if s._spawn_t <= 0.0 and s.zs.size() < int(s.alive_cap * k[0] * s.mood()):
-		s._spawn_t = Tuning.HOLD_GAP[2] / s.by_team(Tuning.HOLD_K) / Tuning.DIFF_COUNT[s.diff] * k[1] / s.mood()
+	if s._spawn_t <= 0.0 and s.zs.size() < int(s.alive_cap * k[0]):
+		s._spawn_t = Tuning.HOLD_GAP[2] / s.by_team(Tuning.HOLD_K) / Tuning.DIFF_COUNT[s.diff] * k[1]
 		s._spawn_at_gate()
 	var plan: Array = Tuning.OVERLOAD_AT[clampi(s.online() - 1, 0, 3)][wave]
 	if over <= 0.0 and _overs < plan.size() and done >= plan[_overs]:
@@ -615,7 +623,7 @@ func _engine(s: Sim, dt: float) -> void:
 		_vent(s, dt)
 	if s.phase != Sim.PLAY:
 		return
-	if wave == 2 and not _final_done and s.hold <= Tuning.FINALE:
+	if wave == 2 and not _final_done and s.hold <= s.by_team(Tuning.FINALE):
 		_final_done = true
 		for i in 2 if s.diff == 2 and s.online() > 1 else 1:
 			s.spawn_elite(true)
@@ -738,10 +746,16 @@ func wire(s: Sim, p: Sim.P, ok: bool) -> void:
 	p.work += Tuning.WORK_SWITCH
 	s.to_spawn = 0 if second else s.to_spawn
 	if second:
-		s.spawn_elite()
-		if s.diff == 2 and s.online() > 1:
-			s.spawn_elite()
+		_call_guard(s)
 	Net.send_event(["wire", p.slot, true, i])
+
+## Vừa chạm vào trạm thứ hai là Kẻ Bọc Giáp ra, để nó tới đúng lúc đội phải giữ vòng sáng.
+func _call_guard(s: Sim) -> void:
+	if _guard:
+		return
+	_guard = true
+	for i in 2 if s.diff == 2 and s.online() > 1 else 1:
+		s.spawn_elite()
 
 ## Trạm khởi động: chỉ chạy khi có người trong vòng sáng, và zombie kéo tới suốt lúc đó.
 func _warm(s: Sim, i: int, at: Vector2, dt: float) -> void:

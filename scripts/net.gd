@@ -459,6 +459,7 @@ func send_event(ev: Array) -> void:
 	event.emit(ev)
 	if mode == HOST and sim:
 		sim.voice.hear(sim, ev)
+		sim.nerve.hear(sim, ev)
 
 @rpc("authority", "call_remote", "reliable", 2)
 func _event(ev: Array) -> void:
@@ -481,6 +482,7 @@ func send_fx(ev: Array, except := 0) -> void:
 	event.emit(ev)
 	if mode == HOST and sim:
 		sim.voice.hear(sim, ev)
+		sim.nerve.hear(sim, ev)
 
 @rpc("authority", "call_remote", "unreliable", 3)
 func _fx(ev: Array) -> void:

@@ -170,8 +170,9 @@ def zombie2(kind='bald',ph=0.,seed=0,sk='zgreen',top='shirt',bot='pants',run=Fal
     q=sn*.35+en*.65; cu=((f.X-sn[0])*(en-sn)[0]+(f.Y-sn[1])*(en-sn)[1])/max(1,(en-sn)@(en-sn))<.80+f.noise(1.6,1.6,66)*.07; m=f.limb([sn,q+(en-sn)*.2],[5.9*w,5.5*w],T_,'cloth',64,cut=cu); f.line((sn[0]-2,sn[1]+4),(sn[0]+2,sn[1]+8),T_[1],m); f.wound(sn[0]+1,sn[1]+5,1.6,1.8,68+seed,m); mut and mut('front',**J)
     return f.done()
 # ---------------- người chơi ----------------
-def gun2(kind):
-    g=F(84,26,5); S,D,Wd=Q['steel'],Q['black'],Q['leather']; b=lambda x0,y0,x1,y1,r,**k: g.poly([(x0,y0),(x1,y0),(x1,y1),(x0,y1)],r,'flat',int(x0+y0),grad=.9,**k)
+def gun2(kind,fit=0,h=26):
+    """fit: 1 băng đạn lớn, 2 tay cầm trước, 4 báng súng bọc đệm"""
+    g=F(84,h,5); S,D,Wd=Q['steel'],Q['black'],Q['leather']; b=lambda x0,y0,x1,y1,r,**k: g.poly([(x0,y0),(x1,y0),(x1,y1),(x0,y1)],r,'flat',int(x0+y0),grad=.9,**k)
     if kind=='rifle':
         g.poly([(0,8),(11,7),(11,13),(4,16),(0,16)],D,'flat',1,grad=.9); b(11,7,31,13,D,flat=.1); b(31,7,45,12,Q['olive'],flat=.1); b(45,9,58,10,S); b(57,8,61,11,D); g.poly([(21,13),(26,13),(29,23),(24,24)],S,'flat',2); g.poly([(13,13),(17,13),(15,20),(11,20)],Wd,'flat',3); b(14,2,27,5,D,flat=.2); b(17,5,24,6,S); g.dots((230,60,50),[(27,3)],True); [g.dots(D[0],[(x,10)]) for x in(33,36,39,42)]; g.dots(D[6],[(x,7) for x in range(13,30,2)]); b(48,5,49,9,D); g.dots(S[1],[(20,10),(21,10),(22,10),(23,10)])
     if kind=='shotgun':
@@ -182,6 +183,16 @@ def gun2(kind):
         g.poly([(0,8),(12,7),(15,13),(6,17),(0,17)],Q['olive'],'cloth',1,grad=.9); b(12,7,36,13,Q['olive'],flat=.1); b(36,8,52,12,Q['olive']); b(50,8,76,10,S,flat=.1); b(75,7,81,11,D,flat=.2); g.poly([(17,13),(21,13),(18,20),(14,20)],D,'flat',3); b(25,13,31,19,D); b(16,1,36,5,D,flat=.25); b(14,0,18,6,D,flat=.4); b(35,0,39,6,D,flat=.4); b(20,5,22,7,S); b(31,5,33,7,S); g.dots(R['glass'][4],[(38,2),(38,3)],True); g.dots(S[6],[(x,8) for x in range(52,74,2)]); g.line((46,12),(42,22),S[3]); g.line((47,12),(50,22),S[2]); g.dots(D[5],[(24,9),(25,10),(26,11)])
     if kind=='flame':
         b(8,8,34,14,S,flat=.05); b(34,8,60,11,S,flat=.2); b(58,6,66,13,Q['black'],flat=.1); g.limb([(16,18),(34,18)],[4,4],Q['red'],'flat',2); b(13,16,15,21,S); b(35,16,37,21,S); g.poly([(9,14),(13,14),(10,22),(6,22)],D,'flat',3); b(40,11,44,17,Q['leather']); g.dots((255,170,60),[(66,8),(67,9),(66,10)],True); g.dots((120,200,255),[(65,12)],True); [g.dots(Q['yellow'][4 if x%4<2 else 1],[(x,11),(x,12)]) for x in range(12,30)]; g.line((0,10),(8,10),Q['black'][3]); g.line((0,11),(8,12),Q['black'][2])
+    if fit&1:
+        if kind=='rifle': g.poly([(20,13),(27,13),(31,22),(33,29),(27,29),(23,22)],S,'flat',2,flat=.15); [g.line((23+i,16+i*3),(28+i,15+i*3),S[1]) for i in range(4)]
+        if kind=='shotgun': b(29,9,60,12,S,flat=.1); b(57,8,61,12,Q['rust']); b(35,8,48,14,Wd); [g.dots(BL[4],[(x,11),(x,12),(x,13)]) for x in(19,21,23,25,27)]; g.dots((240,190,90),[(x,14) for x in(19,21,23,25,27)])
+        if kind=='smg': b(22,14,31,27,S,flat=.1); b(23,16,30,18,D); b(23,22,30,24,D); g.dots((230,60,50),[(26,20),(27,20)],True)
+    if fit&2:
+        x=dict(rifle=38,shotgun=40,smg=36,sniper=33,flame=46)[kind]; y=dict(rifle=12,shotgun=13,smg=12,sniper=12,flame=13)[kind]; g.poly([(x-1,y),(x+5,y),(x+4,y+10),(x-1,y+10)],Q['rust'],'leather',9,grad=.9); [g.line((x-1,y+3+i*3),(x+4,y+3+i*3),Q['rust'][1]) for i in(0,1,2)]
+    if fit&4:
+        T=Q['yellow']
+        if kind=='smg': g.poly([(0,7),(12,7),(12,11),(7,15),(0,18)],D,'flat',11,grad=.9,flat=.15); b(0,7,3,18,T,flat=-.1)
+        else: y=dict(rifle=7,shotgun=8,sniper=7,flame=8).get(kind,8); g.poly([(0,y-1),(9,y-2),(9,y+1),(0,y+2)],Q['steel'],'flat',11,flat=.1); b(0,y-1,3,y+11,T,flat=-.1); [g.dots(T[1],[(1,y+1+i*2),(2,y+1+i*2)]) for i in range(5)]
     return g.done()
 def hhead(f,x,y,who):
     x,y=round(x),round(y)

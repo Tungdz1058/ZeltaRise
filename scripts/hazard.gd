@@ -1,8 +1,8 @@
 class_name Hazard
 extends RefCounted
 ## Khu vực 2: khí độc, lửa, thùng dầu, túi bào tử và Kẻ Vùi Bùn. Chỉ chạy trên host. Bản thiết kế: design/1.2-dam-lay-doc.md
-enum { LEAK, SPORE, PUFF }          # ba loại đám khí
-enum { BARREL, POD }
+enum { LEAK, SPORE, PUFF, TRAIL }   # các loại đám khí; TRAIL là vệt khói sau bình rò
+enum { BARREL, POD, EYE }          # EYE: mắt nhầy quanh ổ
 
 class Prop:
 	var id := 0
@@ -110,11 +110,11 @@ func _leak_spot(s: Sim) -> Vector2:
 
 ## Số đám khí lớn đang có.
 func big() -> int:
-	return clouds.filter(func(c: Array) -> bool: return c[5] != PUFF).size()
+	return clouds.filter(func(c: Array) -> bool: return c[5] < PUFF).size()
 
 func cloud(at: Vector2, r: float, time: float, tox: float, kind: int) -> void:
-	var same := clouds.filter(func(c: Array) -> bool: return (c[5] == PUFF) == (kind == PUFF))
-	if same.size() >= (Tuning.PUFF_MAX if kind == PUFF else Tuning.CLOUD_MAX):  # đám cũ nhất tan sớm, để khí không phủ kín sân
+	var same := clouds.filter(func(c: Array) -> bool: return maxi(c[5], SPORE) == maxi(kind, SPORE))
+	if same.size() >= (6 if kind == TRAIL else Tuning.PUFF_MAX if kind == PUFF else Tuning.CLOUD_MAX):  # đám cũ nhất tan sớm, để khí không phủ kín sân
 		_clear(same[0])
 	_ids += 1
 	clouds.append([_ids, at, r, time, tox, kind])
@@ -141,7 +141,7 @@ func toxic(s: Sim, p: Sim.P) -> float:
 		if p.pos.distance_to(c[1]) < c[2] * 0.92:
 			k = maxf(k, c[4])
 	if s.arena.flood and s.arena.ground(p.pos) == Arena.WATER:
-		k = maxf(k, 1.9)
+		k = maxf(k, Tuning.WATER_TOX)
 	return maxf(k, s.job.toxic(s, p)) if s.job else k
 
 func _tox(s: Sim, dt: float, bite: bool) -> void:
@@ -165,7 +165,7 @@ func flame(_s: Sim, at: Vector2, slot: int, r := Tuning.FLAME_RADIUS, time := Tu
 			_clear(c)
 
 func ignite(z: Sim.Z, _slot := -1) -> void:
-	z.burn = Tuning.BURN_TIME
+	z.burn = 99.0 if z.kind == 10 else Tuning.BURN_TIME
 	if z.kind == 7 and not z.bare:
 		z.bare = true
 		Net.send_fx(["bare", z.id])
@@ -178,7 +178,7 @@ func _burning(s: Sim, dt: float, bite: bool) -> void:
 		if z.burn > 0.0:
 			z.burn -= dt
 			if bite:
-				s.harm(z, Tuning.BURN_DMG, -1, -PI / 2, z.pos)
+				s.harm(z, Tuning.TAR_BURN if z.kind == 10 else Tuning.BURN_DMG, -1, -PI / 2, z.pos, Gore.FIRE)
 	for f: Array in fires:
 		for e: Elite in s.elites:
 			if e.pos.distance_to(f[0]) < f[1] + 6.0:
@@ -190,12 +190,12 @@ func _burning(s: Sim, dt: float, bite: bool) -> void:
 		for z in s.zs:
 			if z.hp > 0 and z.pos.distance_to(f[0]) < f[1]:
 				ignite(z)
-				s.harm(z, Tuning.FLAME_DMG, f[3], -PI / 2, z.pos)
+				s.harm(z, Tuning.FLAME_DMG, f[3], -PI / 2, z.pos, Gore.FIRE)
 		for p in s.ps:
 			if p.pos.distance_to(f[0]) < f[1] * 0.9:
 				s._hurt(p, Tuning.FLAME_HURT)
 		for o: Prop in props.duplicate():
-			if o.gone <= 0.0 and o.pos.distance_to(f[0]) < f[1]:
+			if o.gone <= 0.0 and o.kind != EYE and o.pos.distance_to(f[0]) < f[1]:   # mắt nhầy ướt sũng, lửa không ăn thua, phải bắn
 				_hit(s, o, 12.0 if o.kind == BARREL else 30.0, f[3])
 
 # ---------- Đạn và vụ nổ ----------
@@ -218,7 +218,7 @@ func _hit(s: Sim, o: Prop, dmg: float, slot: int) -> void:
 	if o.hp > 0.0:
 		Net.send_fx(["prophit", o.id])
 		return
-	if o.kind == POD or o.once:
+	if o.kind != BARREL or o.once:
 		drop_prop(o)
 		if o.kind == BARREL:
 			s.booms.append([0.05, o.pos, slot, false, true])
@@ -250,7 +250,7 @@ func _spawn_lurkers(s: Sim, dt: float) -> void:
 	if _lurk_t > 0.0:
 		return
 	_lurk_t = Tuning.LURK_BACK / float(Tuning.LURKERS[clampi(s.online() - 1, 0, 3)]) if s.round_no == 8 else Tuning.LURK_BACK
-	var most := roundi(s.by_team(Tuning.LURKERS) * Tuning.DIFF_COUNT[s.diff] * (1.0 if s.round_no == 8 else 0.5))
+	var most := roundi(s.by_team(Tuning.LURKERS) * Tuning.DIFF_COUNT[s.diff] * (1.0 if s.round_no == 8 else 0.25))
 	if s.zs.filter(func(z: Sim.Z) -> bool: return z.kind == 4).size() >= most:
 		return
 	for i in 40:

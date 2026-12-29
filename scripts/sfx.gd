@@ -4,7 +4,7 @@ extends Node
 const NAMES := ["reload", "reload_smg", "reload_sniper", "empty", "roll", "down_m", "down_f", "pickup", "revive", "round", "clear", "lose", "groan0", "groan1", "groan2", "groan3", "groan4", "groan5",
 	"boom", "barrier", "clang", "zap", "beep", "rage", "dash", "ready", "reflex", "fuse", "phoenix", "alarm", "repair", "sweep", "genlost", "saved",
 	"roar", "slam", "break", "rush", "tink", "buy", "vote", "upgrade", "throw", "lift", "power", "siren", "spit", "stamp", "blip", "wrong", "shotgun", "sniper", "spike", "swap", "breath",
-	"hiss", "burn", "bubble", "splash", "wave", "hum", "flame", "knock", "tick", "screech", "snarl", "gurgle", "chitter", "slime", "heart", "drip", "far0", "far1", "far2", "far3", "far4", "far5"]
+	"hiss", "burn", "bubble", "splash", "wave", "hum", "flame", "knock", "tick", "screech", "howler", "snarl", "gurgle", "chitter", "slime", "heart", "drip", "far0", "far1", "far2", "far3", "far4", "far5"]
 ## Tiếng có nhiều bản thay phiên nhau để không nghe lặp.
 const MANY := {"shot": 3, "smg": 3, "hit": 3, "kill": 3, "cough": 2, "shell": 4, "brass": 2, "hurt_fort": 4, "hurt_kenza": 4, "hurt_bucker": 4, "hurt_renna": 4}
 const WHO := ["fort", "kenza", "bucker", "renna"]   # theo thứ tự nhân vật trong Skills

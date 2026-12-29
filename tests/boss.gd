@@ -262,9 +262,9 @@ func _attacks() -> void:
 	b.stage = 2
 	b.pos = Vector2(620, 150)
 	p.pos = Vector2(620, 300)
-	b._rock_cd = 0.0
+	b._rain_cd = 0.0
 	run(s, 0.1)
-	ok(b.rocks.size() == 4, "Giai đoạn 2: ném đá vào từng người")
+	ok(b.rain.size() == 4, "Mưa than hồng: mỗi người một vùng đỏ")
 	p.pos = Vector2(700, 300)
 	run(s, 1.3)
 	ok(p.hp == p.max_hp and b.rocks.is_empty(), "Chạy khỏi vòng đá thì an toàn")

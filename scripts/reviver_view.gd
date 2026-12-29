@@ -10,13 +10,14 @@ func _look() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_fly = maxf(0.0, _fly - dt) if state == Elite.HOOK or _fly_n - _fly < 0.2 else 0.0
 	_flash = maxf(0.0, _flash - dt * 9.0)
 	rise = maxf(0.0, rise - dt)
 	var f := _walk(20.0, 0.0, dt)
 	match state:
 		Elite.SLAM, Elite.SPIN, Reviver.JUMP:
 			f = 8
-		Reviver.SPRAY:
+		Reviver.SPRAY, Elite.HOOK, Elite.REEL, Reviver.ROOTS:
 			f = 9
 		Elite.DAZED, Reviver.GETUP:
 			f = 10
@@ -36,6 +37,20 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(-20, -80, 40, 4), Color("101218"))
 	draw_rect(Rect2(-19, -79, 38.0 * hp, 2), Color("5fc48a") if slimy else UI.RED)
+	var tip := Vector2.INF
+	if is_instance_valid(prey) and state == Elite.REEL:
+		tip = prey.position - position
+	elif _fly > 0.0:
+		tip = _dir * Tuning.HOOK_SPEED * (_fly_n - _fly)
+	if tip != Vector2.INF:   # sợi rễ quăng ra kéo người
+		var line := PackedVector2Array()
+		var from := Vector2(0, -34)
+		var to := tip + Vector2(0, -12)
+		for i in 13:
+			line.append(from.lerp(to, i / 12.0) + (to - from).normalized().orthogonal() * sin(i * 0.9 + _t * 16.0) * 4.0 * sin(i / 12.0 * PI))
+		draw_polyline(line, Color("0c0a08"), 8.0)
+		draw_polyline(line, Color("5a8a4a") if slimy else Color("8a3a34"), 5.0)
+		draw_polyline(line, Color("a6d88a") if slimy else Color("d88a6a"), 1.4)
 	if state == Reviver.LIE:  # vòng đếm ngược tới lúc đứng dậy
 		var k := rise / rise_n
 		draw_arc(Vector2(0, -34), 11, 0, TAU, 28, Color(0, 0, 0, 0.6), 5.0)

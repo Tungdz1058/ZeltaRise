@@ -44,6 +44,10 @@ var torch := false          # tầng tối: đèn pin chiếu theo hướng ng�
 var _cone := PointLight2D.new()
 var load_round := 1         # tầng nào, để biết đang mang món gì
 var tox := 0.0              # thanh nhiễm độc
+var stress := 0.0           # thanh Áp lực
+var gash := false           # đang chảy máu
+var fit := 0                # phụ kiện trên khẩu đang cầm
+var drip := 0.0             # tới giọt máu tiếp theo
 var sick := false           # đang đứng trong khí
 var crowd := 0              # số đồng đội đứng gần, để đèn không cộng dồn làm chói
 
@@ -56,7 +60,7 @@ func _ready() -> void:
 	Art.put(_part, Game.items_file(load_round), Sim.D_KINDS)
 	_part.frame = 5
 	add_child(_part)
-	Art.put(_gun, "arms", 6, 4, Vector2(-16, -16))
+	Art.put(_gun, "arms", 6, 32, Vector2(-16, -16))
 	_gun.centered = false
 	add_child(_gun)
 	Art.put(_fire, "flash", 3, 5, Vector2(18, 0), false)
@@ -178,7 +182,7 @@ func _process(dt: float) -> void:
 		_gun.offset.x = -16.0
 		_gun.rotation = aim + (sin(_t * 9.0) * 0.25 + (0.7 if not left else -0.7) if flags & Sim.F_RELOAD else 0.0)
 		_gun.flip_v = left
-		_gun.frame = chr * 6 + gun
+		_gun.frame = (fit * 4 + chr) * 6 + gun
 		_gun.position = at - Vector2.from_angle(aim) * _kick * 2.2
 		_part.position = Vector2(-7.0 if not left else 7.0, -12.0)
 	var tip: Vector2 = at + Vector2.from_angle(aim) * TIP[gun]

@@ -192,7 +192,7 @@ func _zombies() -> void:
 	s.round_no = 5
 	for i in 900:
 		kinds[s._pick_kind()] = true
-	ok(kinds.size() == 7, "Tầng 5 có đủ 7 loại")
+	ok(kinds.size() == 8 and kinds.has(8) and not kinds.has(9), "Tầng 5 có đủ 8 loại, có Kẻ Xé Thịt")
 	s = make(4)
 	s.booms.append([0.5, Vector2(100, 100), -1])
 	s.to_spawn = 0

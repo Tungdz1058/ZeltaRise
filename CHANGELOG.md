@@ -1,5 +1,42 @@
 # Nhật ký thay đổi
 
+## 1.3 (2026-12-29): Xác văng, hai thanh Áp lực và Tự tin, phụ kiện súng, làm khó lại cả hai khu vực
+
+### Thêm
+- **Xác quái văng theo cách chết:** súng trường và tiểu liên bắn rụng tay chân, đôi khi nổ đầu; súng ngắm nổ đầu; shotgun ở gần nổ tung; lựu đạn hất mảnh văng tròn; lửa đốt cháy đen. Quái lớn vỡ thành mảng. Chỉ là hình, không cộng sát thương. Cài đặt có **Mức máu me**: Đầy đủ, Vừa, Tắt.
+- **Thanh Áp lực của riêng từng người:** mất máu, bị vây, đồng đội gục thì tăng. Cao thì bắn tản và nạp đạn chậm, không làm chậm chân. Đứng gần đồng đội và dùng Medkit thì giảm nhanh.
+- **Thanh Tự tin của cả đội:** chơi giỏi thì đầy, khán giả chê và Mister V thả thêm quái, tối đa 3 lần mỗi tầng, lần sau nặng hơn. Qua được thì có thưởng TF và thùng tiếp tế.
+- **Phụ kiện súng:** băng đạn lớn (Súng trường 45 viên, Tiểu liên 50, Shotgun 8), tay cầm, báng súng. Mở bản vẽ một lần, mỗi ván lắp bằng nguyên liệu. Thấy được trên tay nhân vật.
+- **Ba zombie mới:** Kẻ Xé Thịt (cắn chảy máu), Kẻ Tru (làm đàn nhanh và đau hơn), Kẻ Bọc Nhựa (chỉ lửa giết được).
+- **Boss The Furnace Warden:** đòn **Phun than** vào người đứng xa, và từ 2 người có **Mưa than hồng** buộc cả đội tản ra.
+- **Kẻ Tái Sinh:** thêm Rễ đâm, Kéo và Bật nhảy.
+- **Hai sự kiện ở khu vực 2:** Khói nuốt phòng và Nợ nhầy.
+- **Ba mini game mới:** giữ nhịp, xoay ống, nhớ đèn.
+
+### Sửa
+- **Đạn bay xa thì tản dần.** Trong khoảng 3 thân người vẫn chụm như cũ. Đứng yên chụm hơn, tâm ngắm nở ra đúng bằng độ tản.
+- **Kẻ Vồ** nhảy ngắn hơn: 135 xuống 105 pixel.
+- **Tầng 3:** đợt cuối dài 80 giây, Kẻ Bọc Giáp ra sớm hơn và ở cổng gần máy, nên nó tới được máy.
+- **Tầng 4:** Kẻ Bọc Giáp ra ngay khi bắt đầu nối dây trạm thứ hai.
+- **Boss:** từ 2 người thì không dí một người quá 12 giây, và Kẻ Bọc Giáp ra cùng nó đủ máu.
+- **Độc ở khu vực 2 mạnh hơn hẳn:** đầy trong 6 giây, đầy thì mất 6 máu mỗi giây.
+- **Phòng 1:** vòng sạch thu nhỏ dần, cửa sập phải quay đúng nhịp, bình rò để lại vệt khói, máy lọc nghẹt ba lần với ba mini game.
+- **Phòng 2 làm lại:** nước luôn cao, cả đội sống trên thuyền, zombie trèo lên từ mọi phía. Qua ba cổng tới cuối hồ, nối máy bơm và giữ 30 giây để rút nước. Thuyền to hơn.
+- **Phòng 3:** ổ quật rễ, phun nhầy, và khép vỏ, phải bắn vỡ mắt nhầy mới đốt tiếp được. Kẻ Vùi Bùn đông hơn.
+- **Phòng 4:** trụ 1 làm đèn chập chờn, trụ 2 bị rễ quấn. Trụ 1 sáng thì Kẻ Tái Sinh bắt đầu rình trong khói, đủ ba trụ thì nó mới đánh thật.
+- **Lỗi có từ bản 1.2:** két ở phòng 1 khu vực 2 không bao giờ cho bản vẽ súng phun lửa như hướng dẫn ghi. Đã sửa.
+- Dòng tin ở góc phải không còn đè lên dòng mục tiêu.
+
+### Xóa
+- Luật khán giả chê cũ (xét 40 giây một lần). Thanh Tự tin thay cho nó.
+- Luật nước lên xuống và lối vòng trên bờ ở phòng 2.
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.3. Tiến trình (bản vẽ, RP, nâng cấp) và file lưu cũ dùng tiếp được.
+- Phụ kiện: ở phòng nghỉ bấm **B**, thẻ **Phụ kiện**. Bị cắn chảy máu thì đứng yên giữ **E**.
+- Cách qua từng phòng và cách né từng đòn: xem HUONG_DAN.md.
+- Trận Boss The Mireborn sẽ có ở bản 1.4.
+
 ## 1.2.2 (2026-12-29): Âm thanh thu thật, nhạc mới cho từng khu vực, dáng chạy tự nhiên hơn
 
 ### Thêm

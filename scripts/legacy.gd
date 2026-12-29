@@ -3,13 +3,13 @@ extends RefCounted
 ## Tiến trình lâu dài: bản vẽ, điểm nghiên cứu (RP), nghiên cứu chung và nâng cấp nhân vật. Bản thiết kế: design/1.0-tien-trinh.md
 ## Host giữ bản thật và ghi ra file, tách riêng chơi một mình và chơi nhóm. Máy khách giữ một bản sao host gửi tới,
 ## nên phép tính máu, thể lực, giá chế tạo ở hai bên dùng chung các hàm trong file này.
-enum { SHOTGUN, SMG, SNIPER, MINE, HEAVY, PACK2, PACK3, FLAMER, PRINTS }
+enum { SHOTGUN, SMG, SNIPER, MINE, HEAVY, PACK2, PACK3, FLAMER, MAG_R, MAG_S, MAG_M, GRIP, STOCK, PRINTS }
 enum { WEAPON, SURVIVE, CRAFT }                       # ba nhánh nghiên cứu
 enum { HP, STAMINA, CARRY, RESCUE, FIRST, SECOND }    # sáu nâng cấp nhân vật, hai cái cuối riêng cho kỹ năng
 enum { TEAM, SELF, KIT }                              # ba phần thưởng sau Boss
 const GIFT := 0      # phiếu 0..2: bản vẽ súng miễn phí
 const LAB := 10      # phiếu 10..12: nghiên cứu
-const PRINT := 20    # phiếu 20..26: mua bản vẽ
+const PRINT := 20    # phiếu 20..32: mua bản vẽ
 const VERSION := 1
 const PEOPLE_MAX := 40
 
@@ -53,6 +53,9 @@ static func print_of(r: int, pack: int) -> int:
 func knows(r: int, pack: int) -> bool:
 	var i := print_of(r, pack)
 	return open_all or i < 0 or prints[i] > 0
+
+func has(i: int) -> bool:
+	return open_all or prints[i] > 0
 
 func found() -> int:
 	return prints.count(1)
@@ -375,7 +378,7 @@ func _take(d: Dictionary) -> void:
 
 static func _ints(x: Variant, n: int, top: int) -> Array:
 	var o := _zeros(n)
-	if x is Array and (x.size() == n or n == PRINTS and x.size() == 7):  # trước bản 1.2 chỉ có 7 bản vẽ
+	if x is Array and (x.size() == n or n == PRINTS and x.size() in [7, 8]):  # trước bản 1.2 có 7 bản vẽ, trước bản 1.3 có 8
 		for i in x.size():
 			o[i] = clampi(int(x[i]), 0, top) if x[i] is float else 0
 	return o

@@ -184,7 +184,8 @@ func _safe() -> void:
 	while l.found() < Legacy.PRINTS - 1 and times < 20:  # bản vẽ súng phun lửa chỉ có ở khu vực 2
 		l.crack(times % 4 + 1, 0)
 		times += 1
-	ok(times == 8, "Hai lần đi hết khu vực là đủ bản vẽ từ két (%d két)" % times)
+	ok(Tuning.SAFE_POOL[5][0] == Legacy.FLAMER and Tuning.SAFE_POOL[4].is_empty(), "Két ở phòng 1 khu vực 2 giữ bản vẽ súng phun lửa")
+	ok(times == 12, "Ba lần đi hết khu vực là đủ bản vẽ từ két (%d két)" % times)
 	s = Sim.new()
 	s.setup(Net.roster, {"next": 2}, true)
 	s.phase = Sim.CLEAR

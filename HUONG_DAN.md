@@ -1,6 +1,6 @@
-# ZeltaRise 1.2.2
+# ZeltaRise 1.3
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.2.2**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.3**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -18,6 +18,7 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 ## Hình ảnh và âm thanh
 
 - Máy bị giật thì vào **Cài đặt, Hình ảnh**, tắt **Bóng đổ của đèn**. Màn hình quá tối thì tăng **Độ sáng trong trận** ở cùng chỗ.
+- Xác quái văng và nổ đầu quá máu me thì vào **Cài đặt, Hình ảnh, Mức máu me**: Đầy đủ, Vừa hoặc Tắt. Mỗi người tự chỉnh trên máy mình.
 - Nhạc và hiệu ứng chỉnh âm lượng riêng ở **Cài đặt, Âm thanh**.
 - Nên đeo tai nghe: nhạc dồn lên khi đàn đang tới gần, và mỗi loại zombie kêu một kiểu.
 - **Nhạc riêng của bạn:** bỏ file .mp3, .ogg hoặc .wav vào thư mục `nhac` cạnh `ZeltaRise.exe`, đặt đúng tên trong bảng. Có file nào thì bài đó thay nhạc của game, chỉ trên máy bạn.
@@ -59,13 +60,13 @@ Mỗi cảnh chỉ chiếu một lần cho mỗi tiến trình (một mình và 
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | **Giữ F** | **Dùng Medkit để tự hồi 60 HP, mất 2 giây.** Vẫn đi chậm được, không bắn được. Trúng đòn thì khựng lại, chưa xong thì không mất Medkit |
-| Giữ E | Cứu đồng đội (4 giây, tay không, phải đứng yên), bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, mở két, nhận Phoenix Core, sửa máy khi chơi một mình |
+| Giữ E | Cứu đồng đội (4 giây, tay không, phải đứng yên), **băng vết cắn (1,5 giây)**, bật cầu dao, giữ cần gạt, gỡ bánh răng, hàn, vặn van, mở két, nhận Phoenix Core, sửa máy khi chơi một mình, vá thuyền |
 | Bấm E | Chơi mini game, nhặt, ném và đặt linh kiện, bấm máy dập, kéo cần cẩu, mở bàn chế tạo, mở thùng đồ. Bấm liên tục để thoát khi bị Kẻ Vồ đè hoặc bị móc xích |
 | 1, 2 hoặc lăn chuột | Đổi súng |
 | 3 | Đặt bẫy gai |
 | 4 | Đặt mìn |
 | Tab | Mở túi đồ |
-| 1 đến 9 | Trong mini game: nhập mã và nối dây |
+| 1 đến 9 | Trong mini game: nhập mã, nối dây, xoay ống, bấm theo đèn |
 | Enter, Space hoặc chuột trái | Sang câu trong cảnh truyện. Giữ Enter để bỏ qua |
 | Enter | Tắt câu thoại đang hiện trong trận |
 | G | Ném lựu đạn tới chỗ con trỏ |
@@ -92,8 +93,8 @@ Phòng nghỉ (không tính giờ) → thang máy → tầng chiến đấu → 
 |---|---|---|
 | 1. Kho hàng | Bật 3 cầu dao, rồi cầm cự 30 giây chờ thang máy | Một cầu dao ngẫu nhiên sẽ hú còi. Giữ lựu đạn cho lúc đó. Khi chờ thang máy, zombie tới từ hai phía |
 | 2. Dây chuyền | Lấy 3 linh kiện, ghép và hàn, nghiền Kẻ Bọc Giáp đỏ, nhặt thẻ | Xem phần Tầng 2 bên dưới |
-| 3. Phòng máy | Giữ máy phát điện qua 3 đợt | Máy quá tải thì van ở góc sáng lên: một người chạy tới giữ E, một người đi theo che. Từ 3 người, lần cuối có hai van cùng lúc. Máy không tự hồi: mỗi đợt nghỉ phải có một người ra sửa ngay |
-| 4. Tầng hầm | Tìm giấy ghi mã, mở cổng, nối dây và khởi động 2 trạm điện, diệt hết đàn | Quét đèn pin quanh phòng, giấy sẽ lóe sáng. Từ 2 người thì mã xé hai nửa, phải đọc cho nhau. Trạm chỉ chạy khi có người trong vòng sáng, zombie ùa ra 3 đợt từ 3 hướng. Trạm thứ hai gọi Kẻ Bọc Giáp, nên dọn sạch rồi hãy bật |
+| 3. Phòng máy | Giữ máy phát điện qua 3 đợt | Máy quá tải thì van ở góc sáng lên: một người chạy tới giữ E, một người đi theo che. Từ 3 người, lần cuối có hai van cùng lúc. Đợt cuối dài 80 giây, Kẻ Bọc Giáp ra ở cổng gần máy khi còn 50 giây (một mình: 34 giây). Máy không tự hồi: mỗi đợt nghỉ phải có một người ra sửa ngay |
+| 4. Tầng hầm | Tìm giấy ghi mã, mở cổng, nối dây và khởi động 2 trạm điện, diệt hết đàn | Quét đèn pin quanh phòng, giấy sẽ lóe sáng. Từ 2 người thì mã xé hai nửa, phải đọc cho nhau. Trạm chỉ chạy khi có người trong vòng sáng, zombie ùa ra 3 đợt từ 3 hướng. Vừa bắt đầu nối dây ở trạm thứ hai là Kẻ Bọc Giáp ra ngay, nên dọn sạch rồi hãy nối |
 | 5. Trạm biến áp | Hạ Boss | Xem phần Boss |
 
 - **Thang máy** chỉ chạy khi mọi người đều đứng vào, kể cả người đang mất kết nối. Nếu bạn đó không vào lại được nữa, host đóng phòng rồi **Chơi tiếp** từ file lưu với những người còn lại.
@@ -131,7 +132,7 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 | Vòng đỏ nhỏ sau lưng nó | Bạn bám lưng quá lâu, nó sắp đá hậu. Lùi ra khoảng 3 ô rồi bắn |
 | Nổi điên khi còn 40% máu | Giáp đã vỡ, bắn chỗ nào cũng trúng. Nó lao hai lần liền |
 
-Máu theo số người: 2200, 4200, 7000, 10500. Con ra cùng Boss ít máu hơn. Đạn tiếp tế rơi ra khi nó tới.
+Máu theo số người: 2200, 4200, 7000, 10500. Con ra cùng Boss đủ máu khi có từ 2 người, một mình thì còn 60%. Đạn tiếp tế rơi ra khi nó tới.
 
 ## Khu vực 2: Đầm Lầy Độc
 
@@ -141,7 +142,7 @@ Không còn thang máy: cả đội đứng trước **cửa lớn** thì cửa 
 
 ### Độc và lửa
 
-- **Thanh xanh lá dưới máu là độc.** Đứng trong khí độc hoặc nước độc thì thanh đầy dần, đầy thì mất máu, giáp không đỡ được. Ra chỗ thoáng thì độc tan. Medkit xóa hết độc.
+- **Thanh xanh lá dưới máu là độc.** Đứng trong khí độc khoảng 6 giây là đầy, rơi xuống hồ nước độc thì chỉ 3 giây. Đầy thì mất 6 máu mỗi giây và Áp lực tăng, giáp không đỡ được. Ra chỗ thoáng mất 10 giây mới hết. Medkit xóa hết độc, Áo chống độc giúp ngấm chậm hơn 40%.
 - Nghe tiếng xì và thấy vòng xanh lớn là khí sắp phun ở đó, có 2 giây để ra.
 - **Lửa** đốt sạch khí độc, làm chảy lớp nhầy và là cách duy nhất phá ổ. Lửa cũng làm bạn đau, bằng một nửa zombie.
 - Có ba nguồn lửa: bắn **thùng dầu đỏ**, ném **lựu đạn lửa**, dùng **súng phun lửa**.
@@ -150,21 +151,40 @@ Không còn thang máy: cả đội đứng trước **cửa lớn** thì cửa 
 
 | Phòng | Nhiệm vụ | Mẹo |
 |---|---|---|
-| 1. Trạm kiểm soát | Lấy 3 bình lọc ở ba nhà kho, lắp vào máy lọc khí, giữ máy 40 giây | Đợi đủ đội rồi hãy mở tủ. Bình tắc thì giữ E ở máy để gỡ, đang tắc thì đồng hồ đứng yên |
-| 2. Hồ nước độc | Mở 3 cổng đập, đưa thuyền qua hồ | Nước cạn thì quay bánh xe và bảo vệ thuyền. Nước lên thì đứng trên thuyền, bệ đá hoặc bờ. Không kịp thì chờ nước rút, bánh xe chỉ tuột lại một chút |
-| 3. Đầm lầy | Đốt 3 ổ, rồi hạ Kẻ Tái Sinh | Vác thùng dầu tới sát ổ là tự đặt xuống, lùi ra rồi bắn. Lửa tắt lâu thì vỏ ổ liền lại. Đi trên đất khô để tránh Kẻ Vùi Bùn |
-| 4. Trạm nghiên cứu | Mang đèn lọc khí đi tìm và sửa 3 trụ điện, hạ Kẻ Tái Sinh | Trụ còn sửa được có đèn vàng, tiếng rè và dây cáp phát sáng. Quanh trụ đã chạy thì hết khói |
+| 1. Trạm kiểm soát | Lấy 3 bình lọc ở ba nhà kho, lắp vào máy lọc khí, giữ máy 40 giây | Đợi đủ đội rồi hãy mở tủ. Máy nghẹt 3 lần, mỗi lần một mini game khác nhau, đang nghẹt thì đồng hồ đứng yên. Làm sai thì khói tràn lại, phải giữ thêm 5 giây |
+| 2. Hồ nước độc | Lên thuyền, qua 3 cổng, tới cuối hồ nối máy bơm rồi giữ 30 giây cho nước rút | Xem phần Phòng 2 |
+| 3. Đầm lầy | Đốt 3 ổ, rồi hạ Kẻ Tái Sinh | Vác thùng dầu tới sát ổ là tự đặt xuống, lùi ra rồi bắn. Phải có người đứng gần thì ổ mới cháy. Cháy được một phần ba thì ổ khép vỏ: bắn vỡ các mắt nhầy quanh nó rồi vỏ mở ra, lửa bùng lại. Vòng đỏ quanh ổ là rễ sắp quật |
+| 4. Trạm nghiên cứu | Mang đèn lọc khí đi tìm và sửa 3 trụ điện, hạ Kẻ Tái Sinh | Trụ còn sửa được có đèn vàng, tiếng rè và dây cáp phát sáng. Trụ 1 làm đèn lọc chập chờn. Trụ 2 bị rễ quấn, bắn hết túi bào tử rồi hãy sửa. **Trụ 1 sáng là Kẻ Tái Sinh bắt đầu rình trong khói:** nó lâu lâu mới đánh một đòn và chưa giết được. Đủ ba trụ thì nó đánh thật, hạ nó là xong phòng |
 
-Bốn sự cố có thể gặp khi mở tủ ở phòng 1. Mỗi ván ra ba loại khác nhau:
+### Phòng 2: Hồ nước độc
+
+1. Cả đội đứng lên thuyền thì thuyền chạy. Zombie bơi tới và trèo lên từ mọi phía: con nào đang bám mạn thuyền thì bắn cho rơi xuống, nó mất gần 1 giây mới trèo lên được.
+2. Tới cổng, một người nhảy sang bệ van để mở, những người còn lại giữ thuyền. Zombie trèo dồn dập khoảng 10 giây rồi thưa đi: rời thuyền vào lúc thưa.
+3. Cổng 1: giữ kim ở vùng xanh. Từ 3 người thì hai người phải giữ hai kim cùng lúc. Cổng 2: xoay ống. Cổng 3: nhớ và bấm lại thứ tự đèn.
+4. Cổng mở thì về thuyền ngay, thuyền chỉ chờ 14 giây.
+5. Cuối hồ: giữ E nối máy bơm, rồi giữ 30 giây. Trên thuyền không còn ai thì bơm đứng yên.
+
+Giữ E trên thuyền để vá. Thuyền hỏng hẳn là thua phòng.
+
+### Bốn sự cố ở phòng 1
+
+Mỗi ván ra ba loại khác nhau:
 
 | Sự cố | Cách qua |
 |---|---|
-| Vỡ ống khí | Đứng trong vòng sạch cạnh tủ 20 giây, bắn những con chui ra từ khói |
-| Sập cửa | Người ở ngoài giữ E ở tay quay cạnh cửa. Một mình thì cửa tự mở sau 12 giây |
-| Bình bị rò | Người cầm bình ngấm độc. Ném qua lại cho nhau, một mình thì đặt xuống nghỉ |
+| Vỡ ống khí | Đứng trong vòng sạch cạnh tủ 20 giây. Vòng nhỏ dần, khói ngoài vòng ngấm ngay |
+| Sập cửa | Zombie đông gấp đôi, đánh cả trong lẫn ngoài. Người ở ngoài bấm E đúng nhịp ở tay quay. Một mình thì cửa tự mở sau 12 giây |
+| Bình bị rò | Người cầm ngấm độc nhanh và để lại vệt khói sau lưng. Ném qua lại cho nhau, một mình thì đặt xuống nghỉ |
 | Rễ bào tử | Một người giữ E cắt rễ, người khác bắn túi. Còn túi thì cắt rất chậm |
 
-Từ 3 người, hai bánh xe ở hồ phải quay cùng lúc, và trụ quay tay cần hai người. Một mình mang đèn lọc khí thì vẫn bắn được.
+Trụ quay tay ở phòng 4 cần hai người khi đội có từ 3 người. Một mình mang đèn lọc khí thì vẫn bắn được.
+
+### Hai sự kiện có thể gặp
+
+Mỗi phòng nhiều nhất một sự kiện.
+
+- **Khói nuốt phòng** (phòng 1 và 3): báo trước 5 giây, rồi cả phòng ngập khói 20 giây. Chỉ còn một vòng sạch, zombie tới từ bốn phía.
+- **Nợ nhầy** (phòng 1 và 2): màn hình đếm số Kẻ Nhầy đã hạ. Đủ số thì một Kẻ Tái Sinh bọc nhầy tới, lớp nhầy chặn hết đạn, phải đốt mới bắn được. Tránh Kẻ Nhầy thì khỏi gặp nó.
 
 ### Zombie của đầm lầy
 
@@ -173,10 +193,19 @@ Từ 3 người, hai bánh xe ở hồ phải quay cùng lúc, và trụ quay ta
 | Kẻ Mang Bào Tử | Bụng phồng xanh. Chết thì thành đám khí 6 giây, nên bắn từ xa |
 | Kẻ Phun Độc | Đeo bình trên lưng, phun từ xa. Rời vòng xanh, ưu tiên bắn trước |
 | Kẻ Nhầy | Súng nào cũng chỉ còn 60% sát thương. Đốt một lần là chảy hết nhầy |
-| Kẻ Vùi Bùn | Chỉ thấy bọt sủi trong bùn. Bị kéo thì bấm E liên tục, đồng đội bắn nó |
+| **Kẻ Tru** | Đứng sau đàn và lùi khi bị áp sát. Nó tru thì zombie quanh nó nhanh và đánh đau hơn 25% trong 8 giây, có viền đỏ. Bắn trúng lúc nó đang tru là ngắt được |
+| **Kẻ Bọc Nhựa** | Đạn không giết được, chỉ đẩy lùi. Dụ nó tới cạnh thùng dầu rồi bắn thùng, hoặc dùng lửa: bén lửa là cháy tới chết. Không bắt buộc phải hạ |
+| Kẻ Vùi Bùn | Có nhiều hơn trước. Chỉ thấy bọt sủi trong bùn. Bị kéo thì bấm E liên tục, đồng đội bắn nó |
 | Kẻ Tái Sinh | Đốt cho chảy lớp nhầy rồi bắn, có 8 giây. Hết máu nó nằm xuống: đốt ngay, không thì nó đứng dậy |
 
-Ba chiêu của Kẻ Tái Sinh: vòng đỏ dưới chân bạn là nó sắp nhảy bổ tới, vòng đỏ quanh nó là quét tay, hình quạt là phun nhầy. Vệt đỏ bám theo hướng bạn chạy, nháy trắng thì lăn.
+| Chiêu của Kẻ Tái Sinh | Cách né |
+|---|---|
+| Vòng đỏ dưới chân bạn | Nó sắp nhảy bổ tới, chạy ra |
+| Vòng đỏ quanh nó | Quét tay, lùi ra |
+| Hình quạt | Phun nhầy, đi ngang ra khỏi quạt |
+| Vệt đỏ bám theo bạn | **Kéo** người đứng xa lại gần. Nháy trắng thì lăn |
+| Ba vòng đỏ nhỏ liên tiếp dưới chân | **Rễ đâm** người đứng xa nhất, chạy liên tục đừng dừng |
+| Nhảy từ rất xa, vòng đỏ lớn | **Bật nhảy** tới chỗ đông người, đứng tản ra |
 
 ### Đồ mới
 
@@ -200,7 +229,7 @@ Dầu đặc và Chất nhầy thay cho Hóa chất.
 
 Bản vẽ súng phun lửa nằm ở két phòng 1, hoặc mua bằng 60 RP. Lựu đạn mua ở xưởng cũng là lựu đạn lửa.
 
-Bản 1.2.2 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản sau. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
+Bản 1.3 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản 1.4. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
 
 ## Boss The Furnace Warden
 
@@ -219,10 +248,14 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 | Nhảy bổ vào người đứng xa nhất | 1, 2, 3 | Thấy vòng đỏ dưới chân thì chạy ra. Chơi một mình thì giai đoạn 2 không có |
 | Sóng xung kích | 2, 3 | Lăn xuyên qua vòng sóng, hoặc nấp sau khiên của Fort |
 | Lao bám hướng | 2, 3 | Dải đỏ bám theo hướng bạn chạy. Chờ nháy trắng rồi mới đổi hướng hoặc lăn. Giai đoạn 1 nó vẫn lao thẳng để bạn dụ vào cột |
+| **Phun than** vào người đứng xa, cả khi đang dí người khác | 1, 2, 3 | Các vòng đỏ nhỏ dưới chân, đi tiếp đừng đứng yên |
+| **Mưa than hồng**, từ 2 người | 1, 2, 3 | Mỗi người có một vùng đỏ bám theo. Tản ra để vùng của người này không đè lên người kia, vòng đứng lại thì chạy khỏi. Giai đoạn 3 vùng cháy ở lại vài giây |
 | Ba cú đập liền, cú cuối rộng | 3 | Lùi ra, rồi bắn lúc nó mệt 2 giây |
 | Vệt lửa sau cú lao | 3 | Đứng sát mép sân để lửa không cắt ngang giữa sân |
 
- Đồng đội gục ngay dưới chân Boss thì kéo Boss đi chỗ khác rồi hãy cứu.
+Từ 2 người, Boss không dí một người quá 12 giây rồi đổi sang người lâu chưa bị đánh.
+
+Đồng đội gục ngay dưới chân Boss thì kéo Boss đi chỗ khác rồi hãy cứu.
 
 ## Mini game
 
@@ -233,16 +266,30 @@ Súng và lựu đạn không phá được giáp. Boss có 3 giai đoạn:
 | Ghép linh kiện | Bàn máy ở tầng 2 | Bấm E khi mấu trùng khe xanh rồi giữ E để hàn, 3 lượt |
 | Nhập mã | Cổng tầng hầm | Mã 4 số hiện ở màn hình phòng góc dưới bên trái |
 | Nối dây | 2 trạm điện tầng hầm | Bấm số của đầu dây cùng màu, cùng hình |
+| Giữ nhịp | Tay quay cửa sập, phòng 1 khu vực 2 | Bấm E mỗi khi vạch đi qua ô xanh. Sai nhịp thì cửa tuột lại |
+| Xoay ống | Máy lọc khí, cổng 2 của hồ | Bấm số 1 tới 6 để xoay từng đoạn ống cho nước chảy thông từ đầu tới cuối |
+| Nhớ đèn | Cổng 3 của hồ | Xem đèn nháy, rồi bấm số 1 tới 4 đúng thứ tự đó |
 
 Trận đấu không dừng lại khi chơi mini game. Di chuyển để thoát.
 
 Khi gạt cầu dao, hàn, vặn van hay nối dây, zombie sẽ chui lên gần đó hai lần để quấy nhiễu. Mũi tên vàng quanh nhân vật chỉ hướng trước 1 giây. Cứ bỏ tay ra bắn: tiến độ hàn, vặn van và cầu dao còn nguyên.
 
-## Áp lực từ MC
+## Hai thanh Áp lực và Tự tin
 
-Cứ 40 giây mà cả đội gần như không mất máu thì Mister V thả thêm khoảng 12% zombie, tối đa 2 mức mỗi tầng. Đã tăng thì giữ tới hết tầng. Mỗi mức thưởng thêm 9 TF khi xong tầng.
+**Áp lực** là của riêng bạn, nằm trong khung máu.
 
-Các đàn lớn (còi hú, lấy linh kiện, hàn...) nối nhau chứ không đè lên nhau: đang quá đông thì đàn sau phải chờ. Dọn xong một đàn lớn thì được nghỉ khoảng 7 giây, tranh thủ hồi máu và làm nhiệm vụ. Ô "Áp lực" ở góc trái trên cho biết đang ở mức mấy.
+- Tăng khi mất máu, bị vây từ 8 con, đồng đội gục, bị đè hoặc móc xích, đang chảy máu, độc đầy, quái lớn gầm ở gần.
+- Giảm khi 5 giây không trúng đòn (đứng gần đồng đội thì nhanh gấp rưỡi), dùng Medkit, cứu đồng đội, đứng sau khiên của Fort, hạ tinh anh hoặc xong một việc.
+- Từ 60, **Lo lắng**: đạn tản thêm 40%. Từ 85, **Hoảng loạn**: đạn tản gần gấp đôi, nạp đạn chậm 15%, mép màn hình tối. Không bao giờ làm bạn chạy chậm. Đầy 4 giây thì tự tụt về 60.
+
+**Tự tin** là của cả đội, ở góc trái trên.
+
+- Tăng khi không ai mất máu, hạ liên tiếp nhiều con, dọn đàn lớn nhanh, làm mini game đúng ngay lần đầu. Giảm khi mất máu, có người gục, làm sai mini game, máy hoặc thuyền bị phá.
+- Đầy thì khán giả chê, Mister V thả quái: lần 1 là một đàn, lần 2 có quái đặc biệt, lần 3 là một tinh anh nửa máu. Tối đa 3 lần mỗi tầng. Qua được thì thưởng 8, 12, 18 TF và một thùng tiếp tế.
+- Ở tầng Boss không thả quái, mà Boss ra đòn dày hơn trong 20 giây.
+- Không thả thêm khi có người đang gục hoặc cả đội đang quá căng.
+
+Các đàn lớn (còi hú, lấy linh kiện, hàn...) nối nhau chứ không đè lên nhau: đang quá đông thì đàn sau phải chờ. Dọn xong một đàn lớn thì được nghỉ khoảng 7 giây, tranh thủ hồi máu và làm nhiệm vụ.
 
 ## Súng
 
@@ -256,6 +303,21 @@ Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn,
 | Súng ngắm | 5 / 15 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ Bọc Giáp, lõi Boss |
 
 Hộp đạn trên sàn cho đủ khẩu đang cầm và 60% cho khẩu còn lại, nên hãy cầm khẩu đang thiếu khi nhặt. Qua tầng được bù đạn tới 60%.
+
+### Bắn cho trúng
+
+- Trong khoảng 3 thân người thì đạn chụm như trước. Xa hơn thì tản dần, tới tầm xa nhất tản gấp 2,5 lần. Tâm ngắm nở ra đúng bằng độ tản.
+- Đứng yên thì chụm hơn, vừa chạy vừa bắn thì tản hơn. Bắn từng loạt ngắn ở tầm xa. Súng ngắm chỉ chính xác khi đứng yên.
+
+### Phụ kiện súng
+
+Mở bản vẽ một lần (trong két hoặc bằng RP) là giữ mãi. Mỗi ván lắp bằng nguyên liệu ở xưởng, thẻ **Phụ kiện**. Lắp cho đúng khẩu đó, hết khu vực thì mất cùng súng.
+
+| Phụ kiện | Tác dụng | Giá lắp |
+|---|---|---|
+| Băng đạn lớn | Súng trường 45 viên, Tiểu liên 50, Shotgun 8. Thêm 25% đạn dự trữ. Súng ngắm không có | 25 PC, 8 sắt vụn, 2 linh kiện |
+| Tay cầm | Bớt 30% độ tản khi bắn liên thanh | 15 PC, 5 sắt vụn |
+| Báng súng | Bớt 30% độ tản khi bắn xa, bớt một nửa ảnh hưởng của Áp lực | 25 PC, 8 sắt vụn, 3 linh kiện |
 
 ## Nguyên liệu, túi đồ và trọng lượng
 
@@ -304,18 +366,25 @@ Tiến trình chơi một mình và chơi nhóm **tách riêng**. Tạo phòng l
 
 ### Bản vẽ
 
-Có sẵn: súng trường, đạn, bẫy gai, balo cấp 1, lựu đạn lửa, áo chống độc. Tám thứ còn lại cần bản vẽ:
+Có sẵn: súng trường, đạn, bẫy gai, balo cấp 1, lựu đạn lửa, áo chống độc. Mười ba thứ còn lại cần bản vẽ:
 
-| Bản vẽ | Ở két | Hoặc mua bằng RP |
+| Bản vẽ | Két ở tầng | Hoặc mua bằng RP |
 |---|---|---|
-| Tiểu liên | Tầng 1 | 60 |
-| Mìn | Tầng 1, sau Tiểu liên | 35 |
-| Shotgun | Tầng 2 | 60 |
-| Balo cấp 2 | Tầng 2 hoặc 4 | 40 |
-| Súng ngắm | Tầng 3 | 70 |
-| Giáp nặng | Tầng 3, sau Súng ngắm | 55 |
-| Balo cấp 3 | Tầng 4 | 70 |
-| Súng phun lửa và nhiên liệu | Phòng 1, khu vực 2 | 60 |
+| Shotgun | Tầng 2; Phòng 1, khu vực 2 | 60 |
+| Tiểu liên | Tầng 1; Phòng 1, khu vực 2 | 60 |
+| Súng ngắm | Tầng 3; Phòng 2, khu vực 2 | 70 |
+| Mìn | Tầng 1; Phòng 2, khu vực 2 | 35 |
+| Giáp nặng | Tầng 3; Phòng 3, khu vực 2 | 55 |
+| Balo cấp 2 | Tầng 2; Phòng 3, khu vực 2 | 40 |
+| Balo cấp 3 | Tầng 4; Phòng 4, khu vực 2 | 70 |
+| Súng phun lửa | Phòng 1, khu vực 2 | 60 |
+| Băng đạn Súng trường 45 viên | Tầng 2; Phòng 3, khu vực 2 | 45 |
+| Ống đạn Shotgun 8 viên | Tầng 4; Phòng 2, khu vực 2 | 40 |
+| Băng đạn Tiểu liên 50 viên | Tầng 4; Phòng 4, khu vực 2 | 40 |
+| Tay cầm | Tầng 1; Phòng 4, khu vực 2 | 35 |
+| Báng súng | Tầng 3; Phòng 4, khu vực 2 | 50 |
+
+Một két giữ nhiều bản vẽ thì cho lần lượt, mỗi lần mở một tờ còn thiếu.
 
 - **Lần đầu chơi**, mở trang Nghiên cứu (phím B) để cả đội chọn miễn phí một trong ba khẩu súng.
 - **Két khóa** có ở tầng 1 tới 4, ánh sáng xanh, tới gần thì có mũi tên chỉ. Đứng yên giữ E khoảng 4 giây. Tiếng khoan kéo zombie tới hai nhịp. Bỏ dở thì tiến độ còn nguyên. Xong tầng rồi vẫn mở được cho tới khi thang máy chạy, lúc đó có mũi tên chỉ tới két.
@@ -380,6 +449,7 @@ Game tự lưu trên máy host khi xong tầng và khi bước vào phòng ngh�
 | Tha đồ | 2 | Ôm bảng mạch chạy trốn, không đánh lại. Chặn hai đầu mà bắn |
 | Nhả tơ | 2 | Trúng tơ thì đi chậm và không lăn được 3 giây. Bắn nó trước khi đàn tới |
 | Mặc giáp vụn | 1 | Mỗi viên đạn bị trừ 8 sát thương, riêng Shotgun chỉ trừ 4. Dùng súng ngắm, Shotgun ở tầm gần, súng trường, lựu đạn. Tiểu liên rất yếu trước nó |
+| **Kẻ Xé Thịt** | 2 | Cắn trúng thì chảy máu: mất 2 máu mỗi giây trong 10 giây. Đứng yên giữ E 1,5 giây để băng, đồng đội băng giúp thì nhanh gấp đôi, Medkit cũng cầm máu |
 | Bọc giáp | 2 | Vòng cung sáng dưới chân là mặt giáp. Bắn vào phía vạch đỏ, nhất là lúc nó choáng sau cú lao |
 
 ## Độ khó
@@ -413,6 +483,8 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `scripts/game.gd` | Điều khiển và hiển thị trên từng máy |
 | `scripts/arena.gd` | Bản đồ từng tầng, va chạm, tìm đường |
 | `scripts/mini.gd` | Các mini game |
+| `scripts/nerve.gd` | Thanh Áp lực và Tự tin |
+| `scripts/gore.gd` | Xác văng, nổ đầu, rơi tay chân, chỉ là hình |
 | `scripts/mission.gd` | Nhiệm vụ tầng 1 tới 4 |
 | `scripts/elite.gd` | Luật của Kẻ Bọc Giáp |
 | `scripts/hazard.gd`, `marsh.gd`, `reviver.gd` | Khu vực 2: độc và lửa, nhiệm vụ bốn phòng, Kẻ Tái Sinh |

@@ -30,6 +30,7 @@ var _kbs := 0.0
 var _kb_t := 0.0
 var _mood := ColorRect.new()  # tối góc, nhiễu hạt, máu ở mép màn hình
 var _low := 0.0
+var _dread := 0.0
 var _dim := ColorRect.new()  # màn hình tối đi khi thang máy chạy
 var _fade := 1.0
 var talk := Talk.new()
@@ -128,7 +129,10 @@ func _lens(dt: float) -> void:
 	m.set_shader_parameter("hit", pain)
 	m.set_shader_parameter("beat", Sfx.beat)
 	m.set_shader_parameter("tox", clampf(maxf(sick * 0.7, (0.25 if me and me.sick else 0.0) + (me.tox * 0.55 if me else 0.0)), 0.0, 1.0) if game.swamp else 0.0)
-	Sfx.danger = _low
+	var f := game.fear() if me and me.state == Sim.NORMAL else 0
+	_dread = move_toward(_dread, [0.0, 0.4, 1.0][f], dt * 1.2)
+	m.set_shader_parameter("dread", _dread)
+	Sfx.danger = maxf(_low, _dread * 0.8)
 	_mood.visible = DisplayServer.get_name() != "headless"
 
 func zoom() -> float:
@@ -198,16 +202,31 @@ func _draw_hud() -> void:
 	_bar(Rect2(o + Vector2(102, 33), Vector2(272, 18)), me.hp / float(me.max_hp), Color("c8302c") if me.hp > me.max_hp * 0.35 or fmod(Time.get_ticks_msec() / 1000.0, 0.6) < 0.3 else Color("ff6a4a"))
 	if mine[1] > 0:
 		_c.draw_rect(Rect2(o + Vector2(102, 33), Vector2(272.0 * mine[1] / (Tuning.VEST_HEAVY if mine[3] else Tuning.VEST_MAX), 5)), Color("b4bccb") if mine[3] else Color("7fa3c0"))
-	_bar(Rect2(o + Vector2(102, 59), Vector2(272, 8)), game.stamina / game.max_stamina(), Color("4f93cc") if game.stamina >= Tuning.DODGE_COST else Color("3a5266"))
-	if game.swamp:
-		var full := me.tox >= 0.99
-		_bar(Rect2(o + Vector2(102, 75), Vector2(272, 8)), me.tox, Color("d8ff6a") if full and fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2 else Swamp.TOXIC)
-		if me.tox > 0.3 or me.sick:
-			_txt(Vector2(o.x + 100, o.y - 8), "NHIỄM ĐỘC, ĐANG MẤT MÁU" if full else "Nhiễm độc %d%%" % int(me.tox * 100), 17, UI.RED if full else Swamp.TOXIC)
+	_bar(Rect2(o + Vector2(102, 57), Vector2(272, 7)), game.stamina / game.max_stamina(), Color("4f93cc") if game.stamina >= Tuning.DODGE_COST else Color("3a5266"))
+	var fear := game.fear()
+	var blink := fmod(Time.get_ticks_msec() / 1000.0, 0.4) < 0.2
+	var sb := Rect2(o + Vector2(102, 69), Vector2(272, 7))
+	_bar(sb, me.stress / 100.0, Color("ffffff") if fear == 2 and blink else [Color("8a7f9e"), Color("d08a3a"), Color("d8402e")][fear])
+	for k: float in Tuning.STRESS_AT:
+		_c.draw_rect(Rect2(sb.position.x + sb.size.x * k / 100.0, sb.position.y, 2, sb.size.y), Color("0d1015"))
+	var ill: Array = []   # những gì đang hành người chơi, viết phía trên khung
 	if me.marks & Skills.M_CORE:
 		_c.draw_texture_rect_region(_items, Rect2(o + Vector2(0, -40), Vector2(36, 36)), Rect2(32, 0, 16, 16))
-		if not (me.tox > 0.3 or me.sick):
-			_txt(o + Vector2(42, -14), "Phoenix Core", 18, UI.HOT)
+	if me.gash:
+		ill.append(["CHẢY MÁU, giữ %s để băng" % Settings.key_name("use"), UI.RED if blink else Color("ff8a6a")])
+	if game.swamp:
+		var full := me.tox >= 0.99
+		_bar(Rect2(o + Vector2(102, 81), Vector2(272, 7)), me.tox, Color("d8ff6a") if full and blink else Swamp.TOXIC)
+		if me.tox > 0.3 or me.sick:
+			ill.append(["NHIỄM ĐỘC, ĐANG MẤT MÁU" if full else "Nhiễm độc %d%%" % int(me.tox * 100), UI.RED if full else Swamp.TOXIC])
+	if fear > 0:
+		ill.append([["Lo lắng: bắn tản", "HOẢNG LOẠN: bắn tản, nạp chậm"][fear - 1], [Color("f0a84a"), UI.RED][fear - 1]])
+	if ill.is_empty() and me.marks & Skills.M_CORE:
+		ill.append(["Phoenix Core", UI.HOT])
+	var sx := o.x + (42.0 if me.marks & Skills.M_CORE else 4.0)
+	for x: Array in ill:
+		_txt(Vector2(sx, o.y - 10), x[0], 17, x[1])
+		sx += _font.get_string_size(x[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 18.0
 	# Dãy ô: Medkit, kỹ năng, lựu đạn, bẫy
 	var q := Vector2(o.x + 398, o.y + 34)
 	_slot(q, _items, Rect2(16, 0, 16, 16), Settings.key_name("heal"), "%d" % me.medkits, me.medkits > 0, UI.GREEN.darkened(0.3) if me.medkits > 0 and me.hp < me.max_hp else UI.LINE)
@@ -220,12 +239,16 @@ func _draw_hud() -> void:
 	_good(7, Vector2(s.x - 112, 12), 24)
 	_txt(Vector2(s.x - 84, 31), "%d TF" % game.bank.tf, 19, Color("6fb7e8"))
 	_txt(Vector2(20, 20), "v" + Door.version(), 14, UI.DIM)
-	if game.phase == Sim.PLAY:  # MC đã tăng áp lực tới đâu
-		_txt(Vector2(98, 20), "Áp lực", 14, UI.HOT if game.hype > 0 else UI.DIM)
-		for i in Tuning.HYPE_MAX:
-			var r := Rect2(150 + i * 16, 9, 12, 11)
+	if game.phase == Sim.PLAY:  # thanh Tự tin: đầy thì khán giả đòi thêm quái
+		var full := game.pride >= 95 or game.on_show
+		_txt(Vector2(98, 20), "KHÁN GIẢ ĐÒI MÁU" if game.on_show else "Tự tin", 14, UI.RED if game.on_show else UI.HOT if full else UI.DIM)
+		var from := 236.0 if game.on_show else 146.0
+		_bar(Rect2(from, 10, 120, 9), game.pride / 100.0, Color("ffcf4a") if not full or fmod(Time.get_ticks_msec() / 1000.0, 0.5) < 0.25 else UI.RED)
+		for i in Tuning.SHOW_MAX:
+			var r := Rect2(from + 130 + i * 14, 9, 10, 10)
 			_c.draw_rect(r, UI.RED if i < game.hype else Color("20262e"))
 			_c.draw_rect(r, UI.LINE, false, 1.0)
+		_cross(me)
 		for x: Array in game.nags:
 			var body: Vector2 = game.get_global_transform_with_canvas() * (game.pos + Vector2(0, -18)) / _c.scale
 			var way: Vector2 = (x[0] - game.pos).normalized()
@@ -293,6 +316,9 @@ func _draw_hud() -> void:
 			_pointer(d.position, s, Color("7be0ff"), "Két")
 		elif d.frame in [Sim.D_PRINT, Sim.D_SAMPLE]:
 			_pointer(d.position, s, Color("d79bff"), "Bản vẽ" if d.frame == Sim.D_PRINT else "Mẫu vật")
+	if game.swamp and game.swamp.debt.size() == 2 and game.phase == Sim.PLAY and game.swamp.debt[0] > 0:
+		var d: Array = game.swamp.debt
+		_txt(Vector2(0, 148), "Nợ nhầy %d/%d: hạ đủ thì con mẹ tới đòi" % d, 17, UI.RED if d[1] - d[0] <= 2 else Swamp.TOXIC, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_txt(Vector2(0, 36), head.to_upper(), 28, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	_txt(Vector2(0, 62), line, 19, UI.GREEN if ready else UI.HOT if defend or (game.boss and game.boss.open) else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, s.x)
 	# Trái trên: đồng đội
@@ -316,13 +342,17 @@ func _draw_hud() -> void:
 			_bar(Rect2(72, ty + 10, 120, 8), t.hp / float(t.max_hp), Color("c8302c") if t.hp > t.max_hp * 0.35 else Color("ff6a4a"))
 			_c.draw_texture_rect_region(_items, Rect2(200, ty + 3, 18, 18), Rect2(16, 0, 16, 16))
 			_txt(Vector2(221, ty + 20), "%d" % t.medkits, 17, UI.DIM)
+			if t.stress > 5.0:
+				_c.draw_rect(Rect2(72, ty + 22, 120.0 * t.stress / 100.0, 3), Color("d8402e") if t.stress >= Tuning.STRESS_AT[1] else Color("d08a3a") if t.stress >= Tuning.STRESS_AT[0] else Color("8a7f9e"))
+			if t.gash:
+				_txt(Vector2(262, ty + 20), "Chảy máu", 15, UI.RED)
 			if t.marks & Skills.M_CORE:
 				_c.draw_texture_rect_region(_items, Rect2(238, ty + 1, 21, 21), Rect2(32, 0, 16, 16))
 		ty += 52
 		if t.on and t.state != Sim.OUT:
 			_arrow(t, s)
 	# Phải trên: tin tức
-	var fy := 58.0
+	var fy := 84.0
 	for f: Array in _feed:
 		_txt(Vector2(s.x - 460, fy), f[0], 17, Color(f[1], clampf(f[2], 0, 1)), HORIZONTAL_ALIGNMENT_RIGHT, 432)
 		fy += 25
@@ -408,24 +438,40 @@ func _arms(s: Vector2) -> void:
 	var o := Vector2(s.x - w - 18, s.y - 112)
 	_frame(Rect2(o, Vector2(w, 96)))
 	if wide and g >= 0:
-		_c.draw_texture_rect_region(_guns, Rect2(o + Vector2(14, 14), Vector2(168, 56)), Rect2(g * 30, 0, 30, 10))
+		_c.draw_texture_rect_region(_guns, Rect2(o + Vector2(14, 14), Vector2(168, 56)), Rect2(g * 30, game.my_bag().fit[g] * 10, 30, 10))
 		_txt(o + Vector2(16, 87), "%s. %s" % [Settings.key_name("gun%d" % (game.gi + 1)), Tuning.GUNS[g]], 17, UI.DIM)
 	if game.reload_t > 0.0:
 		_txt(o + Vector2(0, 42), "Nạp đạn", 22, UI.HOT, HORIZONTAL_ALIGNMENT_RIGHT, w - 18)
-		_bar(Rect2(o + Vector2(w - 136, 56), Vector2(118, 8)), 1.0 - game.reload_t / Tuning.G_RELOAD[game.guns[game.gi]], UI.HOT)
+		_bar(Rect2(o + Vector2(w - 136, 56), Vector2(118, 8)), 1.0 - game.reload_t / (Tuning.G_RELOAD[game.guns[game.gi]] * game.slack()), UI.HOT)
 	else:
-		_txt(o + Vector2(0, 56), "%d" % game.mag, 54, UI.TEXT if game.mag > Tuning.G_MAG[game.guns[game.gi]] * 0.27 else UI.RED, HORIZONTAL_ALIGNMENT_RIGHT, w - 18)
+		_txt(o + Vector2(0, 56), "%d" % game.mag, 54, UI.TEXT if game.mag > game.full() * 0.27 else UI.RED, HORIZONTAL_ALIGNMENT_RIGHT, w - 18)
 		_txt(o + Vector2(0, 84), "/ %d" % game.reserve, 22, UI.DIM if game.reserve > 0 else UI.RED, HORIZONTAL_ALIGNMENT_RIGHT, w - 18)
 	var h: int = game.guns[1 - game.gi]   # khẩu còn lại
 	if h >= 0:
 		var p := Vector2(s.x - 142, o.y - 42)
 		_frame(Rect2(p, Vector2(124, 36)))
-		_c.draw_texture_rect_region(_guns, Rect2(p + Vector2(28, 3), Vector2(90, 30)), Rect2(h * 30, 0, 30, 10), Color(0.6, 0.6, 0.65))
+		_c.draw_texture_rect_region(_guns, Rect2(p + Vector2(28, 3), Vector2(90, 30)), Rect2(h * 30, game.my_bag().fit[h] * 10, 30, 10), Color(0.6, 0.6, 0.65))
 		_txt(p + Vector2(8, 24), Settings.key_name("gun%d" % (2 - game.gi)), 17, UI.DIM)
 	var b := game.burden()
 	if b > 0:
 		_c.draw_texture_rect_region(_bagi, Rect2(o.x - 40, o.y + 60, 30, 30), Rect2(13 * 16, 0, 16, 16))
 		_txt(Vector2(o.x - 130, o.y + 50), ["", "Hơi nặng", "Nặng", "QUÁ TẢI"][b], 17, [UI.DIM, Color("f0c04a"), UI.HOT, UI.RED][b], HORIZONTAL_ALIGNMENT_RIGHT, 122)
+
+## Bốn vạch quanh tâm ngắm nở ra theo độ tản của phát bắn tiếp theo.
+func _cross(me: Actor) -> void:
+	if me.state != Sim.NORMAL or shop or menu_open or game.puzzle or me.marks & Skills.M_CARRY and not game.free_hands() or game.guns[game.gi] < 0:
+		return
+	var to := game.get_viewport().get_mouse_position() / _c.scale
+	var gun: Vector2 = game.get_global_transform_with_canvas() * (game.pos + Fx.UP) / _c.scale
+	if game.bot:
+		to = gun + Vector2.from_angle(game.aim) * 260.0
+	if game.fear() == 2:
+		to += Vector2(randf_range(-3, 3), randf_range(-3, 3))
+	var gap := clampf(tan(game.spread()) * gun.distance_to(to), 5.0, 90.0) + 7.0
+	var c: Color = [Color(1, 0.96, 0.8, 0.75), Color(1, 0.75, 0.4, 0.8), Color(1, 0.4, 0.3, 0.9)][game.fear()]
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_c.draw_line(to + d * gap, to + d * (gap + 8.0), Color(0, 0, 0, 0.6), 4.0)
+		_c.draw_line(to + d * gap, to + d * (gap + 8.0), c, 2.0)
 
 func _good(i: int, at: Vector2, size: float, a := 1.0) -> void:
 	_c.draw_texture_rect_region(_goods, Rect2(at, Vector2(size, size)), Rect2(i * 16, 0, 16, 16), Color(1, 1, 1, a))
@@ -439,7 +485,7 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		t = "BẤM %s LIÊN TỤC ĐỂ THOÁT!" % Settings.key_name("use")
 		c = UI.RED
 	elif game.hooked >= 0 and me.state == Sim.NORMAL:
-		t = "BỊ MÓC XÍCH! BẤM %s LIÊN TỤC" % Settings.key_name("use")
+		t = ("BỊ RỄ KÉO! BẤM %s LIÊN TỤC" if game.swamp else "BỊ MÓC XÍCH! BẤM %s LIÊN TỤC") % Settings.key_name("use")
 		c = UI.RED
 	elif me.state == Sim.DOWNED:
 		if alone:
@@ -456,7 +502,12 @@ func _prompts(me: Actor, s: Vector2) -> void:
 		c = UI.GREEN
 	else:
 		var h := game._helping()
-		if (me.hp <= me.max_hp * 0.4 or me.tox > 0.85) and me.medkits > 0 and h == null and game.use_target() in ["", "wait", "shop", "putdown"]:
+		var hurt := game.bleeder()
+		if hurt and h == null and game.use_target() == "bandage":
+			t = "%s và đứng yên để băng %s" % [_use_text(), "vết thương" if hurt.me else "cho " + hurt.who]
+			prog = hurt.prog
+			c = UI.RED
+		elif (me.hp <= me.max_hp * 0.4 or me.tox > 0.85) and me.medkits > 0 and h == null and game.use_target() in ["", "wait", "shop", "putdown"]:
 			t = ("%s %s để dùng Medkit giải độc và hồi máu" if me.tox > 0.85 else "%s %s để dùng Medkit hồi máu") % ["Bấm" if Settings.v.use_toggle else "Giữ", Settings.key_name("heal")]
 			c = UI.GREEN
 		elif h:
@@ -741,11 +792,17 @@ func _puzzle(m: Mini, s: Vector2) -> void:
 	var key := Settings.key_name("use")
 	var needle := m.kind == Mini.NEEDLE
 	var o := Vector2(s.x * 0.5 - 210, s.y * 0.5 + 92)
-	var tall: float = {Mini.FIT: 168.0, Mini.CODE: 128.0, Mini.WIRES: 72.0 + m.order.size() * 24.0}.get(m.kind, 112.0)
+	var tall: float = {Mini.FIT: 168.0, Mini.CODE: 128.0, Mini.WIRES: 72.0 + m.order.size() * 24.0, Mini.PIPES: 196.0, Mini.SEQ: 150.0, Mini.CRANK: 168.0}.get(m.kind, 112.0)
 	o.y -= tall - 112.0 - 10.0
 	_frame(Rect2(o, Vector2(420, tall)), UI.GREEN if m.flash > 0.0 else UI.RED if m.flash < 0.0 else UI.LINE, Color(UI.BG, 0.95))
 	if m.kind == Mini.FIT:
 		return _fit_panel(m, o, key)
+	if m.kind == Mini.PIPES:
+		return _pipe_panel(m, o)
+	if m.kind == Mini.SEQ:
+		return _lamp_panel(m, o)
+	if m.kind == Mini.CRANK:
+		return _crank_panel(m, o, key)
 	if m.kind != Mini.NEEDLE and m.kind != Mini.PRESS:
 		return _keys_panel(m, o)
 	var t := "Canh kim: bấm %s khi kim ở vạch xanh (%d/%d)" % [key, m.hits(), m.need()] if needle else "Giữ áp suất: giữ và nhả %s để kim ở vùng xanh" % key
@@ -763,10 +820,74 @@ func _puzzle(m: Mini, s: Vector2) -> void:
 	_c.draw_rect(Rect2(nx - 2, bar.position.y - 6, 5, 36), Color("fff3c0"))
 	if needle:
 		_txt(o + Vector2(0, 100), "Trượt!" if m.flash < 0.0 else "Trúng!" if m.flash > 0.0 else "Di chuyển để thoát", 15, UI.RED if m.flash < 0.0 else UI.GREEN if m.flash > 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	elif m.target == "unclog":
+		_bar(Rect2(o + Vector2(20, 86), Vector2(380, 8)), m.good / Tuning.CLOG_PRESS, UI.GREEN)
+		_txt(o + Vector2(0, 110), "Để kim chạm đầu nào cũng là sai", 14, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	elif m.target == "wheel":
+		for k in 2:   # kim của mình và của người bên kia
+			_bar(Rect2(o + Vector2(20 + k * 194, 86), Vector2(186, 8)), game.aux[4 + k] / 255.0, Color("ffcf5a"))
+		_txt(o + Vector2(0, 110), "Van đang quay" if game.aux[0] & 192 == 192 or game.online() < Tuning.WHEEL_BOTH and m.inside() else "Chờ người ở van bên kia vào vùng xanh" if m.inside() else "Đưa kim vào vùng xanh", 14, UI.GREEN if m.inside() else UI.RED, HORIZONTAL_ALIGNMENT_CENTER, 420)
 	else:
 		_bar(Rect2(o + Vector2(20, 86), Vector2(200, 8)), m.good / Tuning.PRESS_GOAL, UI.GREEN)
 		_txt(o + Vector2(232, 97), "Máy %d%%" % int(game.gen.frac * 100), 16, Color("6ff2d0"))
 		_txt(o + Vector2(310, 97), "Đang sửa" if m.inside() else "Ngừng sửa", 15, UI.GREEN if m.inside() else UI.RED)
+
+## Xoay ống: phím 1 tới 6 xoay từng khúc, nước tô xanh tới chỗ còn thông.
+func _pipe_panel(m: Mini, o: Vector2) -> void:
+	_txt(o + Vector2(0, 26), "Xoay ống cho nước chảy thông: bấm số trên ống", 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	var z := 58.0
+	var g := o + Vector2(210 - z * 1.5, 40)
+	var way: Array = Mini.ROUTES[m.route][0]
+	var far := m.flowing()
+	_c.draw_rect(Rect2(g - Vector2(26, 0), Vector2(26, z)).grow_individual(0, -20, 0, -20), Color("4fb0d8"))
+	var last: int = way[-1]
+	var gate := g + Vector2(last % 3, last / 3) * z
+	var done := far == way.size()
+	_c.draw_rect(Rect2(gate + (Vector2(z, 20) if Mini.ROUTES[m.route][1] == 0 else Vector2(-26, 20)), Vector2(26, 18)), Color("4fb0d8") if done else Color("39424c"))
+	for c in 6:
+		var p := g + Vector2(c % 3, c / 3) * z
+		_c.draw_rect(Rect2(p, Vector2(z, z)).grow(-1.5), Color("171c24"))
+		_c.draw_rect(Rect2(p, Vector2(z, z)).grow(-1.5), UI.LINE, false, 1.0)
+		var wet: bool = c in way and way.find(c) < far
+		var mid := p + Vector2(z, z) * 0.5
+		for d: int in Mini.open(m.tiles[c][0], m.tiles[c][1]):
+			var e := mid + Vector2(Mini.SIDE[d]) * (z * 0.5 - 1.5)
+			_c.draw_line(mid, e, Color("0a0d12"), 22.0)
+			_c.draw_line(mid, e, Color("8a949e"), 17.0)
+			_c.draw_line(mid, e, Color("4fb0d8") if wet else Color("2a313a"), 9.0)
+		_c.draw_circle(mid, 8.5, Color("8a949e"))
+		_c.draw_circle(mid, 4.5, Color("4fb0d8") if wet else Color("2a313a"))
+		_txt(p + Vector2(5, 17), str(c + 1), 16, UI.HOT)
+	_bar(Rect2(o + Vector2(20, 176), Vector2(380, 7)), m.left / (Tuning.PIPE_TIME * (1.4 if game.online() == 1 else 1.0)), UI.HOT if m.left > 4.0 else UI.RED)
+
+## Nhớ thứ tự đèn: xem mẫu rồi bấm lại bằng phím 1 tới 4.
+func _lamp_panel(m: Mini, o: Vector2) -> void:
+	var see := m.show < m.lamps.size()
+	_txt(o + Vector2(0, 26), "Nhớ thứ tự đèn sáng" if see else "Bấm lại theo đúng thứ tự (%d/%d)" % [m.typed, m.lamps.size()], 17, UI.HOT if see else UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	for i in 4:
+		var p := o + Vector2(78 + i * 88, 78)
+		var c: Color = [Color("ff5a5a"), Color("ffd84a"), Color("7bd88f"), Color("5ab4ff")][i]
+		var on := m.lit == i
+		_c.draw_circle(p, 32.0, Color("0a0d12"))
+		_c.draw_circle(p, 28.0, c if on else c.darkened(0.72))
+		if on:
+			_c.draw_circle(p - Vector2(8, 9), 9.0, Color(1, 1, 1, 0.55))
+		_txt(p + Vector2(-20, 6), str(i + 1), 18, Color.WHITE if on else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 40)
+	_txt(o + Vector2(0, 138), "Sai rồi, xem lại mẫu" if m.flash < 0.0 else "Phím 1 tới 4", 15, UI.RED if m.flash < 0.0 else UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
+
+## Quay tay theo nhịp: bấm mỗi khi tay quay lên tới đỉnh.
+func _crank_panel(m: Mini, o: Vector2, key: String) -> void:
+	_txt(o + Vector2(0, 26), "Giữ nhịp: bấm %s mỗi khi tay quay qua vạch xanh" % key, 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 420)
+	var mid := o + Vector2(210, 94)
+	_c.draw_arc(mid, 46.0, 0, TAU, 48, Color("2a313a"), 14.0)
+	_c.draw_arc(mid, 46.0, -PI / 2 - PI * m.width, -PI / 2 + PI * m.width, 16, Color("46b06d") if m.inside() else Color("2f7a4c"), 14.0)
+	var tip := mid + Vector2.from_angle(-PI / 2 + TAU * m.x) * 46.0
+	_c.draw_line(mid, tip, Color("0a0d12"), 10.0)
+	_c.draw_line(mid, tip, Color("98a1aa"), 6.0)
+	_c.draw_circle(tip, 10.0, Color("0a0d12"))
+	_c.draw_circle(tip, 7.5, UI.GREEN if m.flash > 0.0 else UI.RED if m.flash < 0.0 else Color("ffcf5a"))
+	_c.draw_circle(mid, 7.0, Color("98a1aa"))
+	_bar(Rect2(o + Vector2(20, 154), Vector2(380, 7)), game.aux[1] / 255.0, UI.GREEN)
 
 ## Phần được giữ lại sau lần chơi, và ba phần thưởng sau Boss. Vẽ lại mỗi khi tiến trình đổi.
 func _fill_kept() -> void:

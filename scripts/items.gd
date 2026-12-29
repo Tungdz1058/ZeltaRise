@@ -5,6 +5,7 @@ enum { SCRAP, ELEC, CHEM, AMMO, MEDKIT = 7, NADE = 8, SPIKE = 9, MINE = 10, GUN 
 enum { STORE, TAKE, BREAK, SELL, TOSS, HOLD_A, HOLD_B, UNHOLD, GIVE = 10 }  # thao tác trong bảng túi đồ
 enum { RIFLE, SHOTGUN, SMG, SNIPER, FLAME }
 const D_GOO := 15          # đống chất nhầy rơi dưới đất; dầu đặc dùng chung ô với hóa chất
+enum { P_MAG = 1, P_GRIP = 2, P_STOCK = 4 }       # phụ kiện súng
 static var reg := 0        # đang chơi khu vực nào. Sim đặt trên host, Game đặt trên máy khách
 
 ## Nguyên liệu dùng ở khu vực này.
@@ -67,12 +68,31 @@ static func fan(g: int, ang: float) -> Array[float]:
 		o.append(ang + ((i + 0.5) / n * 2.0 - 1.0 + sin(ang * 977.0 + i * 2.4) * 0.1) * Tuning.G_SPREAD[g])
 	return o
 
+## Băng đạn của súng g chứa được bao nhiêu, theo phụ kiện `fit`.
+static func mag(g: int, fit: Array) -> int:
+	return Tuning.G_MAG_BIG[g] if g < fit.size() and fit[g] & P_MAG else Tuning.G_MAG[g]
+
+## Đạn dự trữ tối đa của súng g.
+static func reserve(g: int, fit := []) -> int:
+	return roundi(Tuning.G_RESERVE[g] * (1.25 if g < fit.size() and fit[g] & P_MAG else 1.0))
+
+## Những phụ kiện lắp được vào súng g: 0 băng đạn, 1 tay cầm, 2 báng súng.
+static func parts(g: int) -> Array:
+	return [0, 1, 2] if g < SNIPER else [1, 2] if g == SNIPER else [1]
+
+## Bản vẽ của phụ kiện k trên súng g.
+static func part_print(g: int, k: int) -> int:
+	return Legacy.MAG_R + g if k == 0 else Legacy.GRIP if k == 1 else Legacy.STOCK
+
+static func part_cost(k: int, chr: int) -> Array:
+	return Tuning.PARTS_COST[k].map(func(n: int) -> int: return ceili(n * (Tuning.KENZA_CRAFT if chr == Skills.KENZA else 1.0) * (1.0 - Tuning.LAB_CRAFT * Net.legacy.lab[Legacy.CRAFT])))
+
 ## Một người mang tối đa bao nhiêu món loại i.
-static func limit(i: int) -> int:
+static func limit(i: int, fit := []) -> int:
 	if gun_of(i) >= 0:
 		return 1
 	if ammo_of(i) >= 0:
-		return Tuning.G_RESERVE[ammo_of(i)]
+		return reserve(ammo_of(i), fit)
 	return {MEDKIT: Tuning.MEDKIT_MAX, NADE: Tuning.NADE_MAX, SPIKE: Tuning.TRAP_MAX, MINE: Tuning.TRAP_MAX}.get(i, 9999)
 
 static func weight(bag: Array, guns: Array, heavy: bool, vest: int, suit := false) -> float:

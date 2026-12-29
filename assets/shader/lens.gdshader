@@ -4,6 +4,7 @@ uniform float blood = 0.0;
 uniform float hit = 0.0;
 uniform float beat = 0.0;
 uniform float tox = 0.0;
+uniform float dread = 0.0;   // Áp lực: mép màn hình tối dần theo nhịp tim
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 float noise(vec2 p) {
 	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -14,6 +15,7 @@ void fragment() {
 	float d = length(c * vec2(1.18, 1.30));
 	vec2 px = floor(UV / SCREEN_PIXEL_SIZE / 2.0);
 	float dark = smoothstep(0.42, 0.92, d) * 0.62;
+	dark = max(dark, smoothstep(0.62 - dread * 0.30, 0.98 - dread * 0.22, d) * dread * (0.78 + 0.2 * beat));
 	float grain = (hash(px + floor(TIME * 14.0) * 17.0) - 0.5) * 0.055;
 	vec4 o = vec4(vec3(0.0), dark);
 	o.a += max(0.0, -grain); 

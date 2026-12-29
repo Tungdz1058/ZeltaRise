@@ -9,7 +9,7 @@ static func store_cap(s: Sim) -> int:
 
 ## Cho người chơi n món loại i, trả về số món nhận được (túi đầy hoặc chạm mức tối đa thì ít hơn).
 static func give(p: Sim.P, i: int, n: int) -> int:
-	var k := Items.room(p.bag, i, clampi(Items.limit(i) - p.bag[i], 0, maxi(0, n)), cap(p))
+	var k := Items.room(p.bag, i, clampi(Items.limit(i, p.fit) - p.bag[i], 0, maxi(0, n)), cap(p))
 	p.bag[i] += k
 	p.stir = p.stir or k > 0
 	return k
@@ -19,12 +19,15 @@ static func _no(p: Sim.P, why: String) -> void:
 
 ## Những gì máy khách cần biết về túi của một người.
 static func describe(p: Sim.P) -> Dictionary:
-	return {"guns": p.guns.duplicate(), "mags": p.mags.duplicate(), "gv": p.gv, "loads": p.loads, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "packs": p.packs, "suit": p.suit}
+	return {"guns": p.guns.duplicate(), "mags": p.mags.duplicate(), "gv": p.gv, "loads": p.loads, "bag": p.bag.duplicate(), "pack": p.pack, "heavy": p.heavy, "packs": p.packs, "suit": p.suit, "fit": p.fit.duplicate()}
 
 static func step(s: Sim) -> void:
 	for p in s.ps:
 		if p.stir:
 			p.stir = false
+			for g in 5:   # mất súng thì mất luôn phụ kiện đã lắp
+				if p.fit[g] and not g in p.guns and p.bag[Items.gun(g)] < 1:
+					p.fit[g] = 0
 			Net.send_event(["bag", p.slot, describe(p)])
 
 # ---------- Súng ----------
@@ -33,13 +36,13 @@ static func loaded(p: Sim.P, g: int, n: int) -> void:
 	p.loads += 1
 	p.stir = true
 	if g in p.guns:
-		p.bag[Items.ammo(g)] = maxi(0, p.bag[Items.ammo(g)] - clampi(n, 0, Tuning.G_MAG[g]))
+		p.bag[Items.ammo(g)] = maxi(0, p.bag[Items.ammo(g)] - clampi(n, 0, Items.mag(g, p.fit)))
 
 ## Bù đạn khi qua tầng.
 static func refill(p: Sim.P) -> void:
 	for g: int in p.guns:
 		if g >= 0:
-			give(p, Items.ammo(g), ceili(Tuning.G_RESERVE[g] * Tuning.REFILL) - p.bag[Items.ammo(g)])
+			give(p, Items.ammo(g), ceili(Items.reserve(g, p.fit) * Tuning.REFILL) - p.bag[Items.ammo(g)])
 
 ## Nhặt hộp đạn: khẩu đang cầm được nhiều hơn khẩu còn lại.
 static func ammo_box(p: Sim.P) -> int:
@@ -67,7 +70,7 @@ static func _unload(p: Sim.P, k: int) -> void:
 static func _load(s: Sim, p: Sim.P, k: int) -> void:
 	var g: int = p.guns[k]
 	if g >= 0 and s.phase != Sim.PLAY:
-		var n := mini(Tuning.G_MAG[g] - p.mags[k], p.bag[Items.ammo(g)])
+		var n := mini(Items.mag(g, p.fit) - p.mags[k], p.bag[Items.ammo(g)])
 		p.bag[Items.ammo(g)] -= n
 		p.mags[k] += n
 
@@ -206,6 +209,29 @@ static func craft(s: Sim, p: Sim.P, r: int) -> void:
 	p.stir = true
 	s.bank.dirty = true
 	Net.send_event(["made", p.slot, r])
+
+## Lắp phụ kiện k vào súng g. Có bản vẽ rồi thì mỗi lần chơi tốn nguyên liệu một lần.
+static func attach(s: Sim, p: Sim.P, g: int, k: int) -> void:
+	if s.phase != Sim.REST or p.state != Sim.NORMAL or g < 0 or g > 4 or not k in Items.parts(g) or p.fit[g] & 1 << k:
+		return
+	if not g in p.guns and p.bag[Items.gun(g)] < 1:
+		return
+	if not Net.legacy.has(Items.part_print(g, k)):
+		return _no(p, "Chưa có bản vẽ này")
+	var c := Items.part_cost(k, p.chr)
+	if p.pc < c[0] or p.bag[Items.SCRAP] < c[1] or p.bag[Items.ELEC] < c[2]:
+		return
+	p.pc -= c[0]
+	p.bag[Items.SCRAP] -= c[1]
+	p.bag[Items.ELEC] -= c[2]
+	p.fit[g] |= 1 << k
+	var i := p.guns.find(g)
+	if k == 0 and i >= 0:
+		_load(s, p, i)
+		p.gv += 1
+	p.stir = true
+	s.bank.dirty = true
+	Net.send_event(["fitted", p.slot, g, k])
 
 ## Súng mới vào tay nếu còn trống một chỗ, không thì vào túi. Kèm một hộp đạn.
 static func _new_gun(s: Sim, p: Sim.P, g: int) -> bool:

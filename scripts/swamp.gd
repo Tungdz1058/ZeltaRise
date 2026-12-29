@@ -15,6 +15,10 @@ var props := {}            # id: [loại, hình]
 var events: Array = [0, 0, 0]
 var live: Array = []       # phòng 4: ba trụ sửa được
 var tasks: Array = [0, 1, 2]
+var clogs: Array = [Mini.PIPES, Mini.NEEDLE, Mini.PRESS]
+var debt: Array = []       # Nợ nhầy: [đã hạ, cần hạ]
+var fog: Array = []        # Khói nuốt phòng: [tâm vòng sạch, còn báo trước, còn bao lâu]
+var stabs: Array = []      # rễ vừa đâm lên: [vị trí, bán kính, đã qua]
 var sail := 0.0            # thuyền vừa trôi được bao nhiêu, người đứng trên trôi theo
 var _bubbles := {}         # Kẻ Vùi Bùn sắp trồi: id: [vị trí, còn bao lâu]
 var _t := 0.0
@@ -37,6 +41,9 @@ func _ready() -> void:
 	events = d.get("events", events)
 	live = d.get("live", live)
 	tasks = d.get("tasks", tasks)
+	clogs = d.get("clogs", clogs)
+	debt = d.get("debt", debt)
+	fog = d.get("fog", fog)
 	_level = 1.0 if ar.flood else 0.0
 	_bx = ar.gen_at.x
 	var im := Image.create(Arena.W, Arena.H, false, Image.FORMAT_RGB8)
@@ -101,7 +108,7 @@ func _pic(file: String, frames: int, at: Vector2, off: Vector2) -> Sprite2D:
 func _prop(id: int, kind: int, at: Vector2) -> void:
 	if props.has(id):
 		return
-	var s := _pic("oil" if kind == Hazard.BARREL else "pod", 1 if kind == Hazard.BARREL else 2, at + Vector2(0, 6), Vector2(0, -12) if kind == Hazard.BARREL else Vector2(0, -14))
+	var s := _pic(["oil", "pod", "eye"][kind], 1 if kind == Hazard.BARREL else 2, at + Vector2(0, 6), Vector2(0, -12) if kind == Hazard.BARREL else Vector2(0, -14))
 	var l := PointLight2D.new()
 	l.texture = load("res://assets/img/light.png")
 	l.texture_scale = 0.32
@@ -136,22 +143,29 @@ func _process(dt: float) -> void:
 		_bx = to if absf(to - _bx) > 90.0 else lerpf(_bx, to, minf(1.0, dt * 14.0))
 		sail = _bx - was
 		ar.gen_at.x = _bx
-		ar.flood = play and a[0] & 16 != 0
+		ar.flood = play
+		ar.supply = ar.gen_at + Vector2(0, 8)
 		if play:
 			var dock := a[0] & 15
 			for k in 3:
-				ar.hatch(k, k > dock - 1 or k == dock - 1 and a[0] & 32 == 0)
+				ar.hatch(k, k > dock - 1 or k == dock - 1 and a[6] != Marsh.AWAIT)
+		if sail != 0.0:   # đồ và xác nằm trên thuyền trôi theo
+			for s: Sprite2D in game.drops.values():
+				if ar.gen_dist(s.position) < 1.05:
+					s.position.x += sail
+			game.gore.drift(sail)
 		_boat.position = ar.gen_at + Vector2(0, 2.0 + sin(_t * 2.0) * 1.2 * _level)
 		_boat.frame = 2 if game.phase == Sim.LOST else 1 if game.gen.frac < 0.45 else 0
 	elif game.round_no == 6 and game.phase != Sim.REST:
 		var here := (a[0] >> 4) - 1
 		for k in 3:
 			ar.hatch(k, play and k == here and events[k] == Marsh.SHUT and a[7] > 0)
-	_level = move_toward(_level, 1.0 if ar.flood else 0.0, dt / 2.2)
+	_level = move_toward(_level, (1.0 - 0.8 * a[7] / 255.0 if a[6] == Marsh.PUMP and play else 1.0) if ar.flood else 0.0, dt / 2.2)
 	for k in _gates.size():
 		_gates[k].goal = 1.0 if ar.hatches[k][1] else 0.0
 	for k in _nests.size():
 		_nests[k].frame = 2 if a[k] == 255 and play or game.phase != Sim.PLAY else 1 if a[3] & (1 << k) else 0
+		_nests[k].self_modulate = Color(0.62, 0.55, 0.6) if a[5] & (1 << k) and play and a[k] < 255 else Color.WHITE   # đang khép vỏ
 		_nests[k].scale = Vector2.ONE * (1.0 + 0.025 * sin(_t * (9.0 if _nests[k].frame == 1 else 3.0) + k)) if _nests[k].frame < 2 else Vector2.ONE
 	_exit = move_toward(_exit, 1.0 if game.phase in [Sim.CLEAR, Sim.REST] else 0.0, dt * 1.4)
 	for id: int in clouds.keys():
@@ -162,6 +176,16 @@ func _process(dt: float) -> void:
 	for h: Array in hisses:
 		h[1] -= dt
 	hisses = hisses.filter(func(h: Array) -> bool: return h[1] > 0.0)
+	if fog.size() > 0:
+		if fog[1] > 0.0:
+			fog[1] -= dt
+		else:
+			fog[2] -= dt
+			if fog[2] <= 0.0:
+				fog = []
+	for s: Array in stabs:
+		s[2] += dt
+	stabs = stabs.filter(func(s: Array) -> bool: return s[2] < 0.7)
 	for f: Array in fires.duplicate():
 		f[2] -= dt
 		f[3] += dt
@@ -174,7 +198,7 @@ func _process(dt: float) -> void:
 		if _bubbles[id][1] <= 0.0:
 			_bubbles.erase(id)
 	for o: Array in props.values():
-		if o[0] == Hazard.POD:
+		if o[0] != Hazard.BARREL:
 			o[1].frame = 1 if fmod(_t, 0.9) < 0.3 else 0
 	_shade()
 	_sounds(dt)
@@ -201,14 +225,21 @@ func _shade() -> void:
 		if here >= 0 and events[here] == Marsh.BURST and not a[2] & 8:
 			var at := ar.spots_of(Arena.LOCKER)[here]
 			g.append(Vector4(at.x, at.y, Tuning.BURST_SMOKE * 1.05, 0.85))
-			c.append(Vector4(at.x, at.y, Tuning.BURST_RADIUS, 1.0))
-	if ar.murk:
+			c.append(Vector4(at.x, at.y, maxf(12.0, a[5]), 1.0))
+	if fog.size() > 0:   # cả phòng ngập khói, chỉ còn một vòng sạch
+		_fog = move_toward(_fog, 0.0 if fog[1] > 0.0 else 0.93, get_process_delta_time() * 0.7)
+		c.append(Vector4(fog[0].x, fog[0].y, Tuning.SWALLOW_R[clampi(game.online() - 1, 0, 3)], 1.0))
+		var me := game.pos if game.mine().state != Sim.OUT else game.cam.position
+		c.append(Vector4(me.x, me.y, Tuning.FOG_SEE, 0.42))
+	elif ar.murk:
 		_fog = move_toward(_fog, 1.0 if play and game.aux[4] & 15 < Tuning.PYLONS else 0.0, get_process_delta_time() * 0.5)
 		var e := ar.entry.get_center()
 		c.append(Vector4(e.x, e.y, 90.0, 1.0))
 		var see := game.pos if game.mine().state != Sim.OUT else game.cam.position
 		c.append(Vector4(see.x, see.y, Tuning.FOG_SEE, 0.42))
 		var r: float = Tuning.LAMP_RADIUS[clampi(game.online() - 1, 0, 3)]
+		if a[4] & 32:   # trụ đầu: đèn chập chờn, chỗ sạch thật sự là vòng nhỏ
+			r *= lerpf(Tuning.FLICKER, 0.82, clampf(sin(_t * 19.0) * sin(_t * 7.3), 0.0, 1.0))
 		for w: Actor in game.actors.values():
 			if w.marks & Skills.M_CARRY and w.state == Sim.NORMAL:
 				c.append(Vector4(w.position.x, w.position.y, r, 1.0))
@@ -220,7 +251,7 @@ func _shade() -> void:
 				var at := ar.spots_of(Arena.PYLON)[live[k]]
 				c.append(Vector4(at.x, at.y, Tuning.PYLON_RADIUS, 1.0))
 	else:
-		_fog = 0.0
+		_fog = move_toward(_fog, 0.0, get_process_delta_time() * 0.6)
 	_gas.visible = _fog > 0.0 or g.size() > 0
 	var m: ShaderMaterial = _gas.material
 	m.set_shader_parameter("t", _t)
@@ -301,15 +332,15 @@ func handle(e: Array) -> bool:
 			game.shake = maxf(game.shake, 4.0)
 			Sfx.play("clang", Vector2.INF, 3.0)
 			if game.round_no == 7:
-				game.hud.banner("CỔNG ĐÃ MỞ", "Nước sắp lên. Về thuyền hoặc đứng lên bệ đá")
+				game.hud.banner("CỔNG ĐÃ MỞ", "Lên thuyền ngay! Đủ người là thuyền chạy")
 			elif e[2]:
 				game.hud.feed("Cửa sập xuống!", UI.RED)
 			else:
 				game.hud.feed("Cửa đã mở", UI.GREEN)
 		"case":
 			var solo := game.online() == 1
-			game.hud.banner(EVENTS[e[2]], [["Đứng trong vòng sạch cạnh tủ cho tới khi hút hết khí", "Giữ vòng khí sạch cạnh tủ, bắn những con chui ra từ khói"],
-				["Cầm cự, cửa sẽ tự nhả", "Người ở ngoài quay tay cầm để mở cửa"], ["Mang bình về máy lọc. Độc lên cao thì đặt xuống", "Ai cầm bình cũng ngấm độc. Ném qua lại cho nhau"],
+			game.hud.banner(EVENTS[e[2]], [["Đứng trong vòng sạch cạnh tủ. Vòng thu nhỏ dần", "Giữ vòng khí sạch cạnh tủ. Vòng thu nhỏ dần, ra ngoài là ngấm độc ngay"],
+				["Zombie ở cả hai bên cửa. Cầm cự, cửa sẽ tự nhả", "Zombie ở cả hai bên cửa. Người ở ngoài quay tay cầm theo nhịp"], ["Mang bình về máy lọc. Độc lên cao thì đặt xuống mà nghỉ", "Cầm bình ngấm độc rất nhanh, sau lưng để lại khói. Phải chuyền nhau"],
 				["Bắn hết túi bào tử, rồi cắt rễ", "Một người cắt rễ, những người khác bắn túi bào tử"]][e[2]][0 if solo else 1])
 			Sfx.play("alarm")
 			game.shake = 4.0
@@ -320,18 +351,74 @@ func handle(e: Array) -> bool:
 			game.hud.banner("MÁY LỌC ĐANG CHẠY", "Giữ máy %d giây. Bình tắc thì gỡ ngay" % int(Tuning.PURGE_TIME))
 			Sfx.play("power")
 		"clog":
-			game.hud.banner("BÌNH LỌC %d BỊ TẮC" % (e[1] + 1), "Máy đứng yên cho tới khi có người gỡ ra")
+			game.hud.banner("BÌNH LỌC %d BỊ TẮC" % (e[1] + 1), ["Xoay ống cho thông dòng", "Canh kim", "Giữ áp suất"][{Mini.PIPES: 0, Mini.NEEDLE: 1, Mini.PRESS: 2}.get(clogs[clampi(e[1], 0, 2)], 0)] + ". Làm sai thì khói tràn vào lại")
 			Sfx.play("alarm")
-		"tide":
-			if e[1]:
-				Sfx.play("wave", Vector2.INF, 2.0)
-				game.hud.feed("Nước đang lên!" if e[3] > 1 else "Thuyền đang rời bến", Color("6fb7e8"))
+		"leg":
+			match e[1]:
+				Marsh.SAIL:
+					game.hud.feed("Thuyền đang chạy. Zombie sẽ trèo lên từ mọi phía", Color("6fb7e8"))
+					Sfx.play("wave", Vector2.INF, 2.0)
+					Sfx.play("lift", Vector2.INF, -6.0)
+				Marsh.GATE:
+					game.hud.banner("CỔNG %d" % e[2], [["Ra bệ van giữ kim ở vùng xanh. Người còn lại giữ thuyền", "Hai người giữ hai kim cùng lúc, người còn lại giữ thuyền"][1 if game.online() >= Tuning.WHEEL_BOTH else 0], "Một người ra bệ van xoay ống dẫn nước", "Một người ra bệ van nhớ thứ tự đèn"][clampi(e[2] - 1, 0, 2)])
+					Sfx.play("clang")
+				Marsh.PLUG:
+					game.hud.banner("CUỐI HỒ", "Cửa ra nằm dưới nước. Nối máy bơm trên thuyền để rút nước")
+					Sfx.play("round")
+				Marsh.PUMP:
+					game.hud.banner("MÁY BƠM ĐANG CHẠY", "Giữ thuyền %d giây, phải có người đứng trên thuyền" % int(Tuning.PUMP_TIME))
+					Sfx.play("power")
+		"gateopen":
+			Sfx.play("power")
+		"siphon":
+			Sfx.play("wave", Vector2.INF, 4.0)
+			game.hud.feed("Nước đã rút, cửa ra lộ rồi", UI.GREEN)
+		"climb":
+			if game.zv.has(e[1]):
+				game.fx.burst(game.zv[e[1]].node.position, -PI / 2, 8, Color("6a8f6a"), 90.0)
+				Sfx.play("splash", game.zv[e[1]].node.position, -4.0)
+		"cranked":
+			Sfx.play("repair" if e[1] else "wrong", e[2], 0.0 if e[1] else -6.0)
+		"nestshut":
+			game.hud.banner("Ổ KHÉP VỎ", "Bắn vỡ các mắt nhầy quanh nó rồi mới đốt tiếp được")
+			game.fx.ring(game.arena.nests[e[1]], 60.0, Color("9adf4a"), 0.6)
+			Sfx.play("slime", game.arena.nests[e[1]], 5.0)
+		"nestopen":
+			game.hud.feed("Vỏ ổ mở lại rồi, đốt tiếp đi!", UI.GREEN)
+			Sfx.play("break", game.arena.nests[e[1]])
+		"eroot":
+			stabs.append([e[1], e[2], 0.0])
+			game.fx.burst(e[1], -PI / 2, 14, Color("5a4630"), 170.0)
+			game.shake = maxf(game.shake, 3.0 * (1.0 - minf(1.0, game.pos.distance_to(e[1]) / 200.0)))
+			Sfx.play("break", e[1], -2.0, 0.2)
+		"rooted":
+			game.hud.banner("RỄ QUẤN KÍN TRỤ", "Bắn hết túi bào tử thì mới sửa nhanh được")
+			Sfx.play("slime", Vector2.INF, 2.0)
+		"stalk":
+			game.hud.banner("CÓ THỨ GÌ ĐÓ TRONG KHÓI", "Nó đang rình. Chưa giết được đâu, lo sửa trụ đi")
+		"hunt":
+			game.hud.banner("KẺ TÁI SINH LAO TỚI", "Đủ ba trụ rồi, giờ thì giết được nó. Đốt lớp nhầy trước")
+			Sfx.play("roar", Vector2.INF, 2.0)
+		"tar":
+			game.hud.feed("Kẻ Bọc Nhựa! Đạn không ăn thua, dụ nó lại gần thùng dầu rồi đốt", Color("d8a050"))
+			Sfx.play("gurgle", Vector2.INF, 2.0)
+		"swallow":
+			fog = [e[1], e[2], e[3]] if e[3] > 0.0 else []
+			if e[3] > 0.0:
+				game.hud.banner("KHÓI SẮP NUỐT CẢ PHÒNG", "Chạy vào vòng sạch trong %d giây!" % int(e[2]))
+				Sfx.play("siren", Vector2.INF, -4.0)
+				Sfx.play("hiss", Vector2.INF, 4.0)
 			else:
-				game.hud.banner("NƯỚC CẠN", "Quay %s để mở cổng, đừng để thuyền bị phá" % ("CẢ HAI bánh xe cùng lúc" if game.online() >= Tuning.WHEEL_BOTH else "một bánh xe"))
-				Sfx.play("round")
-		"tidewarn":
-			game.hud.banner("NƯỚC SẮP LÊN", "Đứng lên thuyền, bệ đá hoặc bờ")
-			Sfx.play("siren", Vector2.INF, -4.0)
+				game.hud.feed("Khói đã tan", UI.GREEN)
+		"swallowed":
+			game.hud.feed("Chúng tới từ bốn phía! Đừng ra khỏi vòng", UI.RED)
+			Sfx.play("roar", Vector2.INF, -4.0)
+		"debt":
+			debt = [e[1], e[2]]
+		"paid":
+			debt = []
+			game.hud.banner("NỢ NHẦY", "Con mẹ tới đòi. Lớp nhầy chặn hết đạn, phải đốt trước")
+			Sfx.play("roar", Vector2.INF, 2.0)
 		"nestcry":
 			game.fx.ring(game.arena.nests[e[1]], 260.0, Color("ff7a4a"), 1.0)
 			game.shake = maxf(game.shake, 4.0)
@@ -413,10 +500,13 @@ func target() -> String:
 				return "unclog"
 		7:
 			var k := game.near_spot(Arena.WHEEL)
-			if k >= 0 and not a[0] & 16 and not a[0] & 32 and k / 2 == (a[0] & 15) - 1:
+			if k >= 0 and a[6] == Marsh.GATE and k / 2 == (a[0] & 15) - 1:
 				return "wheel"
-			if not a[0] & 16 and game.gen.frac < 0.99 and ar.gen_dist(game.pos) < 1.9:
-				return "patch"
+			if ar.gen_dist(game.pos) < 0.95:
+				if a[6] == Marsh.PLUG:
+					return "plug"
+				if game.gen.frac < 0.99 and not me.gash:
+					return "patch"
 	return ""
 
 func pylon() -> int:
@@ -439,13 +529,14 @@ func prompt(what: String) -> Array:
 		"root":
 			return ["%s và đứng yên để cắt rễ" % use + (". Còn túi bào tử thì cắt rất chậm" if _pods() > 0 else ""), maxf(0.01, a[1] / 255.0), UI.HOT]
 		"crank":
-			return ["%s và đứng yên để quay cửa lên" % use, maxf(0.01, a[1] / 255.0), UI.HOT]
+			return ["Bấm %s để quay cửa lên theo nhịp" % key, maxf(0.01, a[1] / 255.0), UI.HOT]
 		"unclog":
-			return ["%s và đứng yên để gỡ bình tắc" % use, maxf(0.01, a[5] / 255.0), UI.HOT]
+			return ["Bấm %s để gỡ bình tắc" % key, 0.0, UI.HOT]
 		"wheel":
-			var k := game.near_spot(Arena.WHEEL) % 2
-			var alone: bool = game.online() >= Tuning.WHEEL_BOTH and not a[0] & (128 if k == 0 else 64)
-			return ["%s và đứng yên để quay bánh xe%s" % [use, ". Phải có người quay bánh bên kia cùng lúc" if alone else ""], maxf(0.01, a[4 + k] / 255.0), UI.HOT]
+			var both := game.online() >= Tuning.WHEEL_BOTH
+			return ["Bấm %s để %s" % [key, ["giữ kim van" + (". Phải có người ở van bên kia cùng lúc" if both else ""), "xoay ống dẫn nước", "bấm lại thứ tự đèn"][clampi((a[0] & 15) - 1, 0, 2)]], 0.0, UI.HOT]
+		"plug":
+			return ["%s và đứng yên để nối máy bơm" % use, maxf(0.01, a[7] / 255.0), UI.HOT]
 		"patch":
 			return ["%s và đứng yên để vá thuyền" % use, game.gen.frac, UI.TEXT]
 		"turn":
@@ -492,22 +583,30 @@ func line(h: Hud, s: Vector2) -> String:
 				h._bar(bar, a[1] / 255.0, CLEAN)
 			if events[here] == Marsh.BURST:
 				return "Giữ vòng khí sạch cạnh tủ"
+			if events[here] == Marsh.SHUT:
+				return "Cửa sập: người ở ngoài quay tay cầm theo nhịp"
 			return "Rễ quấn kín tủ. Còn %d túi bào tử" % _pods()
 		7:
 			var frac := game.gen.frac
 			h._pointer(ar.gen_at, s, UI.RED if frac < 0.35 else Color("6ff2d0"), "Thuyền")
 			h._bar(Rect2(s.x * 0.5 - 150, 78, 300, 12), frac, UI.RED if frac < 0.35 else Color("6ff2d0"))
 			var dock := a[0] & 15
-			if a[0] & 16:
-				var stay := dock < 4 and absf(ar.docks[dock] - ar.gen_at.x) < 2.0
-				return "Nước lên, còn %d giây. Đứng trên thuyền, bệ đá hoặc bờ" % a[1] if stay or dock > 1 else "Thuyền đang tới bến đầu tiên. Nước cạn sau %d giây" % a[1]
-			if a[0] & 32:
-				return "Cổng %d đã mở! Nước lên sau %d giây" % [dock, a[1]]
-			var both := game.online() >= Tuning.WHEEL_BOTH
-			for k in 2:
-				h._pointer(ar.spots_of(Arena.WHEEL)[(dock - 1) * 2 + k], s, Color("ffcf5a"), "Bánh xe")
-				h._bar(Rect2(s.x * 0.5 - 150 + k * 154, 96, 146, 7), a[4 + k] / 255.0, Color("ffcf5a"))
-			return "Cổng %d/%d: quay %s. Nước lên sau %d giây" % [dock, Tuning.GATES, "cả hai bánh xe cùng lúc" if both else "một bánh xe", a[1]]
+			match a[6]:
+				Marsh.AWAIT:
+					var out := game.actors.values().filter(func(t: Actor) -> bool: return t.on and t.state != Sim.OUT and ar.gen_dist(t.position) >= 1.0).size()
+					return "Lên thuyền! Còn thiếu %d người, thuyền chạy sau %d giây" % [out, a[1]]
+				Marsh.SAIL:
+					return "Giữ thuyền, đừng rơi xuống nước. Tới %s sau %d giây" % ["cổng %d" % dock if dock <= Tuning.GATES else "cuối hồ", a[1]]
+				Marsh.GATE:
+					for k in 2:
+						h._pointer(ar.spots_of(Arena.WHEEL)[(dock - 1) * 2 + k], s, Color("ffcf5a"), "Bệ van")
+						if dock == 1:
+							h._bar(Rect2(s.x * 0.5 - 150 + k * 154, 96, 146, 7), a[4 + k] / 255.0, Color("ffcf5a"))
+					return "Cổng %d/%d: %s, những người khác giữ thuyền" % [dock, Tuning.GATES, ["hai người ra hai bệ van" if game.online() >= Tuning.WHEEL_BOTH else "ra bệ van giữ kim", "một người ra bệ van xoay ống", "một người ra bệ van nhớ đèn"][clampi(dock - 1, 0, 2)]]
+				Marsh.PLUG:
+					return "Nối máy bơm trên thuyền để rút nước, cửa ra nằm dưới đáy"
+			h._bar(Rect2(s.x * 0.5 - 150, 96, 300, 8), a[7] / 255.0, CLEAN)
+			return "Máy bơm đang rút nước: giữ thuyền thêm %d giây" % ceili(Tuning.PUMP_TIME * (1.0 - a[7] / 255.0))
 		8:
 			var n := a[4] & 15
 			if n < Tuning.NESTS:
@@ -520,7 +619,9 @@ func line(h: Hud, s: Vector2) -> String:
 						y += 12.0
 				if not held:
 					_point_load(h, s, "Thùng dầu")
-				return "Đốt ba ổ sinh sản (%d/%d). Đạn thường không ăn thua" % [n, Tuning.NESTS]
+				if a[5] > 0:
+					return "Ổ đang khép vỏ: bắn vỡ mắt nhầy quanh nó"
+				return "Đốt ba ổ sinh sản (%d/%d). Phải đứng gần thì nó mới cháy" % [n, Tuning.NESTS]
 			return "Kẻ Tái Sinh: đốt cho chảy lớp nhầy rồi bắn" if a[4] & 16 else "Mặt đất đang rung..."
 		9:
 			var n := a[4] & 15
@@ -570,11 +671,13 @@ class Under extends Node2D:
 			_foam(b[0], t * 2.6, 1.0)
 		if not play:
 			return
+		if sw.fog.size() > 0:
+			_ring(sw.fog[0], Tuning.SWALLOW_R[clampi(g.online() - 1, 0, 3)], sw.fog[2] / Tuning.SWALLOW_TIME, CLEAN if sw.fog[1] <= 0.0 or fmod(t, 0.4) < 0.2 else Color.WHITE)
 		match g.round_no:
 			6:
 				var here := (a[0] >> 4) - 1
 				if here >= 0 and sw.events[here] == Marsh.BURST and not a[2] & 8:
-					_ring(ar.spots_of(Arena.LOCKER)[here], Tuning.BURST_RADIUS, a[1] / 255.0, CLEAN)
+					_ring(ar.spots_of(Arena.LOCKER)[here], a[5], a[1] / 255.0, CLEAN)
 			9:
 				for k in sw.live.size():
 					var at := ar.spots_of(Arena.PYLON)[sw.live[k]]
@@ -614,6 +717,25 @@ class Over extends Node2D:
 		material = m
 	func _draw() -> void:
 		var t := sw._t
+		for s: Array in sw.stabs:   # rễ trồi lên rồi rút xuống
+			var u: float = s[2] / 0.7
+			var tall: float = sin(minf(1.0, u * 1.5) * PI * 0.5) * (1.0 - maxf(0.0, u - 0.6) / 0.4)
+			for i in 7:
+				var a: float = TAU * i / 7.0 + s[0].x
+				var foot: Vector2 = s[0] + Vector2(cos(a), sin(a) * 0.6) * float(s[1]) * (0.62 if i % 2 else 0.25)
+				var top: Vector2 = foot + Vector2(cos(a) * 7.0, -(24.0 + 9.0 * (i % 3)) * tall)
+				var w := 4.5 - 0.5 * (i % 3)
+				draw_colored_polygon(PackedVector2Array([foot - Vector2(w + 1, 0), top + Vector2(0, -2), foot + Vector2(w + 1, 0)]), Color("0c0a08"))
+				draw_colored_polygon(PackedVector2Array([foot - Vector2(w, 0), top, foot + Vector2(w * 0.2, 0)]), Color("7a5a3a"))
+				draw_colored_polygon(PackedVector2Array([foot + Vector2(w * 0.2, 0), top, foot + Vector2(w, 0)]), Color("42301f"))
+		for v: Game.ZV in sw.game.zv.values():
+			if v.burn and v.node.visible:   # đang bén lửa
+				Fx.flame(self, v.node.position + Vector2(-4, 2), Vector2(15, 24), t + v.phase)
+				Fx.flame(self, v.node.position + Vector2(5, 0), Vector2(12, 19), t * 1.2 + v.phase + 1.0)
+			elif v.kind == 10:   # dấu lửa: con này phải đốt
+				var y := -58.0 + sin(t * 4.0) * 1.5
+				draw_circle(v.node.position + Vector2(0, y), 7.5, Color(0.05, 0.04, 0.05, 0.85))
+				Fx.flame(self, v.node.position + Vector2(0, y + 6), Vector2(9, 13), t)
 		for f: Array in sw.fires:
 			var k: float = clampf(f[2], 0.0, 1.0) * clampf(f[3] * 5.0, 0.0, 1.0)
 			var n := int(f[1] * 0.42) + 3
@@ -641,6 +763,8 @@ class Gate extends Node2D:
 		queue_redraw()
 	func _draw() -> void:
 		var tall := 26.0
+		if _r.size.y > _r.size.x and shut <= 0.02:   # cổng đập đã hạ xuống đáy: thuyền chạy ngang qua
+			return
 		draw_rect(_r, Color(0.08, 0.1, 0.08, 0.55))
 		if _r.size.y > _r.size.x:  # cổng đập: các thanh thép dựng đứng
 			for i in int(_r.size.y / 8.0):
