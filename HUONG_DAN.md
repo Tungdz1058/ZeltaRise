@@ -1,6 +1,6 @@
-# ZeltaRise 1.2.1
+# ZeltaRise 1.2.2
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.2.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.2.2**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -20,6 +20,17 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 - Máy bị giật thì vào **Cài đặt, Hình ảnh**, tắt **Bóng đổ của đèn**. Màn hình quá tối thì tăng **Độ sáng trong trận** ở cùng chỗ.
 - Nhạc và hiệu ứng chỉnh âm lượng riêng ở **Cài đặt, Âm thanh**.
 - Nên đeo tai nghe: nhạc dồn lên khi đàn đang tới gần, và mỗi loại zombie kêu một kiểu.
+- **Nhạc riêng của bạn:** bỏ file .mp3, .ogg hoặc .wav vào thư mục `nhac` cạnh `ZeltaRise.exe`, đặt đúng tên trong bảng. Có file nào thì bài đó thay nhạc của game, chỉ trên máy bạn.
+
+| Tên file | Phát ở đâu |
+|---|---|
+| `nha_may` | Trận đấu ở khu vực 1 |
+| `dam_lay` | Trận đấu ở Đầm Lầy Độc |
+| `boss` | Tầng Boss |
+| `menu` | Màn hình chính |
+| `phong_nghi` | Phòng nghỉ |
+
+Ví dụ `nhac/nha_may.mp3`. Đang mở game thì vào **Cài đặt, Âm thanh**, bấm **Đọc lại**. Xóa file rồi bấm **Đọc lại** để về nhạc gốc.
 
 ## Cốt truyện
 
@@ -189,7 +200,7 @@ Dầu đặc và Chất nhầy thay cho Hóa chất.
 
 Bản vẽ súng phun lửa nằm ở két phòng 1, hoặc mua bằng 60 RP. Lựu đạn mua ở xưởng cũng là lựu đạn lửa.
 
-Bản 1.2.1 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản sau. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
+Bản 1.2.2 dừng ở cảnh **The Mireborn** xuất hiện. Trận Boss sẽ có ở bản sau. Trận đang chơi vẫn được lưu ở phòng nghỉ cuối.
 
 ## Boss The Furnace Warden
 
@@ -418,7 +429,7 @@ Mở thư mục mã nguồn bằng Godot 4.7.2 (bản thường, không phải .
 | `design/` | Bản thiết kế |
 | `tests/` | Kiểm tra luật và giả lập mạng xấu |
 
-Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn`, `swamp.tscn` và `ui.tscn`)
+Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tương tự với `skills.tscn`, `defend.tscn`, `boss.tscn`, `missions.tscn`, `gear.tscn`, `pressure.tscn`, `legacy.tscn`, `story.tscn`, `swamp.tscn`, `sound.tscn` và `ui.tscn`)
 
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 

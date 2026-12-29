@@ -124,8 +124,8 @@ def zhead(f,x,y,r,kind,k,jaw=1.):
         c_=Q['black']; f.poly(P((-1,3),(8,2),(9,8),(5,12+J),(0,11+J)),c_,'flat',k+3); f.limb([(x+6,y+8+J),(x+9,y+10+J)],[3,3],Q['steel'],'flat',k+5); f.line((x-8,y-1),(x-1,y+5),c_[3]); f.line((x-8,y),(x-1,y+6),c_[1])
     return al
 def zombie2(kind='bald',ph=0.,seed=0,sk='zgreen',top='shirt',bot='pants',run=False,female=False,reach=1,extra=None,mut=None,size=(120,122),ox=0,act=0,A=None):
-    f=F(size[0],size[1],seed=seed+1); r=Q[sk]; T_=Q[top]; B_=Q[bot]; gy=size[1]-9; A_,li=(8.5,3.5) if not run else (17,11); th,sh=21.,20.
-    A=A or A_; L=legs_pose(ph,A,li,gy); bob=abs(math.sin(ph))*(1.2 if not run else 3); hip=np.array([52.+ox,gy-4-40.3+bob+(1 if not run else 3)]); lean=(6.5 if not run else 17)+(0,-7,8)[act]; w=1. if not female else .88
+    f=F(size[0],size[1],seed=seed+1); r=Q[sk]; T_=Q[top]; B_=Q[bot]; gy=size[1]-9; A_,li=(14.5,6) if not run else (18,12); th,sh=21.,20.
+    A=A or A_; L=legs_pose(ph,A,li,gy); bob=abs(math.sin(ph))*(1.2 if not run else 3); hip=np.array([52.+ox,gy-4-40.3+bob+(2.6 if not run else 3.4)]); lean=(6.5 if not run else 17)+(0,-7,8)[act]; w=1. if not female else .88
     shd=hip+np.array([lean,-30. if not run else -26.]); hd=shd+np.array([4.5 if not run else 8.5,-14.5 if not run else -11.])
     sway=math.sin(ph)*2.2
     J=dict(f=f,hip=hip,shd=shd,hd=hd,r=r,ph=ph,k=seed); mut and mut('back',**J)

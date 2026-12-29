@@ -30,7 +30,7 @@ def bar(c,x,y,w,h,k,rmp,t):
     for i in range(10,w,10): rect(c,x+i,y,1,h,(12,10,16))
     rd=random.Random(3)
     for _ in range(w//12): X=x+rd.randrange(max(1,n)); rect(c,X,y+rd.randint(2,h-2),rd.randint(1,4),1,rmp[1])
-FACES=np.array(Image.open('/home/claude/zeltarise/assets/img/faces.png').convert('RGB'))
+FACES=None   # chân dung đời đầu, chỉ các bản mẫu dùng
 def face(i,st,j=0):
     f=FACES[i*64:(i+1)*64,j*64:(j+1)*64].astype(np.float32)/255; y,x=np.mgrid[0:64,0:64]; b=np.tile(np.array([[0,2],[3,1]])/4-.375,(32,32)); k=np.clip(np.floor((1.18-x/64*.95-y/64*.18)*6+b*1.0)/6,.10,1.12)[...,None]; rim=((x>44)&(lumf(f)>.16))[...,None]*np.array({'night':(.10,.16,.28),'blood':(.30,.02,.04),'plague':(.14,.24,.03)}[st]); o=f*k*np.array([1.05,.95,.92])+rim*.9
     n=noise(64,64,5,i,2)>1.35; o[n]*=.72; g=G[st][0]; return g(np.clip(o,0,1),np.zeros((64,64),bool))

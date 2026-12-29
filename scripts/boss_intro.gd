@@ -215,7 +215,7 @@ func _crowd() -> void:
 			p.x += signf(off.x + 0.01) * clampf((off.y + 70.0) * 0.9, 0.0, 74.0 - absf(off.x))
 		s.visible = run and p.y < 690.0
 		s.position = p
-		s.frame_coords.x = int((past + x[3]) * 13.0) % 8
+		s.frame_coords.x = int((past + x[3]) * 9.0) % 8
 	if _n == 6 and _at(0.1, "run"):
 		for i in 3:
 			Sfx.play("groan%d" % i, Vector2.INF, 1.0, 0.3)
@@ -252,7 +252,7 @@ func _grab(home: Vector2) -> void:
 	_boss.left = false
 	_boss.state = Brute.WALK if _t < 0.8 else Brute.SLAM if _t < 2.0 else Brute.WALK
 	_prey.visible = _t < 1.9
-	_prey.frame_coords.x = int(_t * 13.0) % 8
+	_prey.frame_coords.x = int(_t * 9.0) % 8
 	_prey.modulate = Color.WHITE
 	if _t < 0.8:
 		_prey.position = home + Vector2(-116 + 66 * _t / 0.8, 12)
@@ -262,7 +262,7 @@ func _grab(home: Vector2) -> void:
 		_prey.z_index = 1
 		_prey.modulate = Color.WHITE.lerp(Color(0.16, 0.13, 0.13), clampf((_t - 1.2) / 0.6, 0, 1))
 	if _at(0.8, "grab"):
-		Sfx.play("hurt", Vector2.INF, 2.0, 0.0)
+		Sfx.play("hurt_bucker", Vector2.INF, 2.0, 0.0)
 		game.shake = 3.0
 	if _at(1.9, "ash"):
 		Sfx.play("kill", Vector2.INF, 5.0)

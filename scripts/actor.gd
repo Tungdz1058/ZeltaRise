@@ -1,6 +1,7 @@
 class_name Actor
 extends Node2D
 ## Hình của một người chơi (mình hoặc đồng đội).
+const STRIDE := 40.0        # một vòng hai bước chạy được bấy nhiêu pixel, khoảng 2,3 vòng mỗi giây
 var slot := 0
 static var plain := false   # đang dựng cảnh cắt: không hiện tên và thanh máu
 var who := ""
@@ -50,7 +51,7 @@ func _ready() -> void:
 	max_hp = Net.legacy.max_hp(slot, chr)
 	hp = max_hp
 	add_child(Art.shadow())
-	Art.put(_body, "players", 20, 4, Vector2(2, -18))
+	Art.put(_body, "players", 24, 4, Vector2(2, -18))
 	add_child(_body)
 	Art.put(_part, Game.items_file(load_round), Sim.D_KINDS)
 	_part.frame = 5
@@ -139,30 +140,31 @@ func _process(dt: float) -> void:
 	var way := position.x - _from.x
 	_from = position
 	if d < 30.0:
-		_step = fposmod(_step + d / 19.0 * (-1.0 if absf(way) > d * 0.4 and way < 0.0 != left else 1.0), 1.0)
+		_step = fposmod(_step + d / STRIDE * (-1.0 if absf(way) > d * 0.4 and way < 0.0 != left else 1.0), 1.0)
 	var f := 0
 	var bob := 0.0
 	var stuck := marks & Skills.M_PIN != 0
 	var carry := marks & Skills.M_CARRY != 0
 	if state == 1 or stuck:
-		f = 18 + int(_t * 1.5) % 2
+		f = 22 + int(_t * 1.5) % 2
 	elif flags & Sim.F_ROLL:
 		_roll += dt * 17.0
-		f = 12 + int(_roll) % 6
+		f = 16 + int(_roll) % 6
 	elif _moved > 20.0:
-		f = 4 + int(_step * 8.0) % 8
-		bob = absf(sin(int(_step * 8.0) % 8 * PI / 4.0)) * 0.8 - 0.3
+		var k := int(_step * 12.0) % 12
+		f = 4 + k
+		bob = 0.47 + 0.53 * cos(TAU * 2.0 * (k / 12.0 - 0.16))   # tay súng nhún theo vai
 	else:
 		f = int(_t * 3.2) % 4
 		bob = [0.0, 0.23, 0.4, 0.2][f]
 	if not flags & Sim.F_ROLL:
 		_roll = 0.0
-	_body.frame = chr * 20 + f
+	_body.frame = chr * 24 + f
 	var lift := carry and not (load_round == 9 and Net.solo)   # hai tay giơ món đồ lên đầu
 	_gun.visible = state == 0 and not flags & Sim.F_ROLL and not stuck
 	_part.visible = carry and state == 0
 	var run := _moved > 20.0
-	var at := Vector2((0.0 if run else -1.6) * (-1.0 if left else 1.0), -22.7 + bob)
+	var at := Vector2((0.5 if run else -1.6) * (-1.0 if left else 1.0), -22.7 + bob)
 	if lift:
 		_gun.rotation = 0.0
 		_gun.flip_v = false

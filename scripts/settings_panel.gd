@@ -97,6 +97,7 @@ func _show(msg := " ") -> void:
 			_slider("Âm lượng tổng", "master", 0, 100, 5)
 			_slider("Nhạc nền", "music", 0, 100, 5)
 			_slider("Hiệu ứng", "sfx", 0, 100, 5, func() -> void: Sfx.play("shot"))
+			_own_music()
 		1:
 			var g := GridContainer.new()
 			g.columns = 2
@@ -132,6 +133,39 @@ func _show(msg := " ") -> void:
 			_choice("Màu tâm ngắm", "cross_color", [["Kem", 0], ["Lục", 1], ["Lam", 2], ["Hồng", 3], ["Vàng", 4]])
 			_choice("Cỡ tâm ngắm", "cross_size", [["Nhỏ", 70], ["Vừa", 100], ["Lớn", 150], ["Rất lớn", 200]])
 			_note("Bấm một lần: bấm để bắt đầu cứu, bấm lại hoặc di chuyển để dừng.")
+
+## Nhạc riêng của người chơi và danh sách nguồn âm thanh.
+func _own_music() -> void:
+	var h := _row("Nhạc riêng")
+	for x: Array in [["Mở thư mục nhac", func() -> void:
+			DirAccess.make_dir_recursive_absolute(Sfx.own_dir())
+			OS.shell_open(Sfx.own_dir())], ["Đọc lại", func() -> void:
+			var got := Sfx.own_music()
+			_show("Đang dùng: %s." % ", ".join(got) if got.size() > 0 else "Chưa thấy file nào trong thư mục nhac.")], ["Nguồn âm thanh", func() -> void: _credits()]]:
+		var b := UI.button(x[0])
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.pressed.connect(x[1])
+		h.add_child(b)
+	_note("Bỏ file nhạc của bạn vào thư mục nhac cạnh file game, đặt tên: nha_may, dam_lay, boss, menu hoặc phong_nghi (đuôi .mp3, .ogg hay .wav). Có file nào thì bài đó thay nhạc của game. Xóa file rồi bấm Đọc lại để về nhạc gốc.")
+
+func _credits() -> void:
+	for c in _body.get_children():
+		c.queue_free()
+	var t := RichTextLabel.new()
+	t.custom_minimum_size = Vector2(720, 392)
+	t.add_theme_font_override("normal_font", UI.font())
+	t.add_theme_font_size_override("normal_font_size", 16)
+	var out := PackedStringArray()
+	for l: String in FileAccess.get_file_as_string("res://assets/sfx/NGUON.md").split("\n"):
+		var c := l.split("|")
+		if l.begins_with("#"):
+			out.append(l.trim_prefix("## ").trim_prefix("# ").to_upper())
+		elif c.size() > 4 and not c[1].begins_with("---") and c[1].strip_edges() != "Bản thu":
+			out.append("%s, %s (%s)" % [c[1].strip_edges(), c[2].strip_edges(), c[3].strip_edges()])
+		elif c.size() < 4:
+			out.append(l)
+	t.text = "\n".join(out)
+	_body.add_child(t)
 
 func _note(t: String) -> void:
 	var l := UI.label(t, 16, UI.DIM)

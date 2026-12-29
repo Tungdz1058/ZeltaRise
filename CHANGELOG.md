@@ -1,5 +1,32 @@
 # Nhật ký thay đổi
 
+## 1.2.2 (2026-12-29): Âm thanh thu thật, nhạc mới cho từng khu vực, dáng chạy tự nhiên hơn
+
+### Thêm
+- **Nhạc viết mới, chơi bằng nhạc cụ thu thật.** Nhà máy và Đầm Lầy Độc có hai bài khác nhau, mỗi bài ba lớp dồn dần theo số quái vây quanh. Nhạc menu, phòng nghỉ và Boss cũng làm mới.
+- **Thư mục `nhac` cạnh file game:** bỏ file nhạc của bạn vào, đặt tên `nha_may`, `dam_lay`, `boss`, `menu` hoặc `phong_nghi` (đuôi .mp3, .ogg hay .wav) thì bài đó thay nhạc của game.
+- **Giọng người thật khi mất máu:** 4 nhân vật có giọng riêng, mỗi người 4 tiếng, Renna là giọng nữ. Gục và ho cũng là giọng thật.
+- **Thay đạn riêng cho từng khẩu,** đúng nhịp nạp. Shotgun nghe từng viên. Né hoặc đổi súng giữa chừng thì tiếng cũng dừng. Bắn xong nghe vỏ đạn rơi.
+- Cài đặt, mục Âm thanh: nút **Mở thư mục nhac**, **Đọc lại** và **Nguồn âm thanh** (tên tác giả các bản thu).
+- Bài kiểm tra mới `tests/sound.tscn`.
+
+### Sửa
+- **Tiếng súng thu thật.** Súng trường và Tiểu liên có 3 tiếng thay phiên nên bắn liên thanh không bị đều đều.
+- **Còi hú** là còi phòng không thật, hú lên rồi hạ dần. Chuông báo động, tiếng nổ, đập, kim loại va, nước, lửa cũng là tiếng thật.
+- **Tiếng gầm của quái lớn** trầm hơn, không còn hú kéo dài.
+- **Dáng chạy của nhân vật:** vẽ lại 12 hình mỗi vòng, sải chân dài, có nhún người. Chân chậm còn một nửa. Tốc độ di chuyển giữ nguyên.
+- **Zombie:** bước dài và chậm hơn, tốc độ giữ nguyên.
+- Công cụ vẽ hình `tools/art2` còn gọi một ảnh đã xóa nên không chạy lại được.
+
+### Xóa
+- Ba tiếng sinh vật hú ở xa và tiếng rên trong tiếng nền đầm lầy.
+- Nhạc tạo bằng máy của bản 1.2.1 và `tools/audio/music.py`.
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.2.2. File lưu và tiến trình cũ dùng tiếp được. Luật chơi và độ khó giữ nguyên bản 1.2.
+- Muốn dùng nhạc riêng: xem mục Hình ảnh và âm thanh trong HUONG_DAN.md. Mỗi người tự bỏ file vào máy mình, không gửi qua mạng.
+- Tạo lại âm thanh và nhạc từ đầu: `sh tools/audio/lay_nguon.sh <thư mục trống>`.
+
 ## 1.2.1 (2026-12-29): Vẽ lại toàn bộ hình ảnh, nhạc kinh dị, ánh sáng và giao diện mới
 
 ### Thêm

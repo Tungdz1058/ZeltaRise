@@ -22,7 +22,7 @@ def bloat(ph,act):
             for i in range(5): a=i*1.25+.4; f.line((C[0]+5+math.cos(a)*4,C[1]+math.sin(a)*4),(C[0]+5+math.cos(a)*15*sw,C[1]+math.sin(a)*14*sw),Q['zgreen'][0],m)
             [boil(f,C[0]+a,C[1]+b,c,PGR,True) for a,b,c in((-14,-10,3.4),(-17,3,2.6),(17,12,2.8),(-6,17,2.4),(3,-17,2.4))]
         if st=='head': zhead(f,hd[0]-1,hd[1]+4,r,'bald',55,2.); [boil(f,hd[0]+a,hd[1]+b,c,Q['pus']) for a,b,c in((-7,2,2.6),(3,-6,2.),(7,9,2.))]; return True
-    return zombie2('bald',ph,9,'zgreen','olive','pants',mut=mu,size=(140,134),ox=16,reach=0,act=act,A=6.5)
+    return zombie2('bald',ph,9,'zgreen','olive','pants',mut=mu,size=(140,134),ox=16,reach=0,act=act,A=10)
 def acid(ph,act):
     def mu(st,f,hip,shd,hd,r,ph,k):
         if st=='back': m=blob(f,[(shd[0]-10,shd[1]+6,9,13),(shd[0]-14,shd[1]+15,7,9)],Q['pus'],'skin',90); veins(f,m,5,Q['pus'][1],1); tent(f,[(shd[0]-10,shd[1]+2),(shd[0]-18,shd[1]-16),(hd[0]-12,hd[1]-10),(hd[0]-3,hd[1]+6)],2.4,1.8,Q['raw'],91)

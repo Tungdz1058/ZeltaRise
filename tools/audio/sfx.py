@@ -1,6 +1,7 @@
 """Tiếng động của game. Dùng: python3 tools/audio/sfx.py assets/sfx"""
 import sys; from synth import *
-O=sys.argv[1]; os.makedirs(O,exist_ok=True); S=lambda n,x,g=.8:save(n,x,g,O)
+O=sys.argv[1]; os.makedirs(O,exist_ok=True); REAL=set('shot shotgun smg sniper reload empty hurt down cough siren alarm roar rage screech snarl gurgle groan3 groan4 groan5 breath fuse boom slam clang splash drip burn kill hit far0 far1 far2 far3 far4 far5'.split())   # các tiếng này lấy từ bản thu thật, xem real.py
+S=lambda n,x,g=.8:n in REAL or save(n,x,g,O)
 def crack(d,k,f=9000): a=T(d); return hp(N(a),900)*ex(a,k)
 def thump(d,f0,f1,k,s=14): a=T(d); return sweep(a,f0,f1,s)*ex(a,k)
 def gun(cr,bo,f0,f1,kb,tail,k,g=2.2,low=0.): x=mix(crack(.10,cr)*1.0,lp(N(T(.22)),2400)*ex(T(.22),bo)*.9,thump(.35,f0,f1,kb)*1.3,low*lp(N(T(.6)),420)*ex(T(.6),7)*2.2); x=dist(x/np.abs(x).max(),g); return rev(x,k,HALL,tail)

@@ -3,7 +3,7 @@ extends Node2D
 ## Trận đấu trên từng máy: điều khiển nhân vật của mình, vẽ những gì host báo về.
 const DELAY := 110.0  # ms: vẽ trễ một chút để chuyển động mượt khi mạng chập chờn
 
-const STRIDE := [15.0, 25.0, 13.0, 14.0, 26.0, 22.0, 24.0, 15.0]   # một vòng bước của từng loại đi được bao xa
+const STRIDE := [25.0, 38.0, 18.0, 23.0, 36.0, 32.0, 30.0, 24.0]   # một vòng bước của từng loại đi được bao xa
 
 class ZV:
 	var node: Sprite2D
@@ -84,6 +84,7 @@ var epoch := 0
 var roll_t := 0.0
 var roll_dir := Vector2.ZERO
 var reload_t := 0.0
+var _loading := false      # đang nghe tiếng thay băng đạn
 var cool := 0.0
 var kick := 0.0
 var using := false
@@ -537,6 +538,9 @@ func _control(dt: float) -> void:
 	cool -= dt
 	web_t = maxf(0.0, web_t - dt)
 	_empty_t -= dt
+	if _loading and reload_t <= 0.0:   # né, đổi súng hoặc bị đè thì thôi nạp
+		_loading = false
+		Sfx.load_stop()
 	skill_lock -= dt
 	_rolled = 0.0 if roll_t > 0.0 else _rolled + dt
 	kick = maxf(0.0, kick - dt * 0.35)
@@ -761,15 +765,20 @@ func _gun(i: Dictionary, dt: float) -> void:
 			var n := mini(1 if Tuning.G_SHELL[g] else Tuning.G_MAG[g] - mag, reserve)
 			mag += n
 			loads += 1
+			_loading = false
 			pend.append([loads, g, n])
 			Net.act(["load", g, n])
 			if Tuning.G_SHELL[g] and mag < Tuning.G_MAG[g] and reserve > 0:
 				reload_t = Tuning.G_RELOAD[g]
-				Sfx.play("swap", pos, -6.0)
+				Sfx.play("shell", pos, 3.0)
 		return
 	if (i.reload and mag < Tuning.G_MAG[g] or mag == 0) and reserve > 0:
 		reload_t = Tuning.G_RELOAD[g]
-		Sfx.play("reload", pos)
+		if Tuning.G_SHELL[g]:
+			Sfx.play("shell", pos, 3.0)
+		else:
+			_loading = true
+			Sfx.load_gun(g)
 	elif i.shoot and cool <= 0.0:
 		if mag == 0:
 			if _empty_t <= 0.0:
@@ -1195,7 +1204,7 @@ func _draw_zombies(dt: float) -> void:
 		if not v.stun:
 			v.haste = maxf(0.0, v.haste - dt)
 			var d := v.node.position.distance_to(v.last)
-			v.phase += (d / STRIDE[v.kind] * 8.0 if d < 30.0 else 0.0) + dt * 0.6
+			v.phase += (d / STRIDE[v.kind] * 8.0 if d < 30.0 else 0.0) + dt * 0.4
 		v.last = v.node.position
 		v.flash = maxf(0.0, v.flash - dt * 9.0)
 		var f := int(v.phase) % 8
@@ -1261,6 +1270,8 @@ func zombie_near(p: Vector2) -> bool:
 func _show_shot(slot: int, p: Vector2, ang: float, g: int) -> void:
 	fx.shot(p, ang, g)
 	Sfx.play(["shot", "shotgun", "smg", "sniper", "flame"][g], p, -3.0 if slot == Net.my_slot else -8.0)
+	if slot == Net.my_slot and g != Items.SHOTGUN and g != Items.FLAME and randf() < 0.5:
+		get_tree().create_timer(randf_range(0.35, 0.5)).timeout.connect(func() -> void: Sfx.play("brass", p, 0.0, 0.12))
 	if actors.has(slot):
 		actors[slot].fire()
 
@@ -1814,13 +1825,12 @@ func _on_event(e: Array) -> void:
 			if actors.has(e[1]):
 				actors[e[1]].hurt()
 				fx.burst(actors[e[1]].position, randf() * TAU, 6, Color("c0313c"))
-				Sfx.play("hurt", actors[e[1]].position)
+				Sfx.voice(actors[e[1]].chr, actors[e[1]].position, e[0] == "down")
 			if e[1] == Net.my_slot:
 				shake = 5.0
 				hud.pain = 1.0
 			if e[0] == "down":
 				Dev.say("down %d" % e[1])
-				Sfx.play("down")
 				hud.feed("%s bị hạ gục" % nm(e[1]), UI.RED)
 		"revive":
 			Dev.say("revive %d by %d" % [e[1], e[2]])

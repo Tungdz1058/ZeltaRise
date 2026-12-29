@@ -43,6 +43,19 @@ def stand(who,mode,k):
     for i in(1,0):
         fx,fy,ro=L[i]; h0=hip+np.array([4.4 if i else -3.8,0]); kn,an=ik(h0,np.array([h0[0]+fx+(2.5 if i else -1)*(mode=='idle'),gy-4+fy]),21,20.4,1); leg(f,who,h0,kn,an,ro*.8,i,.72 if i else 1.)
     f.off(*shd); f.limb([shd+np.array([1,0]),hd+np.array([0,6])],[4.6*min(w,1),4.4*min(w,1)],r,'skin',40,flat=-.3); torso(f,who,hip[0],hip[1],shd); f.off(*hd); hhead(f,hd[0],hd[1],who); return f.done(),shd
+# (pha, x, y nhấc cổ chân, góc bàn chân) - một vòng chạy của người thật
+KEY=[(0.,17.,-1.,-.28),(.07,12.5,0.,0.),(.17,1.,0.,0.),(.27,-11.,-.6,.18),(.35,-20.,-5.5,.75),(.46,-24.,-14.,1.25),(.58,-15.,-18.,1.15),(.70,2.,-15.,.65),(.82,17.,-9.5,.12),(.92,21.,-4.5,-.22)]
+def leg_at(p):
+    p%=1.; K=[(a-1,*b) for a,*b in KEY[-2:]]+KEY+[(a+1,*b) for a,*b in KEY[:2]]
+    i=max(j for j in range(1,len(K)-2) if K[j][0]<=p); a,b,c,d=(np.array(K[i+j],float) for j in(-1,0,1,2)); t=(p-b[0])/(c[0]-b[0]); h=c[0]-b[0]
+    m1=(c-a)/(c[0]-a[0])*h; m2=(d-b)/(d[0]-b[0])*h; q=(2*t**3-3*t*t+1)*b+(t**3-2*t*t+t)*m1+(-2*t**3+3*t*t)*c+(t**3-t*t)*m2; return q[1],min(0.,q[2]),q[3]
+def run(who,k,n=12):
+    """chạy: người thấp nhất lúc chân trụ gánh, cao nhất lúc hai chân rời đất"""
+    p=k/n; f=F(CW,CH,SEED[who]); T_,B_,r,w=cols(who); gy=FY; L=[leg_at(p),leg_at(p+.5)]
+    hip=np.array([FX-6.,gy-4-37.6+1.6*math.cos(4*math.pi*(p-.16))]); lean=9.5+.8*math.sin(4*math.pi*p); shd=hip+np.array([lean,-31.]); hd=shd+np.array([5.,-13.6]); back(f,who,shd)
+    for i in(1,0):
+        fx,fy,ro=L[i]; h0=hip+np.array([3.4 if i else -2.8,0]); kn,an=ik(h0,np.array([h0[0]+fx,gy-4+fy]),21,20.4,1); leg(f,who,h0,kn,an,ro,i,.72 if i else 1.)
+    f.off(*shd); f.limb([shd+np.array([1,0]),hd+np.array([0,6])],[4.6*min(w,1),4.4*min(w,1)],r,'skin',40,flat=-.3); torso(f,who,hip[0],hip[1],shd); f.off(*hd); hhead(f,hd[0],hd[1],who); return f.done()
 def headspr(who):
     f=F(60,70,SEED[who]); hhead(f,32,36,who); return f
 def turn(s,ang):
@@ -88,12 +101,13 @@ def arms(who,gun):
     return f.done()
 def cell(a):
     kind,who,k=a
-    if kind=='idle' or kind=='run': return stand(who,kind,k)[0]
+    if kind=='run': return run(who,k)
+    if kind=='idle': return stand(who,kind,k)[0]
     if kind=='roll': return roll(who,k)
     if kind=='down': return down(who,k)
     return arms(who,k)
 if __name__=='__main__':
-    J=[(m,w,k) for w in WHO for m,n in(('idle',4),('run',8),('roll',6),('down',2)) for k in range(n)]; A=[('arms',w,g) for w in WHO for g in GUN+['carry']]
+    J=[(m,w,k) for w in WHO for m,n in(('idle',4),('run',12),('roll',6),('down',2)) for k in range(n)]; A=[('arms',w,g) for w in WHO for g in GUN+['carry']]
     with Pool(2) as p: S=p.map(cell,J+A,4)
-    sheet('players',S[:len(J)],20,CW,CH); sheet('arms',S[len(J):],6,AW,AH)
+    sheet('players',S[:len(J)],24,CW,CH); sheet('arms',S[len(J):],6,AW,AH)
     sheet('guns',[gspr(g) for g in GUN],5,90,30,center=True)

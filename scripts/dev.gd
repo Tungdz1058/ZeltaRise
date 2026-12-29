@@ -8,12 +8,17 @@ func _enter_tree() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=", true, 1)
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if has("seed"):
+		seed(int(num("seed")))
 
 func has(k: String) -> bool:
 	return a.has(k)
 
 func num(k: String, d := 0.0) -> float:
 	return float(a[k]) if a.has(k) else d
+
+func text(k: String) -> String:
+	return a.get(k, "")
 
 func _ready() -> void:
 	Engine.physics_ticks_per_second = int(60 * num("speed", 1.0))  # giữ nguyên bước 1/60 giây, không thì đạn nhảy qua zombie
@@ -28,6 +33,38 @@ func _ready() -> void:
 		for t in String(a.get("at", "5")).split(","):
 			get_tree().create_timer(float(t)).timeout.connect(_shot.bind(t))
 
+## --draw=8-28,75-110: khi quay video thì chỉ vẽ trong các khoảng giây này cho nhanh.
+## --draw=auto --budget=60: tự vẽ 10 giây đầu và lúc quái đông, đủ 60 giây hoặc xong tầng thì thoát.
+var _on := false
+var _held := 0.0      # đoạn đang quay dài bao lâu
+var _calm := 0.0      # đã vắng quái bao lâu
+var _used := 0.0
+var _done := 0.0
+
+func _process(_dt: float) -> void:
+	if not has("draw"):
+		return
+	var t := Engine.get_process_frames() / 30.0
+	var on := false
+	if text("draw") == "auto":
+		var dt := 1.0 / 30.0
+		_calm = 0.0 if Sfx.heat > num("hot", 0.3) else _calm + dt
+		on = t < 11.0 or _calm < 0.1 or _on and (_held < 9.0 or _calm < 2.5)
+		_done = _done + dt if t > 15.0 and Sfx._mood == "calm" else 0.0
+		on = on or _done > 0.0
+		_held = _held + dt if on and _on else 0.0
+		_used += dt if on else 0.0
+		if _used > num("budget", 60.0) or _done > 2.5:
+			say("cut off")
+			get_tree().quit()
+	else:
+		for k in text("draw").split(","):
+			on = on or t >= float(k.get_slice("-", 0)) - 0.3 and t <= float(k.get_slice("-", 1)) + 0.1
+	if on != _on:
+		say("cut %s" % ("on" if on else "off"))
+	_on = on
+	RenderingServer.render_loop_enabled = on
+
 func _shot(t: String) -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 6:
@@ -38,4 +75,4 @@ func _shot(t: String) -> void:
 
 func say(s: String) -> void:
 	if has("log"):
-		print("[%s] %.1f %s" % [a.get("profile", "0"), Time.get_ticks_msec() / 1000.0, s])
+		print("[%s] %.1f %s" % [a.get("profile", "0"), (Engine.get_process_frames() / 30.0 if has("draw") else Time.get_ticks_msec() / 1000.0), s])
