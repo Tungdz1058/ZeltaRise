@@ -10,6 +10,7 @@ var cam := Camera3D.new()
 var gun := Gun.new()
 var torch := SpotLight3D.new()
 var spill := SpotLight3D.new()
+var bounce := OmniLight3D.new()
 var torch_on := true
 var yaw := PI
 var pitch := 0.0
@@ -17,8 +18,8 @@ var vel := Vector3.ZERO
 var hp := 100.0
 var sta := 100.0
 var kits := 3
-var mags := [30, 6]
-var ammo := [120, 18]
+var mags := [30, 8]
+var ammo := [120, 24]
 var cool := 0.0
 var load_t := 0.0
 var load_n := 0.0
@@ -31,6 +32,7 @@ var punch := Vector2.ZERO
 var spread := 0.0
 var _turn := Vector2.ZERO
 var _step := 0.0
+var _foot := 0
 var _breath := 0.0
 var _bob := 0.0
 var _roll := 0.0
@@ -49,19 +51,32 @@ func _ready() -> void:
 	cam.add_child(gun)
 	world.add_child(torch)
 	world.add_child(spill)
-	torch.spot_range = 30.0
-	torch.spot_angle = 23.0
-	torch.spot_angle_attenuation = 0.9
-	torch.spot_attenuation = 0.75
-	torch.light_energy = 7.5
-	torch.light_color = Color(1.0, 0.95, 0.84)
+	torch.spot_range = 34.0
+	torch.spot_angle = 36.0
+	torch.spot_angle_attenuation = 0.25
+	torch.spot_attenuation = 0.8
+	torch.light_energy = 16.0
+	torch.light_color = Color(1.0, 0.95, 0.86)
+	torch.light_projector = load("res://tex/cookie.png")
+	torch.light_size = 0.025
+	torch.light_volumetric_fog_energy = 0.55
 	torch.shadow_enabled = true
-	torch.shadow_bias = 0.04
-	torch.shadow_blur = 1.4
+	torch.shadow_bias = 0.03
+	torch.shadow_normal_bias = 0.6
+	torch.shadow_blur = 1.0
+	world.add_child(bounce)          # ánh sáng dội lại từ chỗ đèn chiếu vào
+	bounce.omni_range = 7.0
+	bounce.omni_attenuation = 1.2
+	bounce.light_specular = 0.0
+	bounce.light_volumetric_fog_energy = 0.0
+	for l: Light3D in [torch, spill]:
+		l.light_cull_mask = 0xFFFFF ^ 4
 	spill.spot_range = 13.0
 	spill.spot_angle = 52.0
 	spill.spot_attenuation = 1.0
-	spill.light_energy = 0.75
+	spill.light_energy = 0.5
+	spill.light_specular = 0.2
+	spill.light_volumetric_fog_energy = 0.0
 	spill.light_color = Color(0.85, 0.9, 1.0)
 
 func eye() -> Vector3:
@@ -116,7 +131,8 @@ func tick(dt: float) -> void:
 	_step -= pace * dt
 	if _step <= 0.0 and pace > 0.6:
 		_step = 1.75 if sprint else 1.35
-		Snd.ui("knock", -21.0 if crouch > 0.5 else -13.0 if not sprint else -9.0, randf_range(0.5, 0.62))
+		_foot = (_foot + 1) % 6
+		Snd.ui("step%d" % _foot, -24.0 if crouch > 0.5 else -15.0 if not sprint else -10.0, randf_range(0.88, 1.06))
 		if sprint:
 			main.noise(position, 9.0)
 	_bob += dt * pace * 1.95
@@ -152,7 +168,12 @@ func _light(dt: float) -> void:
 		var l := v.length()
 		if l < near and v.dot(-g.basis.z) > l * 0.88:
 			near = l
-	torch.light_energy = lerpf(torch.light_energy, lerpf(1.5, 7.5, clampf((near - 0.8) / 8.0, 0.0, 1.0)), minf(1.0, dt * 7.0))
+	torch.light_energy = lerpf(torch.light_energy, lerpf(1.1, 26.0, pow(clampf((near - 0.9) / 9.5, 0.0, 1.0), 1.15)), minf(1.0, dt * 7.0))
+	var hit := g.origin - g.basis.z * minf(near, 14.0)
+	bounce.global_position = bounce.global_position.lerp(hit + g.basis.z * 0.7 + Vector3(0, 0.25, 0), minf(1.0, dt * 14.0))
+	bounce.light_energy = 0.55 * clampf(1.6 - near / 12.0, 0.15, 1.0)
+	bounce.light_color = Color(0.92, 0.88, 0.80)
+	bounce.visible = torch_on
 	torch.visible = torch_on
 	spill.visible = torch_on
 
@@ -243,12 +264,17 @@ func _guns(dt: float) -> void:
 	pitch = clampf(pitch + deg_to_rad(k.x) * randf_range(0.8, 1.2), -1.45, 1.45)
 	yaw += deg_to_rad(k.y) * randf_range(-1, 1)
 	punch.y += deg_to_rad(k.x) * 0.9
-	shake = maxf(shake, 0.35 if g == 0 else 1.6)
-	Snd.ui("shot%d" % (randi() % 3) if g == 0 else "shotgun", -5.0 if g == 0 else -1.0, randf_range(0.96, 1.04))
+	shake = maxf(shake, 0.35 if g == 0 else 2.6)
+	if g == 1:   # Shotgun giật cả người lùi nửa bước
+		vel += Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.7)
+		get_tree().create_timer(0.30).timeout.connect(func() -> void:
+			if hp > 0 and gun.gi == 1:
+				Snd.ui("shell%d" % (randi() % 4), -7.0, 0.72))
+	Snd.ui("shot%d" % (randi() % 3) if g == 0 else "shotgun", -6.0 if g == 0 else 1.0, randf_range(0.97, 1.03))
 	main.noise(position, 17.0)
 	var base := cam.global_transform
-	var n := 1 if g == 0 else 9
-	var cone := (0.004 if inp.aim else 0.016 + spread * 0.022 + Vector2(vel.x, vel.z).length() * 0.0035) if g == 0 else (0.036 if inp.aim else 0.052)
+	var n := 1 if g == 0 else 10
+	var cone := (0.004 if inp.aim else 0.016 + spread * 0.022 + Vector2(vel.x, vel.z).length() * 0.0035) if g == 0 else (0.030 if inp.aim else 0.044)
 	for i in n:
 		var a := randf() * TAU
 		var r := sqrt(randf()) * cone

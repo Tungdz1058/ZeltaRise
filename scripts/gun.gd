@@ -3,10 +3,10 @@ extends Node3D
 ## Súng và hai tay trước mặt. Mọi khối đều dựng bằng mã.
 const NAMES := ["Súng trường", "Shotgun"]
 const MAG := [30, 6]
-const DMG := [26.0, 15.0]
-const RATE := [0.105, 0.95]
-const LOADS := [2.05, 0.55]
-const KICK := [Vector2(0.55, 0.35), Vector2(4.2, 1.0)]
+const DMG := [27.0, 27.0]          # Shotgun: sát thương mỗi viên bi, một phát 10 viên
+const RATE := [0.105, 0.82]
+const LOADS := [2.05, 0.46]
+const KICK := [Vector2(0.55, 0.35), Vector2(5.6, 1.4)]
 var gi := 0
 var body: Array[Node3D] = []
 var pump: Node3D
@@ -19,7 +19,7 @@ var _rec := 0.0
 var _rot := 0.0
 var _pump := 0.0
 var _swap := 0.0
-var _load := 0.0        # đang thay đạn: 0..1
+var _ld := 0.0        # đang thay đạn: 0..1
 var _bob := 0.0
 var _lag := Vector2.ZERO
 var aim := 0.0
@@ -29,6 +29,10 @@ func _ready() -> void:
 	body = [_rifle(), _shotgun()]
 	for b in body:
 		add_child(b)
+		for sk: Skeleton3D in b.find_children("*", "Skeleton3D", true, false):   # đặt lại tư thế khi đã vào cây, không thì tay duỗi thẳng
+			for i in sk.get_bone_count():
+				sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * Quaternion(Vector3.UP, 0.0001))
+			sk.force_update_all_bone_transforms()
 	flash = MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.34, 0.34)
@@ -37,133 +41,161 @@ func _ready() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.disable_fog = true
 	m.albedo_texture = Geo.tex("flash0")
-	m.albedo_color = Color(1.6, 1.4, 1.1)
+	m.albedo_color = Color(5.0, 4.0, 2.8)
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
 	flash.material_override = m
 	flash.visible = false
 	add_child(flash)
 	flash_l.light_color = Color(1.0, 0.72, 0.38)
-	flash_l.omni_range = 11.0
+	flash_l.omni_range = 13.0
+	flash_l.light_volumetric_fog_energy = 0.6
+	flash_l.shadow_enabled = false
 	flash_l.light_energy = 0.0
 	add_child(flash_l)
+	var fill := OmniLight3D.new()      # đèn pin không chiếu vào súng, chỉ có chút ánh dội
+	fill.light_cull_mask = 4
+	fill.light_energy = 0.5
+	fill.light_color = Color(0.85, 0.92, 1.0)
+	fill.omni_range = 2.0
+	fill.position = Vector3(-0.35, 0.45, 0.25)
+	fill.light_volumetric_fog_energy = 0.0
+	add_child(fill)
 	pick(0, true)
 
-func _put(st: SurfaceTool, x: float, y: float, z: float, s: Vector3, rx := 0.0, bev := 0.004) -> void:
-	Geo.block(st, Transform3D(Basis(Vector3.RIGHT, rx), Vector3(x, y, z)), s, bev)
+static func _load(n: String) -> Node3D:
+	var o: Node3D = load("res://guns/%s.glb" % n).instantiate()
+	for m: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		m.layers = 4
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in m.mesh.get_surface_count():
+			var k: StandardMaterial3D = m.mesh.surface_get_material(i)
+			k.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			k.metallic_specular = 0.55
+			k.normal_scale = 1.25
+	return o
 
-func _pipe(st: SurfaceTool, x: float, y: float, z: float, r: float, l: float, r1 := -1.0, rx := 0.0) -> void:
-	Geo.tube(st, Transform3D(Basis(Vector3.RIGHT, rx), Vector3(x, y, z)), r, r if r1 < 0 else r1, l, 14)
-
-func _steel(t := Color(0.62, 0.64, 0.68)) -> StandardMaterial3D:
-	var m: StandardMaterial3D = Geo.mat("steel", 0.45, 0.65, Vector3.ONE, t * 0.5).duplicate()
-	m.normal_scale = 0.3
-	m.metallic = 0.45
-	return m
+func _part(o: Node3D, n: String) -> Node3D:
+	return o.find_children(n, "MeshInstance3D", true, false)[0]
 
 func _rifle() -> Node3D:
 	var o := Node3D.new()
-	var a := Geo.begin()
-	_put(a, 0, 0.012, 0.02, Vector3(0.044, 0.062, 0.27), 0, 0.006)            # thân
-	_put(a, 0, 0.052, 0.03, Vector3(0.04, 0.026, 0.24), 0, 0.01)              # nắp trên
-	_pipe(a, 0, 0.022, -0.36, 0.0095, 0.36)                                  # nòng
-	_pipe(a, 0, 0.022, -0.555, 0.015, 0.075, 0.013)                          # loa che lửa
-	_pipe(a, 0, 0.053, -0.24, 0.0105, 0.2)                                   # ống khí
-	_put(a, 0, 0.056, -0.47, Vector3(0.012, 0.05, 0.02), 0, 0.003)            # đầu ruồi
-	_put(a, 0, 0.034, -0.47, Vector3(0.026, 0.03, 0.034), 0, 0.004)
-	_put(a, 0, 0.072, -0.07, Vector3(0.03, 0.02, 0.05), 0, 0.004)             # khe ngắm
-	_put(a, 0.026, 0.036, 0.0, Vector3(0.02, 0.01, 0.016), 0, 0.003)          # tay lên đạn
-	_put(a, 0.0235, 0.022, 0.0, Vector3(0.004, 0.022, 0.075), 0, 0.001)
-	_put(a, 0, -0.042, 0.055, Vector3(0.008, 0.006, 0.07), 0, 0.002)          # vành cò
-	_put(a, 0, -0.03, 0.02, Vector3(0.008, 0.03, 0.006), 0, 0.002)
-	_put(a, 0, -0.032, 0.057, Vector3(0.006, 0.024, 0.007), 0.25, 0.002)
-	for k in 7:
-		_put(a, 0, 0.0675, -0.02 + k * 0.022, Vector3(0.03, 0.006, 0.009), 0, 0.002)
-	Geo.done(a, _steel(), o, false)
-	var w := Geo.begin()
-	_put(w, 0, 0.016, -0.2, Vector3(0.05, 0.046, 0.17), 0, 0.012)             # ốp tay
-	_put(w, 0, 0.055, -0.22, Vector3(0.036, 0.026, 0.12), 0, 0.01)
-	_put(w, 0, -0.018, 0.27, Vector3(0.034, 0.075, 0.24), 0.16, 0.012)        # báng
-	_put(w, 0, -0.045, 0.38, Vector3(0.038, 0.125, 0.03), 0.1, 0.01)
-	_put(w, 0, -0.066, 0.112, Vector3(0.032, 0.095, 0.042), -0.35, 0.01)      # tay cầm
-	Geo.done(w, Geo.mat("stock", 0.6, 0.0, Vector3.ONE * 0.8, Color(0.5, 0.45, 0.42)), o, false)
-	mag = Node3D.new()
-	o.add_child(mag)
-	var g := Geo.begin()
-	for k in 5:
-		var an := 0.12 + k * 0.1
-		_put(g, 0, -0.035 - k * 0.032, -0.052 - k * k * 0.0036, Vector3(0.026, 0.04, 0.062), -an, 0.005)
-	Geo.done(g, _steel(Color(0.42, 0.42, 0.45)), mag, false)
-	_hand(o, Vector3(0.004, -0.075, 0.118), Vector3(0.13, -0.24, 0.46), false)
-	left.append(_hand(o, Vector3(-0.004, -0.022, -0.19), Vector3(-0.26, -0.28, 0.18), true))
-	o.set_meta("tip", Vector3(0, 0.022, -0.62))
-	o.set_meta("eye", Vector3(0, 0.098, 0))
+	var g := _load("ak")
+	o.add_child(g)
+	mag = _part(g, "mag")
+	# nòng ngắn thay cho ống giảm thanh
+	var st := Geo.begin()
+	Geo.uvk = 8.0
+	Geo.tube(st, Transform3D(Basis(), Vector3(0, 0.0295, -0.395)), 0.0105, 0.0095, 0.05, 20)
+	Geo.tube(st, Transform3D(Basis(), Vector3(0, 0.0295, -0.424)), 0.0135, 0.0135, 0.026, 20)
+	Geo.uvk = 5.0
+	Geo.done(st, _black(), o, false).layers = 4
+	var gq := QuadMesh.new()      # kính trong, ám xanh nhẹ
+	gq.size = Vector2(0.0205, 0.018)
+	var gm := StandardMaterial3D.new()
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.albedo_color = Color(0.35, 0.65, 0.75, 0.05)
+	gm.roughness = 0.05
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var gl := MeshInstance3D.new()
+	gl.mesh = gq
+	gl.material_override = gm
+	gl.layers = 4
+	gl.position = Vector3(0, 0.0905, -0.0193)
+	o.add_child(gl)
+	_hand(o, false, Vector3(0.021, -0.038, 0.128), Vector3(0.0, -0.16, -1.0), Vector3(-1.0, 0.0, -0.22), Vector3(0.10, -0.24, 0.55), [0.35, 0.95, 1.05, 1.1])
+	left.append(_hand(o, true, Vector3(-0.004, -0.030, -0.135), Vector3(0.50, 0.12, -0.85), Vector3(0.42, 0.90, 0.10), Vector3(-0.42, -0.34, 0.42), [0.85, 0.85, 0.8, 0.75]))
+	o.set_meta("tip", Vector3(0, 0.0295, -0.44))
+	o.set_meta("eye", Vector3(0, 0.0905, 0))
 	return o
 
 func _shotgun() -> Node3D:
 	var o := Node3D.new()
-	var a := Geo.begin()
-	_put(a, 0, 0.012, 0.04, Vector3(0.044, 0.07, 0.22), 0, 0.012)
-	_pipe(a, 0, 0.033, -0.33, 0.0135, 0.54)
-	_pipe(a, 0, 0.001, -0.29, 0.0125, 0.44)
-	_put(a, 0, 0.016, -0.5, Vector3(0.012, 0.034, 0.02), 0, 0.003)
-	_pipe(a, 0, 0.052, -0.585, 0.004, 0.01)
-	_put(a, 0.0235, 0.018, 0.02, Vector3(0.004, 0.024, 0.08), 0, 0.001)
-	_put(a, 0, -0.04, 0.1, Vector3(0.008, 0.006, 0.07), 0, 0.002)
-	_put(a, 0, -0.03, 0.1, Vector3(0.006, 0.024, 0.007), 0.25, 0.002)
-	Geo.done(a, _steel(Color(0.5, 0.5, 0.54)), o, false)
-	var w := Geo.begin()
-	_put(w, 0, -0.03, 0.3, Vector3(0.036, 0.085, 0.26), 0.2, 0.014)
-	_put(w, 0, -0.062, 0.42, Vector3(0.04, 0.13, 0.03), 0.12, 0.012)
-	_put(w, 0, -0.045, 0.165, Vector3(0.034, 0.07, 0.07), 0.55, 0.012)
-	Geo.done(w, Geo.mat("stock", 0.6, 0.0, Vector3.ONE * 0.8, Color(0.42, 0.36, 0.34)), o, false)
+	var g := _load("spas")
+	o.add_child(g)
 	pump = Node3D.new()
 	o.add_child(pump)
-	var p := Geo.begin()
-	_put(p, 0, 0.0, -0.27, Vector3(0.05, 0.046, 0.15), 0, 0.016)
-	for k in 6:
-		_put(p, 0, 0.0, -0.33 + k * 0.024, Vector3(0.054, 0.05, 0.008), 0, 0.012)
-	Geo.done(p, Geo.mat("stock", 0.6, 0.0, Vector3.ONE * 0.8, Color(0.42, 0.38, 0.35)), pump, false)
-	_hand(o, Vector3(0.004, -0.058, 0.165), Vector3(0.13, -0.25, 0.48), false)
-	left.append(_hand(pump, Vector3(-0.004, -0.036, -0.27), Vector3(-0.26, -0.28, 0.12), true))
-	o.set_meta("tip", Vector3(0, 0.033, -0.66))
-	o.set_meta("eye", Vector3(0, 0.082, 0))
+	var p := _part(g, "pump")
+	p.owner = null
+	p.get_parent().remove_child(p)
+	pump.add_child(p)
+	_hand(o, false, Vector3(0.022, -0.006, 0.066), Vector3(0.0, -0.20, -1.0), Vector3(-1.0, 0.0, -0.18), Vector3(0.12, -0.26, 0.55), [0.4, 1.0, 1.1, 1.15])
+	left.append(_hand(pump, true, Vector3(-0.004, 0.052, -0.50), Vector3(0.48, 0.10, -0.87), Vector3(0.40, 0.91, 0.08), Vector3(-0.42, -0.36, 0.44), [0.8, 0.8, 0.78, 0.72]))
+	o.set_meta("tip", Vector3(0, 0.135, -0.93))
+	o.set_meta("eye", Vector3(0, 0.1885, 0))
 	return o
 
-## Bàn tay đeo găng nắm quanh súng và cẳng tay áo.
-func _hand(o: Node3D, at: Vector3, elbow: Vector3, lefty: bool) -> Node3D:
-	var n := Node3D.new()
-	o.add_child(n)
-	var g := Geo.begin()
-	var s := -1.0 if lefty else 1.0
-	Geo.block(g, Transform3D(Basis(Vector3.BACK, s * 0.3) * Basis(Vector3.RIGHT, 0.15), at + Vector3(0.02 * s, -0.012, 0.008)), Vector3(0.05, 0.05, 0.088), 0.016)
-	for k in 4:
-		var z := at.z - 0.036 + k * 0.022
-		Geo.tube(g, Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.RIGHT, 0.0), Vector3(at.x, at.y - 0.016 - absf(k - 1.5) * 0.002, z)), 0.0105, 0.0105, 0.062, 8)
-		Geo.tube(g, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(at.x - 0.033 * s, at.y + 0.002, z)), 0.0098, 0.009, 0.036, 8)
-	Geo.tube(g, Transform3D(Basis(Vector3.UP, 0.25 * s), Vector3(at.x + 0.03 * s, at.y + 0.022, at.z - 0.02)), 0.0095, 0.011, 0.062, 8)
-	var wrist := at + Vector3(0.024 * s, -0.022, 0.05)
-	var v := elbow - wrist
-	var bs := Basis.looking_at(-v.normalized())
-	Geo.tube(g, Transform3D(bs, wrist + v.normalized() * 0.03), 0.036, 0.03, 0.09, 12)
-	Geo.done(g, Geo.mat("glove", 0.75, 0.0, Vector3.ONE * 0.6), n, false)
-	var c := Geo.begin()
-	Geo.tube(c, Transform3D(bs, wrist + v.normalized() * 0.25), 0.066, 0.041, 0.36, 14)
-	Geo.tube(c, Transform3D(bs, wrist + v.normalized() * 0.078), 0.046, 0.046, 0.026, 14)
-	Geo.done(c, Geo.mat("cloth", 0.95, 0.0, Vector3.ONE * 1.4, Color(0.4, 0.42, 0.4)), n, false)
-	return n
+static var _blk: StandardMaterial3D
+static func _black() -> StandardMaterial3D:
+	if _blk == null:
+		_blk = StandardMaterial3D.new()
+		_blk.albedo_color = Color(0.03, 0.03, 0.032)
+		_blk.metallic = 0.85
+		_blk.roughness = 0.42
+	return _blk
+
+static func _cloth(n: String, k: float, t: Color) -> StandardMaterial3D:
+	var m: StandardMaterial3D = World.pbr(n, k, t).duplicate()
+	m.uv1_triplanar = true
+	m.normal_scale = 1.4
+	m.metallic_specular = 0.3
+	return m
+
+## Bàn tay thật nắm lấy một chỗ. palm: tâm lòng bàn tay, fd: hướng các ngón, pn: hướng lòng bàn tay, el: hướng về khuỷu tay.
+func _hand(o: Node3D, lefty: bool, palm: Vector3, fd: Vector3, pn: Vector3, el: Vector3, curl: Array) -> Node3D:
+	var hold := Node3D.new()
+	o.add_child(hold)
+	var r: Node3D = load("res://models/arms.scn").instantiate()
+	hold.add_child(r)
+	var sk: Skeleton3D = r.get_node("Skeleton3D")
+	var s := "Left" if lefty else "Right"
+	sk.get_node("Right" if lefty else "Left").free()
+	var m: MeshInstance3D = sk.get_node(s)
+	m.layers = 4
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.extra_cull_margin = 3.0
+	m.set_surface_override_material(0, _cloth("denim_fabric_03", 5.0, Color(0.46, 0.38, 0.24)))
+	m.set_surface_override_material(1, _cloth("fabric_leather_02", 7.0, Color(0.20, 0.19, 0.18)))
+	var b := func(n: String) -> int: return sk.find_bone("mixamorig_" + s + n)
+	var y := fd.normalized()
+	var x := y.cross(pn).normalized()
+	var hb := Basis(x, y, x.cross(y))
+	var wrist := palm - y * 0.088
+	var ln := sk.get_bone_rest(b.call("Hand")).origin.length()
+	var fy := -el.normalized()
+	var fx := fy.cross(hb.z).normalized()
+	var fb := Basis(fx, fy, fx.cross(fy))
+	var fore := Transform3D(fb, wrist - fy * ln)
+	r.transform = fore * sk.get_bone_global_rest(b.call("ForeArm")).affine_inverse()
+	sk.set_bone_pose_rotation(b.call("Hand"), (fb.inverse() * hb).get_rotation_quaternion())
+	# ống tay nối dài ra sau khuỷu để không lộ chỗ cắt
+	var tb := Geo.begin()
+	var ez := (wrist - fy * ln * 0.86)
+	Geo.tube(tb, Transform3D(Basis(Quaternion(Vector3.BACK, -fy)), ez - fy * 0.25), 0.078, 0.047, 0.50, 26, false)
+	var tm := Geo.done(tb, m.get_surface_override_material(0), hold, false)
+	tm.layers = 4
+	var fg := ["Index", "Middle", "Ring", "Pinky"]
+	for f in 4:
+		for q in 3:
+			var i: int = b.call("Hand%s%d" % [fg[f], q + 1])
+			sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, curl[f] * [0.85, 1.25, 0.9][q]))
+	for q in 3:
+		var i: int = b.call("HandThumb%d" % (q + 1))
+		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, [0.15, 0.25, 0.35][q]))
+	return hold
 
 func pick(k: int, now := false) -> void:
 	gi = k
 	_swap = 0.0 if now else 1.0
-	_load = 0.0
+	_ld = 0.0
 	for i in 2:
 		body[i].visible = i == k
 
 func fire() -> void:
 	_rec = 1.0
 	_rot = randf_range(-1, 1)
-	_fl = 0.045 if gi == 0 else 0.07
+	_fl = 0.045 if gi == 0 else 0.075
 	var m: StandardMaterial3D = flash.material_override
 	m.albedo_texture = Geo.tex("flash%d" % (randi() % 3))
 	flash.rotation.z = randf() * TAU
@@ -175,18 +207,18 @@ func tip() -> Vector3:
 	return body[gi].to_global(body[gi].get_meta("tip"))
 
 func step(dt: float, vel: float, turn: Vector2, load_k: float, sprint: bool, want_aim: bool, roll: float) -> void:
-	_load = load_k
+	_ld = load_k
 	aim = lerpf(aim, 1.0 if want_aim and load_k <= 0.0 and not sprint else 0.0, minf(1.0, dt * 11.0))
 	_run = lerpf(_run, 1.0 if sprint else 0.0, minf(1.0, dt * 8.0))
 	_rec = lerpf(_rec, 0.0, minf(1.0, dt * (13.0 if gi == 0 else 7.0)))
 	_swap = maxf(0.0, _swap - dt * 3.2)
 	_fl -= dt
-	_pump = maxf(0.0, _pump - dt * 1.5)
+	_pump = maxf(0.0, _pump - dt * 1.75)
 	_bob += dt * vel * 1.95
 	_lag = _lag.lerp(turn.limit_length(0.06), minf(1.0, dt * 9.0))
 	var amp := clampf(vel / 4.0, 0.0, 1.3) * (1.0 - aim * 0.8)
-	var hip := Vector3(0.15, -0.172, -0.39)
-	var sight: Vector3 = Vector3(0, 0, -0.34) - body[gi].get_meta("eye")
+	var hip: Vector3 = [Vector3(0.125, -0.150, -0.335), Vector3(0.135, -0.225, -0.30)][gi]
+	var sight: Vector3 = Vector3(0, 0, -0.27 if gi == 0 else -0.33) - body[gi].get_meta("eye")
 	var at := hip.lerp(sight, aim)
 	at += Vector3(cos(_bob) * 0.011, -absf(sin(_bob)) * 0.013, 0) * amp
 	at += Vector3(sin(Time.get_ticks_msec() * 0.0013) * 0.0018, sin(Time.get_ticks_msec() * 0.0019) * 0.0022, 0) * (1.0 - aim * 0.6)
@@ -207,7 +239,8 @@ func step(dt: float, vel: float, turn: Vector2, load_k: float, sprint: bool, wan
 	var out := 0.0
 	if gi == 0 and load_k > 0.0:
 		out = smoothstep(0.12, 0.3, load_k) - smoothstep(0.5, 0.68, load_k)
-	mag.position = Vector3(0, -0.34, 0.05) * out
+	mag.position = Vector3(-0.02, -0.34, 0.06) * out
+	mag.rotation.x = -0.35 * out
 	left[0].position = Vector3(0.0, -0.06, 0.14) * minf(1.0, sin(clampf(load_k, 0, 1) * PI) * 3.0) + Vector3(0, -0.3, 0.05) * out
 	var pk := sin(clampf(1.0 - _pump, 0.0, 1.0) * PI) if _pump > 0.0 and _pump < 0.72 else 0.0
 	pump.position.z = pk * 0.085
@@ -215,4 +248,4 @@ func step(dt: float, vel: float, turn: Vector2, load_k: float, sprint: bool, wan
 	flash.visible = _fl > 0.0
 	flash.position = body[gi].get_meta("tip") + Vector3(0, 0, -0.03)
 	flash_l.position = flash.position + Vector3(0, 0.05, -0.2)
-	flash_l.light_energy = 5.0 if _fl > 0.0 else 0.0
+	flash_l.light_energy = (7.0 if gi == 0 else 13.0) * clampf(_fl / 0.045, 0.0, 1.0)

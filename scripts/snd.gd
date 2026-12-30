@@ -26,7 +26,7 @@ func _ready() -> void:
 		p.attenuation_filter_cutoff_hz = 6500
 		add_child(p)
 		pool3.append(p)
-	for i in 14:
+	for i in 28:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		pool.append(p)

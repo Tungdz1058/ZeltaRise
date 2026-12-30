@@ -2,3 +2,6 @@
 build/
 models/*
 !models/DOC.md
+guns/
+props/
+mat/

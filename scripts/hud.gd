@@ -1,7 +1,7 @@
 class_name Hud
 extends Control
 var main: Node3D
-var font: Font = load("res://pixel.ttf")
+var font: Font = load("res://ui.ttf")
 var hurt := 0.0
 var _dirs: Array = []
 var mark := 0.0
@@ -52,6 +52,9 @@ func _draw() -> void:
 			var g := 5.0 + p.spread * 16.0 + (10.0 if p.gun.gi == 1 else 0.0) + Vector2(p.vel.x, p.vel.z).length() * 1.4
 			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 				draw_line(c + d * g, c + d * (g + 7.0), Color(1, 1, 1, 0.65), 2.0)
+		elif p.gun.gi == 0 and p.gun.aim > 0.85 and p.load_t <= 0.0:   # chấm đỏ trong kính ngắm
+			draw_circle(c, 5.5, Color(1.0, 0.1, 0.05, 0.16))
+			draw_circle(c, 2.0, Color(1.0, 0.22, 0.12, 0.95))
 		if mark > 0.0:
 			var m := Color(1, 0.25, 0.2, mark) if mark_head else Color(1, 1, 1, mark * 0.9)
 			for d: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
@@ -106,5 +109,5 @@ func _draw() -> void:
 		var a := clampf(note_t, 0.0, 1.0)
 		_tx(Vector2(0, s.y * 0.27), note, 46, Color(0.95, 0.55, 0.3, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
 		_tx(Vector2(0, s.y * 0.27 + 36), sub, 20, Color(tone, a), HORIZONTAL_ALIGNMENT_CENTER, s.x)
-	if Dev.has("fps"):
+	if Opt.v.fps:
 		_tx(Vector2(s.x - 120, 30), "%d fps" % Engine.get_frames_per_second(), 16, tone)

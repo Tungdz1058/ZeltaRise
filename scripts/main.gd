@@ -19,6 +19,7 @@ var kills := 0
 var heads := 0
 var clock := 0.0
 var post: ColorRect
+var env: Environment
 var ui: CanvasLayer
 var panel: Control
 var items: Array = []        # {n, k, at}
@@ -36,21 +37,54 @@ var bot: Node
 func _ready() -> void:
 	Opt.load_all()
 	process_mode = PROCESS_MODE_ALWAYS
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.32, 0.4, 0.55)
-	env.ambient_light_energy = 0.13
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.15
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.03, 0.04, 0.05)
-	env.fog_density = 0.035
+	env.ambient_light_color = Color(0.36, 0.46, 0.62)
+	env.ambient_light_energy = 0.10
+	var pan := PanoramaSkyMaterial.new()      # chỉ dùng cho phản chiếu trên kim loại và vũng nước
+	pan.panorama = load("res://mat/env.hdr")
+	pan.energy_multiplier = 0.05
+	var sky := Sky.new()
+	sky.sky_material = pan
+	env.sky = sky
+	if Dev.has("bright"):
+		env.ambient_light_energy = 1.2
+		pan.energy_multiplier = 0.5
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.75
+	env.tonemap_white = 8.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.55
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.0
+	env.glow_intensity = 0.45
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.glow_hdr_threshold = 1.25
+	env.volumetric_fog_density = 0.028
+	env.volumetric_fog_albedo = Color(0.78, 0.84, 0.92)
+	env.volumetric_fog_anisotropy = 0.45
+	env.volumetric_fog_length = 38.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_ambient_inject = 0.4
+	env.ssao_radius = 0.9
+	env.ssao_intensity = 2.6
+	env.ssao_power = 1.6
+	env.ssao_light_affect = 0.12
+	env.ssil_radius = 3.0
+	env.ssil_intensity = 1.1
+	env.ssr_max_steps = 56
+	env.ssr_fade_in = 0.12
+	env.ssr_fade_out = 2.0
+	env.ssr_depth_tolerance = 0.4
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_energy = 0.9
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.2
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 0.94
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -76,6 +110,8 @@ func _ready() -> void:
 		begin()
 	else:
 		_menu()
+	if Dev.has("opts"):
+		_opts()
 	if Dev.has("keys"):
 		add_child(load("res://scripts/keys.gd").new())
 	if Dev.has("shots"):
@@ -100,6 +136,7 @@ func _build() -> void:
 	player.position = world.start
 	add_child(player)
 	player.cam.current = true
+	_apply()
 	lv = int(Dev.num("diff", Opt.v.diff))
 	over = false
 	won = false
@@ -147,31 +184,33 @@ func _item(k: String, p: Vector3) -> void:
 	o.position = p
 	o.rotation.y = randf() * TAU
 	world.add_child(o)
-	var st := Geo.begin()
 	if k == "kit":
-		Geo.block(st, Transform3D(Basis(), Vector3(0, 0.09, 0)), Vector3(0.36, 0.18, 0.26), 0.015)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.75, 0.73, 0.68)
-		Geo.done(st, m, o)
-		var c := Geo.begin()
-		Geo.block(c, Transform3D(Basis(), Vector3(0, 0.183, 0)), Vector3(0.14, 0.004, 0.045), 0.001)
-		Geo.block(c, Transform3D(Basis(), Vector3(0, 0.183, 0)), Vector3(0.045, 0.004, 0.14), 0.001)
-		var r := StandardMaterial3D.new()
-		r.albedo_color = Color(0.8, 0.05, 0.04)
-		r.emission_enabled = true
-		r.emission = Color(0.6, 0.02, 0.02)
-		Geo.done(c, r, o)
+		var h := world.prop("medical_box", Transform3D(Basis(), Vector3.ZERO))
+		h.reparent(o, false)
 	else:
-		Geo.block(st, Transform3D(Basis(), Vector3(0, 0.08, 0)), Vector3(0.32, 0.16, 0.18), 0.01)
-		Geo.done(st, Geo.mat("steel", 0.6, 0.3, Vector3.ONE, Color(0.55, 0.7, 0.4) if k == "ammo" else Color(1.0, 0.45, 0.35)), o)
-		var c := Geo.begin()
-		for i in 6:
-			if k == "ammo":
-				Geo.tube(c, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.1 + i * 0.04, 0.19, 0)), 0.009, 0.009, 0.07, 7)
-			else:
-				Geo.tube(c, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(-0.1 + i * 0.04, 0.19, 0)), 0.014, 0.014, 0.07, 8)
-		Geo.done(c, Geo.mat("steel", 0.3, 0.8, Vector3.ONE, Color(2.2, 1.6, 0.6) if k == "ammo" else Color(2.0, 0.3, 0.2)), o)
+		var h := world.prop("ammo_box", Transform3D(Basis().scaled(Vector3.ONE * 1.25), Vector3.ZERO))
+		h.reparent(o, false)
+		if k == "shell":
+			for i in 5:
+				var c := Geo.begin()
+				Geo.tube(c, Transform3D(Basis(Vector3.UP, 0.4 + i * 1.1), Vector3(0.13 + 0.03 * (i % 3), 0.0105 + (0.019 if i == 4 else 0.0), -0.08 + 0.05 * i)), 0.0105, 0.0105, 0.062, 14)
+				Geo.done(c, _shell_mat(), o)
+	var gl := OmniLight3D.new()      # quầng sáng nhỏ để khỏi bỏ sót trong bóng tối
+	gl.light_color = Color(0.5, 1.0, 0.6) if k == "kit" else Color(1.0, 0.75, 0.35) if k == "ammo" else Color(1.0, 0.35, 0.25)
+	gl.light_energy = 0.22
+	gl.omni_range = 1.5
+	gl.position.y = 0.5
+	gl.light_specular = 0.0
+	o.add_child(gl)
 	items.append({"n": o, "k": k, "at": p})
+
+var _shm: StandardMaterial3D
+func _shell_mat() -> StandardMaterial3D:
+	if _shm == null:
+		_shm = StandardMaterial3D.new()
+		_shm.albedo_color = Color(0.42, 0.02, 0.015)
+		_shm.roughness = 0.35
+	return _shm
 
 func spawn(p: Vector3, kind: int, eater := false) -> Zed:
 	var z := Zed.new()
@@ -218,10 +257,10 @@ func bullet(o: Vector3, dir: Vector3, g: int, first: bool) -> void:
 			best = h
 			who = z
 	if who:
-		var fall: float = 1.0 if g == 0 else clampf(1.25 - best.t / 16.0, 0.12, 1.0)
+		var fall: float = 1.0 if g == 0 else clampf(1.35 - best.t / 18.0, 0.15, 1.0)
 		var n: float = Gun.DMG[g] * fall * [3.6, 1.0, 0.7, 0.75][best.part]
 		var alive := who.st != Zed.DEAD
-		if who.damage(n, best.part, best.at, dir, 0.7 if g == 0 else 1.1 * fall):
+		if who.damage(n, best.part, best.at, dir, 0.7 if g == 0 else 1.7 * fall):
 			_killed(who, best.part, dir)
 		fx.blood(best.at, dir, 0.8 if g == 0 else 0.6)
 		if alive:
@@ -297,6 +336,7 @@ func _physics_process(dt: float) -> void:
 func _tick(dt: float) -> void:
 	if state == PLAY:
 		clock += dt
+		_pace(dt)
 		if bot == null:
 			_keys()
 		_shout -= dt
@@ -312,6 +352,19 @@ func _tick(dt: float) -> void:
 		_jobs(dt)
 		_waves(dt)
 		_mood(dt)
+
+## Máy không theo nổi thì tự hạ một mức đồ họa, tới khi người chơi tự chọn mức.
+var _slow_t := 0.0
+func _pace(dt: float) -> void:
+	if not Opt.v.auto or bot or clock < 8.0 or int(Opt.v.gfx) == 0:
+		return
+	_slow_t = _slow_t + dt if Engine.get_frames_per_second() < 45.0 else maxf(0.0, _slow_t - dt * 2.0)
+	if _slow_t > 6.0:
+		_slow_t = -4.0
+		Opt.v.gfx = int(Opt.v.gfx) - 1
+		_apply()
+		Opt.save()
+		hud.say("", "Đã hạ mức đồ họa xuống %s cho mượt. Đổi lại trong Esc." % LEVELS[int(Opt.v.gfx)], 4.0)
 
 func _keys() -> void:
 	var p := player
@@ -352,6 +405,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				KEY_F:
 					player.torch_on = not player.torch_on
 					Snd.ui("blip", -14.0, 0.6)
+				KEY_F3:
+					Opt.v.fps = not Opt.v.fps
+					Opt.save()
 				KEY_F2:
 					Opt.v.retro = (int(Opt.v.retro) + 1) % 3
 					_apply()
@@ -392,9 +448,9 @@ func _jobs(dt: float) -> void:
 			elif x.k == "ammo" and player.ammo[0] < 300:
 				player.ammo[0] = mini(300, player.ammo[0] + 60)
 				hud.say("", "+60 đạn súng trường", 1.4)
-			elif x.k == "shell" and player.ammo[1] < 48:
-				player.ammo[1] = mini(48, player.ammo[1] + 10)
-				hud.say("", "+10 đạn Shotgun", 1.4)
+			elif x.k == "shell" and player.ammo[1] < 64:
+				player.ammo[1] = mini(64, player.ammo[1] + 14)
+				hud.say("", "+14 đạn Shotgun", 1.4)
 			else:
 				continue
 			Snd.ui("pickup", -4.0)
@@ -515,10 +571,40 @@ func _restart() -> void:
 	begin()
 
 # ---------- Bảng ----------
+const LEVELS := ["Thấp", "Vừa", "Cao", "Rất cao"]
 func _apply() -> void:
 	(post.material as ShaderMaterial).set_shader_parameter("px", float(Opt.v.retro))
 	(post.material as ShaderMaterial).set_shader_parameter("gamma", Opt.v.gamma)
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, Opt.v.vol)))
+	var q := int(Dev.num("gfx", Opt.v.gfx))
+	var vp := get_viewport()
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+	vp.scaling_3d_scale = [0.72, 1.0, 1.0, 1.0][q]
+	vp.fsr_sharpness = 0.2
+	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if q > 1 else Viewport.ANISOTROPY_8X
+	vp.positional_shadow_atlas_size = [2048, 4096, 4096, 8192][q]
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][q])
+	RenderingServer.environment_set_volumetric_fog_volume_size([48, 64, 88, 128][q], [40, 64, 80, 96][q])
+	RenderingServer.environment_set_volumetric_fog_filter_active(true)
+	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][q], q < 3, 0.5, 2, 50, 300)
+	env.volumetric_fog_enabled = q > 0
+	env.fog_enabled = q == 0
+	env.fog_light_color = Color(0.03, 0.04, 0.05)
+	env.fog_density = 0.03
+	env.ssao_enabled = q > 0
+	env.ssr_enabled = q > 1
+	env.ssil_enabled = q > 2
+	env.sdfgi_enabled = q > 2
+	Engine.max_fps = [60, 90, 120, 144, 0][int(Opt.v.cap)]
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Opt.v.vsync else DisplayServer.VSYNC_DISABLED)
+	if world:
+		world.shadows = [0, 1, 3, 5][q]
+		for h in world.floods:
+			for l: SpotLight3D in h.find_children("*", "SpotLight3D", true, false):
+				l.shadow_enabled = q > 0
 	if player:
 		player.torch.shadow_enabled = Opt.v.shadow
 	if DisplayServer.get_name() != "headless" and not Dev.has("shots"):
@@ -528,14 +614,14 @@ func _box(t: String) -> VBoxContainer:
 	if panel:
 		panel.queue_free()
 	panel = ColorRect.new()
-	(panel as ColorRect).color = Color(0.01, 0.01, 0.015, 0.78)
+	(panel as ColorRect).color = Color(0.01, 0.01, 0.015, 0.62)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(panel)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.add_child(cc)
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(560, 0)
+	v.custom_minimum_size = Vector2(620, 0)
 	v.add_theme_constant_override("separation", 10)
 	cc.add_child(v)
 	var l := _lab(v, t, 54)
@@ -552,7 +638,7 @@ func _lab(v: Control, t: String, s: int) -> Label:
 	v.add_child(l)
 	return l
 
-func _btn(v: Control, t: String, f: Callable) -> void:
+func _btn(v: Control, t: String, f: Callable) -> Button:
 	var b := Button.new()
 	b.text = t
 	b.add_theme_font_override("font", hud.font)
@@ -562,6 +648,7 @@ func _btn(v: Control, t: String, f: Callable) -> void:
 		Snd.ui("blip", -8.0)
 		f.call())
 	v.add_child(b)
+	return b
 
 func _bar(v: Control, t: String, k: String, a: float, b: float, st := 0.05) -> void:
 	var h := HBoxContainer.new()
@@ -583,7 +670,8 @@ func _bar(v: Control, t: String, k: String, a: float, b: float, st := 0.05) -> v
 		Opt.save())
 	h.add_child(s)
 
-func _opts(v: Control) -> void:
+func _opts() -> void:
+	var v := _box("CÀI ĐẶT")
 	_bar(v, "Độ nhạy chuột", "sens", 0.1, 4.0)
 	_bar(v, "Góc nhìn", "fov", 60.0, 100.0, 1.0)
 	_bar(v, "Độ sáng", "gamma", 0.7, 1.8)
@@ -591,38 +679,56 @@ func _opts(v: Control) -> void:
 	_bar(v, "Lắc khi chạy", "bob", 0.0, 1.5)
 	_bar(v, "Âm lượng", "vol", 0.0, 1.0)
 	_bar(v, "Nhạc", "music", 0.0, 1.0)
-	_btn(v, "Kiểu hình (F2): %s" % ["Nét", "Vỡ hạt nhẹ", "PS1"][Opt.v.retro], func() -> void:
-		Opt.v.retro = (int(Opt.v.retro) + 1) % 3
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	_flip(g, "Mức đồ họa", "gfx", LEVELS)
+	_flip(g, "Kiểu hình", "retro", ["Nét", "Vỡ hạt nhẹ", "PS1"])
+	_flip(g, "Khung hình tối đa", "cap", ["60", "90", "120", "144", "Không giới hạn"])
+	_flip(g, "Đồng bộ dọc", "vsync", ["Tắt", "Bật"])
+	_flip(g, "Bóng đổ đèn pin", "shadow", ["Tắt", "Bật"])
+	_flip(g, "Hiện số khung hình", "fps", ["Tắt", "Bật"])
+	_btn(v, "Quay lại", func() -> void: _menu() if state == MENU else pause())
+
+func _flip(g: Control, t: String, k: String, names: Array) -> void:
+	var b := _btn(g, "%s: %s" % [t, names[int(Opt.v[k])]], func() -> void: pass)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(306, 38)
+	b.add_theme_font_size_override("font_size", 20)
+	b.pressed.connect(func() -> void:
+		var n := (int(Opt.v[k]) + 1) % names.size()
+		Opt.v[k] = n if typeof(Opt.v[k]) != TYPE_BOOL else n == 1
+		if k == "gfx":
+			Opt.v.auto = false
+		b.text = "%s: %s" % [t, names[int(Opt.v[k])]]
 		_apply()
-		Opt.save()
-		_menu() if state == MENU else pause())
-	_btn(v, "Bóng đổ của đèn pin: %s" % ["Tắt", "Bật"][int(Opt.v.shadow)], func() -> void:
-		Opt.v.shadow = not Opt.v.shadow
-		_apply()
-		Opt.save()
-		_menu() if state == MENU else pause())
+		Opt.save())
 
 func _menu() -> void:
 	state = MENU
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _box("ZELTARISE FPS")
-	_lab(v, "Bản thử: một mình trong Kho hàng", 22)
-	_lab(v, "WASD đi    Shift chạy    Cách lướt né    Ctrl cúi    Chuột trái bắn    Chuột phải ngắm\nR thay đạn    1, 2 hoặc con lăn đổi súng    F đèn pin    H Medkit    E gạt cầu dao    Esc cài đặt", 17)
+	_lab(v, "Bản thử 2: một mình trong Kho hàng", 22)
+	_btn(v, "Bắt đầu", begin)
 	_btn(v, "Độ khó: %s" % ["Dễ", "Thường", "Khó"][int(Opt.v.diff)], func() -> void:
 		Opt.v.diff = (int(Opt.v.diff) + 1) % 3
 		lv = Opt.v.diff
 		Opt.save()
 		_menu())
-	_btn(v, "Bắt đầu", begin)
-	_opts(v)
+	_btn(v, "Cài đặt", _opts)
 	_btn(v, "Thoát", func() -> void: get_tree().quit())
+	_lab(v, "WASD đi    Shift chạy    Cách lướt né    Ctrl cúi    Chuột trái bắn    Chuột phải ngắm\nR thay đạn    1, 2 hoặc con lăn đổi súng    F đèn pin    H Medkit    E gạt cầu dao    Esc cài đặt", 18)
+	var c := _lab(v, "Súng: quick_loop (CC BY 4.0). Zombie chạy nhanh: David Glynch. Đồ vật và bề mặt: Poly Haven, ambientCG. Động tác: Mixamo.", 14)
+	c.modulate.a = 0.55
 
 func pause() -> void:
 	state = PAUSE
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _box("TẠM DỪNG")
 	_btn(v, "Tiếp tục", resume)
-	_opts(v)
+	_btn(v, "Cài đặt", _opts)
 	_btn(v, "Chơi lại từ đầu", func() -> void: _restart())
 	_btn(v, "Thoát", func() -> void: get_tree().quit())
 
@@ -638,8 +744,10 @@ func _shots() -> void:
 	for t in String(Dev.a.get("at", "5")).split(","):
 		get_tree().create_timer(float(t)).timeout.connect(func() -> void:
 			RenderingServer.render_loop_enabled = true
-			for i in 4:
+			for i in int(Dev.num("fr", 4)):
+				var t0 := Time.get_ticks_msec()
 				await RenderingServer.frame_post_draw
+				print("khung %d ms, ve %d, tam giac %dk, vat %d" % [Time.get_ticks_msec() - t0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 			get_viewport().get_texture().get_image().save_png("%s_%s.png" % [Dev.a.shots, t])
 			RenderingServer.render_loop_enabled = false)
 	get_tree().create_timer(Dev.num("quit", 30)).timeout.connect(get_tree().quit)

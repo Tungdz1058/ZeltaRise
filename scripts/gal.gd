@@ -58,6 +58,25 @@ func _ready() -> void:
 					o += "%.1f:%.2f/%.2f " % [k * 0.1, maxf(z.bone("LeftHand").z, z.bone("RightHand").z) - 3.0, z.bone("Head").z - 3.0]
 				print(o)
 			get_tree().quit()
+		"gun":
+			p.position = Vector3(20, 0, 2.6)
+			p.yaw = 0.35
+			var c := Camera3D.new()
+			c.fov = 34
+			main.world.add_child(c)
+			var v: String = Dev.a.get("view", "side")
+			c.global_position = p.position + Basis(Vector3.UP, p.yaw) * Vector3({"side": 1.2, "left": -1.1, "top": 0.05}.get(v, 0.0), 1.45 if v != "top" else 2.5, -0.45)
+			c.look_at(p.position + Basis(Vector3.UP, p.yaw) * Vector3(0.1, 1.45, -0.46), Vector3.UP if v != "top" else Basis(Vector3.UP, p.yaw) * Vector3.FORWARD)
+			c.current = v != "eye"
+		"see":     # đứng ở một chỗ bất kỳ: --x= --z= --yaw= (độ)
+			p.position = Vector3(Dev.num("x", 4), 0, Dev.num("z", 2.5))
+			p.yaw = deg_to_rad(Dev.num("yaw", 180))
+			p.pitch = deg_to_rad(Dev.num("pitch", 0))
+			for l: Dictionary in main.world.lamps:
+				if l.at.distance_to(p.position) < Dev.num("lit", 0):
+					l.on = true
+					l.dead = false
+					l.flick = 0.0
 		"horde":
 			main.rush = true
 			for k in 16:

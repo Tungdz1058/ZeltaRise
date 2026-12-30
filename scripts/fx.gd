@@ -2,7 +2,8 @@ class_name Fx
 extends Node3D
 ## Máu, tia lửa, khói, vết đạn, vỏ đạn.
 const MARKS := 150
-var _marks: Array[MeshInstance3D] = []
+var _marks: Array[Decal] = []
+static var _wet: Texture2D
 var _mi := 0
 var _bits: Array = []      # {n, v, t, spin, kind}
 var _puffs: Array = []
@@ -14,6 +15,10 @@ var _blob := SphereMesh.new()
 var _shell := CylinderMesh.new()
 
 func _ready() -> void:
+	if _wet == null:   # máu ướt: bóng, không kim loại
+		var im := Image.create(8, 8, true, Image.FORMAT_RGB8)
+		im.fill(Color(1.0, 0.13, 0.0))
+		_wet = ImageTexture.create_from_image(im)
 	_quad.size = Vector2.ONE
 	_cube.size = Vector3.ONE
 	_blob.radial_segments = 7
@@ -36,6 +41,7 @@ func _m(t: String, c := Color.WHITE, lit := true, add := false, bill := false) -
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if lit else BaseMaterial3D.SHADING_MODE_UNSHADED
 		if add:
 			m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			m.disable_fog = true
 		if bill:
 			m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -43,19 +49,28 @@ func _m(t: String, c := Color.WHITE, lit := true, add := false, bill := false) -
 	return _mats[k]
 
 func mark(t: String, at: Vector3, n: Vector3, size: float) -> void:
-	var o: MeshInstance3D
+	var o: Decal
 	if _marks.size() < MARKS:
-		o = MeshInstance3D.new()
-		o.mesh = _quad
-		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		o = Decal.new()
+		o.cull_mask = 1
+		o.upper_fade = 0.02
+		o.lower_fade = 0.02
+		o.normal_fade = 0.25
+		o.distance_fade_enabled = true
+		o.distance_fade_begin = 22.0
+		o.distance_fade_length = 6.0
 		add_child(o)
 		_marks.append(o)
 	else:
 		o = _marks[_mi]
 		_mi = (_mi + 1) % MARKS
-	o.material_override = _m(t)
-	var up := Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT
-	o.global_transform = Transform3D(Basis.looking_at(-n, up).rotated(n, randf() * TAU).scaled(Vector3.ONE * size), at + n * randf_range(0.004, 0.016))
+	o.texture_albedo = Geo.tex(t)
+	o.texture_normal = Geo.tex(t + "_n") if t.begins_with("blood") else null
+	o.texture_orm = _wet if t.begins_with("blood") else null
+	o.modulate = Color.WHITE
+	o.size = Vector3(size, 0.22, size)
+	var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+	o.global_transform = Transform3D(Basis(x, n, x.cross(n)).rotated(n, randf() * TAU), at)
 
 func bit(kind: String, at: Vector3, v: Vector3, size: Vector3, c: Color, life := 2.0) -> void:
 	var o := MeshInstance3D.new()
@@ -90,7 +105,7 @@ func blood(at: Vector3, dir: Vector3, big := 1.0) -> void:
 	var r := world.ray(at + dir * 0.15, (dir + Vector3(randf_range(-0.15, 0.15), randf_range(-0.35, 0.05), randf_range(-0.15, 0.15))).normalized(), 3.2)
 	if not r.is_empty():
 		var d := (dir + Vector3(0, -0.1, 0)).normalized()
-		mark("blood%d" % (randi() % 4), at + dir * 0.15 + d * r.t, r.n, randf_range(0.3, 0.75) * big)
+		mark("blood%d" % (randi() % 4), at + dir * 0.15 + d * r.t, r.n, randf_range(0.45, 1.0) * big)
 
 func gibs(at: Vector3, dir: Vector3, n: int) -> void:
 	for i in n:
@@ -98,7 +113,7 @@ func gibs(at: Vector3, dir: Vector3, n: int) -> void:
 		bit("gib", at, v, Vector3(randf_range(0.02, 0.07), randf_range(0.012, 0.035), randf_range(0.015, 0.05)), [Color(0.3, 0.03, 0.025), Color(0.2, 0.015, 0.015), Color(0.34, 0.12, 0.09)].pick_random(), 9.0)
 
 func wall_hit(at: Vector3, n: Vector3, k: String) -> void:
-	mark("hole", at, n, randf_range(0.06, 0.1))
+	mark("hole", at, n, randf_range(0.05, 0.085))
 	puff("smoke", at + n * 0.05, n * 0.7, 0.05, 0.42, 0.6, Color(0.55, 0.52, 0.48, 0.38))
 	if k in ["B", "r", "b", "f", "."]:
 		for i in 5:

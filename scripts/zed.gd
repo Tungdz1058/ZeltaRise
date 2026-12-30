@@ -14,6 +14,10 @@ var t := 0.0
 var world: World
 var main: Node3D
 var rig: Node3D
+var beast: Beast
+var _slip := Vector3.ZERO
+var _shove := Vector3.ZERO     # bị đạn đẩy lùi
+var _burst := 0.0             # sát thương dồn trong một phát
 var sk: Skeleton3D
 var ap: AnimationPlayer
 var id := {}
@@ -44,43 +48,28 @@ var _strafe := randf_range(-1.0, 1.0)
 
 func _ready() -> void:
 	hp = HP[kind]
-	var id2: String = "girl" if kind == 1 and randf() < 0.75 or kind == 0 and randf() < 0.4 else "yaku"
-	var dye: Array = [[Color(1, 1, 1), Color(0.8, 0.9, 0.78), Color(0.95, 0.8, 0.75), Color(0.7, 0.72, 0.8)], [Color(1, 1, 1), Color(1.0, 0.78, 0.72), Color(0.82, 0.88, 0.8)], [Color(0.5, 0.4, 0.42)]][kind]
-	rig = Rig.make(kind, id2, dye.pick_random())
+	yaw = randf() * TAU
+	pace = randf_range(0.88, 1.16)
+	_moan = randf_range(1.0, 8.0)
+	if kind == 2:
+		beast = Beast.new()
+		add_child(beast)
+		beast.pose(0.02, 0, 0.0, 0.0)
+		return
+	var dye: Array = [[Color(1, 1, 1), Color(0.82, 0.86, 0.95), Color(0.95, 0.88, 0.78), Color(0.72, 0.75, 0.72)], [Color(1, 1, 1), Color(0.86, 0.92, 0.86), Color(1.0, 0.86, 0.80)]][kind]
+	rig = Rig.make(kind, ["walker", "runner"][kind], dye.pick_random())
 	add_child(rig)
 	sk = rig.find_children("*", "Skeleton3D", true, false)[0]
 	ap = rig.find_children("*", "AnimationPlayer", true, false)[0]
 	for b in sk.get_bone_count():
 		id[Rig.short(sk.get_bone_name(b))] = b
-	var s := randf_range(0.95, 1.06) * (1.04 if kind == 2 else 1.0)
-	rig.scale = Vector3.ONE * s
-	yaw = randf() * TAU
-	pace = randf_range(0.88, 1.16)
-	_moan = randf_range(1.0, 8.0)
-	ap.play("eat" if eater else "runcrawl" if kind == 2 else "walk")
+	rig.scale = Vector3.ONE * randf_range(0.95, 1.06)
+	ap.play("eat" if eater else "walk")
 	ap.advance(randf() * 4.0)
-	if kind == 2:
-		_eyes()
-
-func _eyes() -> void:
-	var a := BoneAttachment3D.new()
-	a.bone_name = sk.get_bone_name(id["Head"])
-	sk.add_child(a)
-	var m := StandardMaterial3D.new()
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.35, 0.1)
-	m.emission_energy_multiplier = 2.2
-	for x: float in [-0.032, 0.032]:
-		var s := SphereMesh.new()
-		s.radius = 0.011
-		s.height = 0.022
-		var o := MeshInstance3D.new()
-		o.mesh = s
-		o.material_override = m
-		o.position = Vector3(x, 0.075, 0.1)
-		a.add_child(o)
 
 func bone(n: String) -> Vector3:
+	if beast:
+		return beast.spot(n)
 	return sk.global_transform * sk.get_bone_global_pose(id[n]).origin if id.has(n) else sk.global_transform * (sk.get_bone_global_pose(id["Head"]) * Vector3(0, 0.18, 0))
 
 func wake() -> void:
@@ -102,12 +91,22 @@ func tick(dt: float) -> void:
 	if st == DEAD:
 		if doll:
 			doll.step()
+		elif beast and t < 3.0:
+			t += dt
+			_slip = _slip.lerp(Vector3.ZERO, minf(1.0, dt * 4.0))
+			position = world.slide(position, _slip * dt, 0.3)
+			position.y = maxf(0.0, position.y - dt * 4.0)
+			beast.pose(dt, 4, 0.0, t)
 		return
 	var pl: Player = main.player
 	var v := pl.position - position
 	var far := Vector2(v.x, v.z).length()
 	t += dt
 	_cd -= dt
+	_burst = maxf(0.0, _burst - dt * 400.0)
+	if _shove.length() > 0.05:
+		position = world.slide(position, _shove * dt, 0.3)
+		_shove = _shove.lerp(Vector3.ZERO, minf(1.0, dt * 6.0))
 	_sense(pl, far, dt)
 	var want := 0.0
 	var dir := Vector3.ZERO
@@ -138,6 +137,8 @@ func tick(dt: float) -> void:
 				if not crawler and kind != 2:
 					ap.play("attack" if randf() < 0.5 else "attack2", 0.12)
 					ap.seek(LEAD, true)
+				if beast:
+					beast.swing()
 				Snd.at("snarl" if kind else "groan%d" % (randi() % 6), position + Vector3(0, 1.5, 0), 1.0, randf_range(0.85, 1.1))
 		CROUCH:
 			dir = Vector3(v.x, 0, v.z).normalized()
@@ -232,15 +233,15 @@ func _pose(dt: float, far: float) -> void:
 		return
 	var d := _skip
 	_skip = 0.0
+	if beast:
+		beast.pose(d, 1 if st == CROUCH else 2 if st == LEAP else 3 if st == ATTACK else 0, speed, t)
+		return
 	var a := ap.current_animation
 	var w := a
 	var sp := 1.0
 	if crawler:
 		w = "crawl"
 		sp = 1.6 if st == ATTACK else clampf(speed / 0.46, 0.15, 2.4)
-	elif kind == 2:
-		w = "runcrawl"
-		sp = 0.1 if st in [CROUCH, LEAP] else 1.3 if st == ATTACK else clampf(speed / 2.3, 0.12, 2.3)
 	elif st == IDLE:
 		w = "eat" if eater else "walk" if speed > 0.1 else "idle"
 		sp = clampf(speed / 0.36, 0.5, 2.0) if w == "walk" else 1.0
@@ -263,12 +264,6 @@ func _pose(dt: float, far: float) -> void:
 	_jerk = lerpf(_jerk, 0.0, minf(1.0, d * 9.0))
 	_twist("Head", Vector3(_jerk * 0.4, _jerk * 0.3, _jerk) + Vector3(sin(t * 0.9 + _strafe * 5.0) * 0.08, 0, _strafe * 0.22))
 	_twist("Spine1", Vector3(_flinch.x, _flinch.y, 0))
-	if st == CROUCH or st == LEAP:
-		rig.position.y = lerpf(rig.position.y, -0.14 if st == CROUCH else 0.1, minf(1.0, d * 9.0))
-		rig.rotation.x = lerpf(rig.rotation.x, 0.0 if st == CROUCH else -0.55, minf(1.0, d * 8.0))
-	else:
-		rig.position.y = lerpf(rig.position.y, 0.0, minf(1.0, d * 9.0))
-		rig.rotation.x = lerpf(rig.rotation.x, 0.0, minf(1.0, d * 9.0))
 	if headless:
 		sk.set_bone_pose_scale(id["Head"], Vector3.ONE * 0.001)
 
@@ -283,11 +278,11 @@ func hit_ray(o: Vector3, dir: Vector3, far: float) -> Dictionary:
 	if tc < -1.0 or tc > far + 1.0 or (o + dir * tc).distance_to(c) > 1.35:
 		return {}
 	var best := {}
-	for s: Array in SEG:
+	for s: Array in (beast.segs() if beast else SEG):
 		if headless and s[3] == 0:
 			continue
-		var a := bone(s[0])
-		var b := bone(s[1])
+		var a: Vector3 = s[0] if beast else bone(s[0])
+		var b: Vector3 = s[1] if beast else bone(s[1])
 		var u := b - a
 		var w := a - o
 		var uu := u.dot(u)
@@ -305,11 +300,15 @@ func hit_ray(o: Vector3, dir: Vector3, far: float) -> Dictionary:
 func damage(n: float, part: int, at: Vector3, dir: Vector3, power := 1.0) -> bool:
 	if st == DEAD:
 		if doll:
-			doll.push(at, dir * 3.5 * power)
+			doll.push(at, dir * 1.9 * power + Vector3(0, 0.3 * power, 0), 0.6)
 		return false
 	wake()
 	hp -= n
+	_burst += n
+	_shove += Vector3(dir.x, 0, dir.z) * power * (0.35 if kind != 2 else 0.2)
 	var side := signf(dir.cross(Vector3.UP).dot(at - position - Vector3(0, 1, 0)))
+	if beast:
+		beast.flinch += Vector2(0.5, side) * minf(1.0, n / 40.0)
 	_flinch = Vector2(-0.45 if Vector3(sin(yaw), 0, cos(yaw)).dot(dir) < 0 else 0.35, side * 0.4) * minf(1.4, 0.7 + n / 60.0)
 	if hp <= 0.0:
 		die(part, at, dir, power, n)
@@ -326,7 +325,7 @@ func damage(n: float, part: int, at: Vector3, dir: Vector3, power := 1.0) -> boo
 			return false
 	if crawler:
 		return false
-	if n > 45.0 and kind != 2 and st != ATTACK or n > 90.0 or part == 3 and randf() < 0.35 and kind != 2:
+	if _burst > 60.0 and st not in [LEAP, FALL] or part == 3 and randf() < 0.35 and kind != 2:
 		st = HIT
 		t = 0.0
 		speed *= 0.15
@@ -338,13 +337,16 @@ func die(part: int, at: Vector3, dir: Vector3, power: float, n: float) -> void:
 	if position.y > 0.05:
 		sp += (_to - _from) * 1.1
 	st = DEAD
+	Snd.at("kill%d" % (randi() % 3), position + Vector3(0, 1.0, 0), 0.0)
+	if beast:
+		t = 0.0
+		_slip = sp + dir * 3.0 * power
+		Snd.at("screech", position + Vector3(0, 0.6, 0), 1.0, 0.6)
+		return
 	if part == 0 and n > 60.0:
 		headless = true
 		sk.set_bone_pose_scale(id["Head"], Vector3.ONE * 0.001)
-	rig.position.y = 0.0
-	rig.rotation.x = 0.0
 	doll = Doll.new(sk, id, world, sp)
 	doll.push(at, dir * (2.6 + 2.0 * power) + Vector3(0, 0.5 * power, 0), 0.75)
-	Snd.at("kill%d" % (randi() % 3), position + Vector3(0, 1.2, 0), 0.0)
 	if randf() < 0.5:
 		Snd.at("groan%d" % (randi() % 6), position + Vector3(0, 1.2, 0), -3.0, 0.7)

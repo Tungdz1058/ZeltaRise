@@ -1,9 +1,11 @@
-ZELTARISE FPS, BẢN THỬ 1
-Chơi một mình, khoảng 5 phút. Đây là bản để thử cảm giác, tách khỏi game 2D.
+ZELTARISE FPS, BẢN THỬ 2
+Chơi một mình, khoảng 5 phút. Tách khỏi game 2D.
 
 CÁCH MỞ
 Giải nén rồi chạy ZeltaRise_FPS.exe. Nếu Windows chặn: bấm "Thêm thông tin" rồi "Vẫn chạy".
-Nên đeo tai nghe, tiếng zombie phát ra đúng hướng.
+Máy cần card đồ họa có Vulkan (RTX 2050 có). Laptop có hai card: vào Windows, Cài đặt, Màn hình,
+Đồ họa, thêm file game này và chọn "Hiệu năng cao" để chắc chắn game chạy bằng RTX.
+Vài giây đầu có thể khựng vì máy dựng bóng và vật liệu lần đầu.
 
 MỤC TIÊU
 1. Bật 3 cầu dao. Thanh ở giữa cạnh trên màn hình chỉ hướng: vạch đỏ là cầu dao, kèm số mét.
@@ -23,13 +25,15 @@ F             đèn pin
 H             dùng Medkit
 E (giữ)       gạt cầu dao
 Esc           tạm dừng, cài đặt
+F3            hiện số khung hình
 F2            đổi kiểu hình: Nét, Vỡ hạt nhẹ, PS1
 F11           toàn màn hình hoặc cửa sổ
 
-MẸO
-Tiếng súng và tiếng chạy đánh thức zombie gần đó. Tắt đèn pin thì chúng khó thấy bạn hơn.
-Bắn đầu chết nhanh nhất. Bắn chân thì chúng ngã và bò tới.
-Kẻ Vồ thu mình lại trước khi nhảy: lướt sang bên đúng lúc đó.
-Khó quá thì đổi Độ khó ở màn hình đầu. Máy chậm thì tắt "Bóng đổ của đèn pin".
+ĐỒ HỌA (Esc, Cài đặt)
+Cao: mức mặc định. Rất cao: thêm ánh sáng dội khắp phòng, nặng hơn nhiều.
+Dưới 45 khung hình một lúc thì game tự hạ một mức. Bạn tự chọn mức thì game không tự đổi nữa.
 
-Mô hình và động tác zombie: Adobe Mixamo.
+NGUỒN
+Súng: AK-47 và SPAS 12 của quick_loop (sketchfab.com), CC BY 4.0, đã chỉnh sửa.
+Zombie chạy nhanh: David Glynch (sketchfab.com). Đồ vật, bề mặt: Poly Haven, ambientCG (CC0).
+Tiếng súng: The Free Firearm Sound Library (CC0). Động tác zombie: Adobe Mixamo.

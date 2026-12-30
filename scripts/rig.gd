@@ -12,7 +12,7 @@ static func short(n: String) -> String:
 
 static func make(k: int, id: String, tint: Color) -> Node3D:
 	if not scn.has(id):
-		scn[id] = load("res://models/%s.fbx" % id)
+		scn[id] = load("res://models/%s.scn" % id)
 	var o: Node3D = scn[id].instantiate()
 	var sk: Skeleton3D = o.find_children("*", "Skeleton3D", true, false)[0]
 	var ap: AnimationPlayer = null
@@ -31,7 +31,8 @@ static func make(k: int, id: String, tint: Color) -> Node3D:
 	return o
 
 static func _build(o: Node3D, sk: Skeleton3D, ap: AnimationPlayer) -> AnimationLibrary:
-	var root := ap.get_node(ap.root_node) if ap.has_node(ap.root_node) else o
+	ap.root_node = ap.get_path_to(o)
+	var root: Node = o
 	var path := String(root.get_path_to(sk)) if root.is_ancestor_of(sk) else "."
 	var name_of := {}
 	for b in sk.get_bone_count():
@@ -77,18 +78,23 @@ static func _build(o: Node3D, sk: Skeleton3D, ap: AnimationPlayer) -> AnimationL
 		src.free()
 	return out
 
-## Mỗi con một sắc da khác nhau, dùng chung vật liệu theo bảng màu để đỡ nặng.
-static func _dye(o: Node3D, id: String, k: int, tint: Color) -> void:
+## Mỗi con một sắc da và vết máu khác nhau, chung vật liệu theo bảng màu cho nhẹ.
+static func _dye(o: Node3D, id: String, _k: int, tint: Color) -> void:
 	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
-		for s in mi.mesh.get_surface_count():
-			var key := "%s%s%d%d%s" % [id, mi.name, s, k, tint]
-			if not skins.has(key):
-				var m: StandardMaterial3D = mi.mesh.surface_get_material(s).duplicate()
-				m.albedo_color = tint
-				m.roughness = 0.62 if k < 2 else 0.35
-				m.metallic = 0.0
-				m.metallic_specular = 0.45
-				m.cull_mode = BaseMaterial3D.CULL_DISABLED if String(m.resource_name) != "yaku_zombie_material" else BaseMaterial3D.CULL_BACK
-				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-				skins[key] = m
-			mi.set_surface_override_material(s, skins[key])
+		var key := "%s%s" % [id, tint]
+		if not skins.has(key):
+			var m := ShaderMaterial.new()
+			m.shader = load("res://scripts/skin.gdshader")
+			for x: String in ["c", "n"]:
+				m.set_shader_parameter(x, load("res://mat/%s_%s.png" % [id, x]))
+			m.set_shader_parameter("m", load("res://mat/%s_mr.png" % id))
+			m.set_shader_parameter("noise", load("res://tex/noise.png"))
+			m.set_shader_parameter("tint", tint)
+			m.set_shader_parameter("wet", 0.75 if id == "walker" else 0.95)
+			m.set_shader_parameter("bright", 1.15 if id == "walker" else 1.0)
+			skins[key] = m
+		mi.material_override = skins[key]
+		mi.set_instance_shader_parameter("seed", randf() * 9.0)
+		mi.set_instance_shader_parameter("gore", randf_range(0.0, 0.32) if id == "walker" else randf_range(0.1, 0.4))
+		mi.layers = 2
+		mi.extra_cull_margin = 1.5

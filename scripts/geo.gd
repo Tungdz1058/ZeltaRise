@@ -1,6 +1,7 @@
 class_name Geo
 ## Hàm dựng khối dùng chung.
 static var _mats := {}
+static var uvk := 5.0
 
 static func tex(n: String) -> Texture2D:
 	return load("res://tex/%s.png" % n)
@@ -84,7 +85,7 @@ static func _poly(st: SurfaceTool, xf: Transform3D, p: Array, n: Vector3) -> voi
 		var v: Vector3 = p[i]
 		st.set_normal((xf.basis * n).normalized())
 		st.set_tangent(Plane((xf.basis * (Vector3.BACK if absf(n.z) < 0.7 else Vector3.RIGHT)).normalized(), 1.0))
-		st.set_uv(Vector2(v.z + v.x * 0.5, v.y + v.x * 0.5) * 5.0)
+		st.set_uv(Vector2(v.z + v.x * 0.5, v.y + v.x * 0.5) * uvk)
 		st.add_vertex(xf * v)
 
 ## Ống tròn dọc trục z.
@@ -100,7 +101,7 @@ static func tube(st: SurfaceTool, xf: Transform3D, r0: float, r1: float, length:
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			st.set_normal((xf.basis * ns[k]).normalized())
 			st.set_tangent(Plane((xf.basis * Vector3.BACK).normalized(), 1.0))
-			st.set_uv(Vector2(pts[k].z * 5.0, float(i + (1 if k in [1, 2] else 0)) / seg * 2.0))
+			st.set_uv(Vector2(pts[k].z * uvk, float(i + (1 if k in [1, 2] else 0)) / seg * 2.0))
 			st.add_vertex(xf * pts[k])
 		if cap:
 			for s: float in [1.0, -1.0]:
