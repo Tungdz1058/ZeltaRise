@@ -37,3 +37,11 @@ godot --path . -- --solo --floor=8 --go          # vào thẳng phòng 3 của k
 godot --path . -- --solo --floor=10 --go --mb=4  # The Mireborn, giai đoạn 4
 godot --path . -- --solo --floor=5 --go --bot    # xem người chơi máy đánh Boss
 ```
+
+## Đóng gói Windows
+
+```
+godot --headless --path . -s tools/dong_goi.gd                                  # build/ZeltaRise3D_du_lieu.pck (thư mục mat)
+godot --headless --path . --export-release "Windows" build/ZeltaRise3D.exe      # phần còn lại
+```
+Ba file phải nằm cạnh nhau. `scripts/dev.gd` nạp gói dữ liệu lúc mở game.

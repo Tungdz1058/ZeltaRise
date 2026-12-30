@@ -62,6 +62,10 @@ func _ready() -> void:
 	ver.grow_horizontal = GROW_DIRECTION_BEGIN
 	ver.grow_vertical = GROW_DIRECTION_BEGIN
 	add_child(ver)
+	if Dev.lack:
+		var no := UI.label("Thiếu file ZeltaRise3D_du_lieu.pck.\nGiải nén phần 2 vào cùng thư mục với ZeltaRise3D.exe rồi mở lại game.", 24, Color("ff6a5a"))
+		no.position = Vector2(660, 40)
+		add_child(no)
 	var ld := UI.label("", 16, UI.DIM)
 	ld.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
 	ld.grow_horizontal = GROW_DIRECTION_BEGIN

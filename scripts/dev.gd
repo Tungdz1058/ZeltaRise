@@ -3,6 +3,16 @@ extends Node
 ##   --host --autostart=4 --bot        tạo phòng, đủ 4 người thì tự vào trận, máy tự chơi
 ##   --join=127.0.0.1 --profile=2      vào phòng bằng danh tính thứ hai trên cùng máy
 var a := {}
+var lack := false          # bản đóng gói mà thiếu file dữ liệu hình
+
+## Bề mặt nằm ở file riêng cạnh game, để gửi được thành hai phần.
+func _init() -> void:
+	if not ResourceLoader.exists("res://mat/zcon_body_c.png"):
+		var dir := OS.get_executable_path().get_base_dir()
+		if FileAccess.file_exists(dir + "/ZeltaRise3D_du_lieu.pck"):
+			ProjectSettings.load_resource_pack(dir + "/ZeltaRise3D_du_lieu.pck", false)
+		lack = not ResourceLoader.exists("res://mat/zcon_body_c.png")
+
 
 func _enter_tree() -> void:
 	for s in OS.get_cmdline_user_args():

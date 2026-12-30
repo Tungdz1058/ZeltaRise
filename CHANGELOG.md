@@ -30,7 +30,7 @@ Bản này đứng riêng ở nhánh `3d`. Bản 2D 1.4.1 ở nhánh `main` gi�
 - Phím T cho đèn pin, đổi thành V.
 
 ### Cách sử dụng
-- Giải nén file zip, mở `ZeltaRise3D.exe`. Cả nhóm phải dùng cùng bản này, không vào chung phòng với bản 2D được.
+- Giải nén cả hai file zip vào cùng một thư mục, mở `ZeltaRise3D.exe`. Cả nhóm phải dùng cùng bản này, không vào chung phòng với bản 2D được.
 - File lưu tách riêng khỏi bản 2D. Muốn chơi thẳng khu vực 2 thì chọn ở menu, dòng **Chơi mới ở**.
 - Máy yếu: vào **Cài đặt, Hình ảnh**, hạ **Chất lượng hình**. Bấm F3 để xem số khung hình.
 

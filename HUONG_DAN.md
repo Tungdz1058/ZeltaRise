@@ -2,6 +2,14 @@
 
 Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 3D 1.0**. Đây là bản 3D góc nhìn thứ nhất, tách riêng khỏi bản 2D: file lưu riêng, và hai bản không vào chung phòng được. Bản 2D vẫn còn nguyên, chơi song song được.
 
+## Cài đặt
+
+Game gồm hai file zip vì quá nặng để gửi một lần:
+
+1. Giải nén **phần 1** và **phần 2** vào **cùng một thư mục**.
+2. Thư mục đó phải có đủ ba file: `ZeltaRise3D.exe`, `ZeltaRise3D.pck`, `ZeltaRise3D_du_lieu.pck`.
+3. Mở `ZeltaRise3D.exe`. Màn hình chính báo thiếu file thì phần 2 chưa nằm đúng chỗ.
+
 ## Khác gì bản 2D
 
 - **Nhìn từ mắt nhân vật.** Đồng đội hiện đủ người, có tên và thanh máu trên đầu. Tên và thanh máu của đồng đội thấy được cả qua tường.
@@ -16,7 +24,7 @@ Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 3D 1.
 ## Chơi cùng bạn bè qua Radmin VPN
 
 1. Cả nhóm cài Radmin VPN và vào chung một mạng.
-2. Cả nhóm dùng cùng một file `ZeltaRise.exe`. Khác phiên bản sẽ không vào được phòng.
+2. Cả nhóm dùng cùng một file `ZeltaRise3D.exe`. Khác phiên bản sẽ không vào được phòng.
 3. Host mở game, bấm **Tạo phòng**, rồi gửi IP bắt đầu bằng `26.` hiện trên màn hình cho mọi người.
 4. Người khác nhập IP đó và bấm **Vào phòng**.
 5. Mỗi người bỏ phiếu độ khó. Hòa phiếu thì lấy mức thấp hơn.
@@ -36,7 +44,7 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 - Xác quái văng và nổ đầu quá máu me thì vào **Cài đặt, Hình ảnh, Mức máu me**: Đầy đủ, Vừa hoặc Tắt. Mỗi người tự chỉnh trên máy mình.
 - Nhạc và hiệu ứng chỉnh âm lượng riêng ở **Cài đặt, Âm thanh**.
 - Nên đeo tai nghe: nhạc dồn lên khi đàn đang tới gần, và mỗi loại zombie kêu một kiểu.
-- **Nhạc riêng của bạn:** bỏ file .mp3, .ogg hoặc .wav vào thư mục `nhac` cạnh `ZeltaRise.exe`, đặt đúng tên trong bảng. Có file nào thì bài đó thay nhạc của game, chỉ trên máy bạn.
+- **Nhạc riêng của bạn:** bỏ file .mp3, .ogg hoặc .wav vào thư mục `nhac` cạnh `ZeltaRise3D.exe`, đặt đúng tên trong bảng. Có file nào thì bài đó thay nhạc của game, chỉ trên máy bạn.
 
 | Tên file | Phát ở đâu |
 |---|---|
@@ -587,20 +595,20 @@ Kiểm tra tự động: `godot --headless --path . res://tests/rules.tscn` (tư
 Tự thử hai người trên một máy, chạy hai cửa sổ dòng lệnh:
 
 ```
-ZeltaRise.exe -- --host --profile=1
-ZeltaRise.exe -- --join=127.0.0.1 --profile=2
+ZeltaRise3D.exe -- --host --profile=1
+ZeltaRise3D.exe -- --join=127.0.0.1 --profile=2
 ```
 
 Thử thẳng một tầng, chơi một mình (thêm `--go` để bỏ qua phòng nghỉ, `--pc`, `--tf` và `--mats` để có sẵn tiền và nguyên liệu):
 
 ```
-ZeltaRise.exe -- --solo --floor=5 --pc=300 --tf=180 --mats=40
+ZeltaRise3D.exe -- --solo --floor=5 --pc=300 --tf=180 --mats=40
 ```
 
 Phòng 1 tới 5 của khu vực 2 là `--floor=6` tới `--floor=10`. Trận The Mireborn còn vào thẳng được từng giai đoạn bằng `--mb=2`, `--mb=3` hoặc `--mb=4`:
 
 ```
-ZeltaRise.exe -- --solo --floor=10 --go --mb=4 --pc=300 --mats=40
+ZeltaRise3D.exe -- --solo --floor=10 --go --mb=4 --pc=300 --mats=40
 ```
 
 Lệnh này bắt đầu một lượt chơi đơn mới và xóa file lưu chơi đơn cũ.
