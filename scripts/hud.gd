@@ -829,10 +829,11 @@ func _puzzle(m: Mini, s: Vector2) -> void:
 		_bar(Rect2(o + Vector2(20, 86), Vector2(380, 8)), m.good / Tuning.CLOG_PRESS, UI.GREEN)
 		_txt(o + Vector2(0, 110), "Để kim chạm đầu nào cũng là sai", 14, UI.DIM, HORIZONTAL_ALIGNMENT_CENTER, 420)
 	elif m.target == "gauge":
-		var both := game.online() > 1
+		var both := game.mire != null and game.mire.pair()
+		var wait: bool = both and game.aux[6] != 3   # người bên kia chưa vào vùng xanh
 		for k in 2 if both else 1:
 			_bar(Rect2(o + Vector2(20 + k * 194, 86), Vector2(186 if both else 380, 8)), game.aux[4 + k] / 255.0, Color("ffcf5a"))
-		_txt(o + Vector2(0, 110), "Đưa kim vào vùng xanh" if not m.inside() else "Giữ nguyên, người bên kia cũng phải ở vùng xanh" if both else "Giữ nguyên!", 14, UI.GREEN if m.inside() else UI.RED, HORIZONTAL_ALIGNMENT_CENTER, 420)
+		_txt(o + Vector2(0, 110), "Đưa kim vào vùng xanh" if not m.inside() else "Đang chờ người ở đồng hồ bên kia" if wait else "Giữ nguyên!", 14, UI.RED if not m.inside() else UI.HOT if wait else UI.GREEN, HORIZONTAL_ALIGNMENT_CENTER, 420)
 	elif m.target == "wheel":
 		for k in 2:   # kim của mình và của người bên kia
 			_bar(Rect2(o + Vector2(20 + k * 194, 86), Vector2(186, 8)), game.aux[4 + k] / 255.0, Color("ffcf5a"))

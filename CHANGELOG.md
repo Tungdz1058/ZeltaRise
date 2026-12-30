@@ -1,5 +1,23 @@
 # Nhật ký thay đổi
 
+## 1.4.1 (2026-12-30): Đội 2 người luôn có một người rảnh tay dụ The Mireborn
+
+### Thêm
+- Bảng giữ áp suất hiện dòng "Đang chờ người ở đồng hồ bên kia" khi đội từ 3 người mà mới có một người giữ được kim.
+
+### Sửa
+- **Giai đoạn 2, đội 2 người:** lắp đồng hồ áp suất chỉ cần một người, giữ cái nào cũng được. Người kia rảnh để dụ Boss và dọn quái.
+- **Giai đoạn 3, đội 2 người:** quay trụ xoay chỉ cần một người, và cần ít nhịp hơn một chút (11 thay vì 14). Khiêng trụ vẫn cần hai người.
+- Lời nhắc trên màn hình nói rõ bước nào một người làm là đủ, bước nào phải hai người.
+- Chơi một mình: đồng hồ thứ hai trước đây bị ẩn nhưng vẫn chắn đường, giờ hiện ra và dùng được.
+
+### Xóa
+- Luật buộc cả hai người cùng giữ đồng hồ và cùng quay trụ khi đội chỉ có 2 người. Đội 3, 4 người giữ như cũ.
+
+### Cách sử dụng
+- Cả nhóm phải cùng bản 1.4.1. File lưu cũ chơi tiếp được.
+- Muốn dụ Boss lúc bạn mình làm việc: bắn mạnh vào tay nó khi tay đang kẹt trên bờ. Nó sẽ nhắm sang bạn trong 4 giây, 8 giây sau mới kéo lại được.
+
 ## 1.4 (2026-12-30): Siêu Boss The Mireborn, bốn giai đoạn, và đoạn kết khu vực 2
 
 ### Thêm

@@ -182,6 +182,10 @@ func pool(s: Sim, i: int) -> float:
 func alone(s: Sim) -> bool:
 	return s.ps.filter(func(p: Sim.P) -> bool: return _able(p)).size() <= 1
 
+## Hai đồng hồ và trụ xoay chỉ cần hai người cùng làm khi đội có từ 3 người. Đội 2 người: một người làm, người kia dụ Boss.
+func pair(s: Sim) -> bool:
+	return s.online() > 2 and not alone(s)
+
 ## Phần máu còn lại trên thanh, 0 tới 1. Đội gây ít sát thương ở ba giai đoạn đầu thì giai đoạn cuối phải bắn nhiều hơn.
 func life(s: Sim) -> float:
 	var k := 1.0
@@ -798,7 +802,7 @@ func _near_spot(s: Sim, p: Sim.P, kind: int) -> int:
 	return s._by(p, kind)
 
 func built(s: Sim, i: int) -> bool:
-	return mounts[i] >= 1.0 if i < 2 else mounts[2] >= 1.0 and (mounts[3] >= 1.0 or s.online() == 1)
+	return mounts[i] >= 1.0 if i < 2 else mounts[2] >= 1.0 and mounts[3] >= 1.0
 
 func done(s: Sim) -> int:
 	return int(built(s, 0)) + int(built(s, 1)) + int(built(s, 2))
@@ -865,11 +869,11 @@ func _build(s: Sim, dt: float) -> void:
 			_spin[k] = 0.35
 			who[0].duty = 0.4
 			who[0].work += dt
-	var one := alone(s)
-	if one or _spin[0] > 0.0 and _spin[1] > 0.0:
+	var one := not pair(s)   # giữ đồng hồ nào cũng được
+	if one and (_spin[0] > 0.0 or _spin[1] > 0.0) or _spin[0] > 0.0 and _spin[1] > 0.0:
 		for k in 2:
-			if _spin[k] > 0.0 or one and _spin[1 - k] > 0.0:
-				mounts[2 + k] = minf(1.0, mounts[2 + k] + dt / s.by_team(Tuning.MB_GAUGE))
+			mounts[2 + k] = minf(1.0, mounts[2 + k] + dt / s.by_team(Tuning.MB_GAUGE))
+			if _spin[k] > 0.0:
 				nag(s, "mount", 2 + k, mounts[2 + k], s.arena.spots_of(Arena.MOUNT)[2 + k])
 	_built(s, was)
 
@@ -1178,7 +1182,7 @@ func puzzle(s: Sim, p: Sim.P, crank: bool, good: bool) -> void:
 		p.shocked = s._tick
 		p.duty = 1.2
 		_taps[p.slot] = clock
-		var both := alone(s) or _taps.values().filter(func(t: float) -> bool: return clock - t < 2.2).size() >= 2
+		var both := not pair(s) or _taps.values().filter(func(t: float) -> bool: return clock - t < 2.2).size() >= 2
 		wind = clampf(wind + (1.0 if good else -0.5) / s.by_team(Tuning.MB_WIND) * (1.0 if both else 0.35), 0.0, 1.0)
 		nag(s, "wind", 0, wind, s.arena.spots_of(Arena.DRAIN)[0])
 		Net.send_fx(["cranked", good, s.arena.spots_of(Arena.DRAIN)[0]])
@@ -1612,7 +1616,7 @@ func toxic(_s: Sim, _p: Sim.P) -> float:
 	return 0.0
 
 func aux(_s: Sim) -> PackedByteArray:
-	return PackedByteArray([part, int(clampf(wind if part == DRY_UP else turn_k, 0.0, 1.0) * 255.0), sub, 0, int(minf(1.0, mounts[2]) * 255.0), int(minf(1.0, mounts[3]) * 255.0), 0, 0])
+	return PackedByteArray([part, int(clampf(wind if part == DRY_UP else turn_k, 0.0, 1.0) * 255.0), sub, 0, int(minf(1.0, mounts[2]) * 255.0), int(minf(1.0, mounts[3]) * 255.0), int(_spin[0] > 0.0) | int(_spin[1] > 0.0) << 1, 0])
 
 ## Toàn bộ trạng thái để vẽ, xem MireView.read(). Chơi đơn cũng đọc đúng gói này.
 func pack() -> PackedByteArray:

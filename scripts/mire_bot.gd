@@ -127,6 +127,7 @@ static func _gun(b: Bot, o: Dictionary, near_d: float) -> Vector2:
 	var m := g.mire
 	var ar := g.arena
 	var solo := m.alone()
+	var one := not m.pair()
 	var me := g.mine()
 	var at := ar.spots_of(Arena.MOUNT)
 	match m.sub:
@@ -139,9 +140,9 @@ static func _gun(b: Bot, o: Dictionary, near_d: float) -> Vector2:
 					return Vector2.INF if o.stop else b._beside(at[i])
 			if m.mounts[0] >= 1.0 and m.mounts[1] >= 1.0:
 				for i in [2, 3]:
-					if solo and i == 3 or m.mounts[i] >= 1.0:
+					if one and i == 3 or m.mounts[i] >= 1.0:
 						continue
-					if solo or b._mine_to_do(at[i]) and not (i == 3 and b._mine_to_do(at[2])) or i == 3 and b._rank(at[2]) > 0 and (b._rank(at[3]) == 0 or g.online() == 2):
+					if solo or b._mine_to_do(at[i]) and not (i == 3 and b._mine_to_do(at[2])) or i == 3 and b._rank(at[2]) > 0 and b._rank(at[3]) == 0:
 						_work(b, o, "gauge", near_d < 40.0)
 						return Vector2.INF if o.stop else b._beside(at[i])
 			return _wait(b, Arena.ISLE + Vector2(0, 30), 66.0)
@@ -293,7 +294,7 @@ static func _dry_to(b: Bot, o: Dictionary, near_d: float) -> Vector2:
 				return Vector2.INF
 			return m.shaft + Vector2(0, -50 if Net.my_slot % 2 else 50)
 		Mire.TURN:
-			if b._rank(to) < (1 if solo else 2):
+			if b._rank(to) < (2 if m.pair() else 1):
 				_work(b, o, "wind", near_d < 44.0)
 				return Vector2.INF if o.stop else to + Vector2(-12 + 24 * mini(1, b._rank(to)), 16)
 			return Vector2.INF if m.rev == 1 else _wait(b, to + Vector2(-20, 10), 60.0)

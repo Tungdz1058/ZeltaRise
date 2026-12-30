@@ -1,6 +1,6 @@
-# ZeltaRise 1.4
+# ZeltaRise 1.4.1
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.4**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.4.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -256,7 +256,7 @@ Trận cuối của chương 1, bốn giai đoạn liền nhau, khoảng 12 tớ
 
 ### Giai đoạn 2: Pháo lửa
 
-1. **Lắp súng:** hàn, xoay ống, rồi hai người giữ hai kim cùng lúc. Xong hai món thì phải hạ Kẻ Tái Sinh mới lắp được món cuối.
+1. **Lắp súng:** hàn, xoay ống, rồi giữ đồng hồ áp suất. Bấm **E** mở bảng, giữ rồi nhả **E** để kim nằm trong vùng xanh. Đội 1 hoặc 2 người chỉ cần **một người ở một đồng hồ**, người kia dụ Boss. Từ 3 người thì hai người ở hai đồng hồ, thanh chỉ chạy khi cả hai kim cùng ở vùng xanh. Muốn dụ Boss thì bắn mạnh vào **tay nó lúc đang kẹt trên bờ**. Xong hai món thì phải hạ Kẻ Tái Sinh mới lắp được món cuối.
 2. **Bắn:** vác bình nhiên liệu ở hai đầu đảo tới súng, mỗi bình ba phát. Một người bấm **E** lên bệ, xoay súng về chỗ có bọt, Boss trồi lên thì bắn. Để lâu thì nó phun vào súng.
 3. Trúng ba phát là nó gục lên bờ 10 giây, **cả đội bắn vào nó**.
 4. **Rùa:** bắn hạ để mai lật ngửa. Boss giơ tay lên thì **nhảy lên mai và đứng yên**, nó quét cả đảo hai lượt. Mỗi người một mai, hai người chung một mai thì chìm nhanh. Trúng cú quét: mất khoảng 70% máu và đầy độc.
@@ -267,7 +267,7 @@ Trận cuối của chương 1, bốn giai đoạn liền nhau, khoảng 12 tớ
 1. Hơn mười giây đầu Boss chưa quét tay, tranh thủ cứu nhau và nhặt đồ.
 2. **Phá tường ở bờ trái:** đứng gần đống đổ, có dải báo ngang thì tránh khỏi dải hoặc **lướt xuyên qua cánh tay**. Tay đập trúng tường 2 lần (4 người: 3 lần) thì lộ trụ xoay.
 3. **Hai người khiêng trụ** qua đảo sang bờ phải. Không lướt, không bắn, trúng đòn thì rơi. Cứ đi tiếp đừng đứng lại: Boss đập vào chỗ bạn đang đứng. Đi trên dải đất hẹp ở giữa, đừng lội nước.
-4. Quay trụ đúng nhịp cho nước rút. Boss đập trúng van thì nước ngừng, giữ **E** ở van 2 giây để mở lại. Nước càng cạn thì nhầy càng mỏng, bắn càng thủng.
+4. Quay trụ đúng nhịp cho nước rút. Đội 2 người thì một người quay, người kia dụ Boss. Từ 3 người thì hai người cùng quay mới nhanh. Boss đập trúng van thì nước ngừng, giữ **E** ở van 2 giây để mở lại. Nước càng cạn thì nhầy càng mỏng, bắn càng thủng.
 
 ### Giai đoạn 4: Lòng hồ cạn
 
@@ -287,7 +287,8 @@ Trận cuối của chương 1, bốn giai đoạn liền nhau, khoảng 12 tớ
 | | 1 người | 2 người | 3, 4 người |
 |---|---|---|---|
 | Boss lặn ở giai đoạn 1 | 25 giây | 20 giây | 18 giây |
-| Hai kim | Chỉ một kim | Hai kim | Hai kim |
+| Đồng hồ áp suất | Một người, một đồng hồ | Một người, một đồng hồ | Hai người, hai đồng hồ cùng lúc |
+| Quay trụ xoay | Một người | Một người | Hai người cùng quay |
 | Rùa | 2 con gần bờ | 3 con | 4 hoặc 5 con, có con ở xa |
 | Trụ xoay | Kéo lê một mình | Hai người khiêng | Hai người khiêng, có người đánh lạc hướng |
 | Nước rút | 25 giây | 35 giây | 40 giây |

@@ -94,6 +94,10 @@ var _light := PointLight2D.new()
 func alone() -> bool:
 	return game.actors.values().filter(func(a: Actor) -> bool: return a.on and a.state == Sim.NORMAL).size() <= 1
 
+## Đội từ 3 người thì hai đồng hồ và trụ xoay cần hai người cùng làm.
+func pair() -> bool:
+	return game.online() > 2 and not alone()
+
 func _ready() -> void:
 	var ar := game.arena
 	_body.region_enabled = true
@@ -379,12 +383,11 @@ func _props() -> void:
 		_coil[i].frame = 1 if coils[i] <= 0.0 and part == Mire.ROAD else 0
 	for i in 3:
 		_relic[i].frame = 3 if steps[i] >= Tuning.MB_STEPS or part > Mire.ROAD else i
-	var solo := game.online() == 1
 	for i in 4:
 		var k: int = [0, 1, 2, 2][i]
 		var full: float = mounts[i] if part == Mire.GUN else 1.0
 		_mount[i].frame = k if full >= 1.0 else 3
-		_mount[i].visible = part < Mire.DRY_UP and not (i == 3 and solo)
+		_mount[i].visible = part < Mire.DRY_UP
 	var ready := part == Mire.GUN and sub in [Mire.FIRE, Mire.ASHORE, Mire.SHELLS, Mire.SWEEP]
 	_cannon.frame = 2 if part > Mire.GUN or part == Mire.GUN and sub == Mire.BROKEN else 1 if ready else 0
 	_barrel.visible = part < Mire.DRY_UP and (part == Mire.ROAD or mounts[0] >= 1.0 or true)
@@ -476,8 +479,7 @@ func _near(kind: int) -> int:
 	return game.near_spot(kind)
 
 func locked() -> bool:
-	var solo := game.online() == 1
-	var n := int(mounts[0] >= 1.0) + int(mounts[1] >= 1.0) + int(mounts[2] >= 1.0 and (solo or mounts[3] >= 1.0))
+	var n := int(mounts[0] >= 1.0) + int(mounts[1] >= 1.0) + int(mounts[2] >= 1.0 and mounts[3] >= 1.0)
 	return n >= 2 and rev != 2
 
 func target() -> String:
@@ -495,7 +497,7 @@ func target() -> String:
 				return "putdown"
 			if sub == Mire.BUILD:
 				var i := _near(Arena.MOUNT)
-				if i < 0 or mounts[i] >= 1.0 or i == 3 and game.online() == 1:
+				if i < 0 or mounts[i] >= 1.0:
 					return ""
 				return "locked" if locked() else ["mountweld", "mountpipe", "gauge", "gauge"][i]
 			for s: Sprite2D in game.drops.values():
@@ -548,7 +550,7 @@ func prompt(what: String) -> Array:
 		"mountpipe":
 			return ["Bấm %s để xoay ống dẫn cho thông" % key, mounts[1], UI.HOT]
 		"gauge":
-			return ["Bấm %s để giữ kim áp suất" % key + (". Phải có hai người giữ hai kim cùng lúc" if not alone() else ""), mounts[clampi(_near(Arena.MOUNT), 2, 3)], UI.HOT]
+			return ["Bấm %s để giữ kim áp suất" % key + (". Phải có hai người ở hai đồng hồ cùng lúc" if pair() else ". Một người làm là đủ" + (", người kia dụ Boss" if not alone() else "")), mounts[clampi(_near(Arena.MOUNT), 2, 3)], UI.HOT]
 		"locked":
 			return ["Kẻ Tái Sinh còn sống thì chưa lắp được món cuối" if rev == 1 else "Có thứ gì đó đang bơi tới...", 0.0, UI.RED]
 		"part":
@@ -566,7 +568,7 @@ func prompt(what: String) -> Array:
 		"putshaft":
 			return ["Khiêng sang máy xả nước ở bờ phải. Bấm %s để bỏ xuống" % key if team > 1 or alone() else "Nặng quá! Gọi thêm một người khiêng đầu kia", 0.0, STEEL if team > 1 or alone() else UI.RED]
 		"wind":
-			return ["Bấm %s để quay trụ theo nhịp" % key + (". Hai người cùng quay thì mới nhanh" if game.online() > 1 else ""), maxf(0.01, game.aux[1] / 255.0), UI.HOT]
+			return ["Bấm %s để quay trụ theo nhịp" % key + (". Hai người cùng quay thì mới nhanh" if pair() else ""), maxf(0.01, game.aux[1] / 255.0), UI.HOT]
 		"rewind":
 			return ["%s và đứng yên để gỡ kẹt van" % use, maxf(0.01, rewind), UI.HOT]
 	return ["", 0.0, UI.TEXT]
@@ -665,14 +667,13 @@ func _gun_line(h: Hud, s: Vector2) -> String:
 	var spots := ar.spots_of(Arena.MOUNT)
 	match sub:
 		Mire.BUILD:
-			var solo := game.online() == 1
-			_icons(h, s, [mounts[0] >= 1.0, mounts[1] >= 1.0, mounts[2] >= 1.0 and (solo or mounts[3] >= 1.0)])
+			_icons(h, s, [mounts[0] >= 1.0, mounts[1] >= 1.0, mounts[2] >= 1.0 and mounts[3] >= 1.0])
 			if rev == 1:
 				return "Kẻ Tái Sinh lên bờ! Hạ nó thì mới lắp được món cuối"
 			for i in 4:
-				if mounts[i] < 1.0 and not (i == 3 and solo):
+				if mounts[i] < 1.0:
 					h._pointer(spots[i], s, GOLD, "Bệ lắp")
-			return "Lắp ba phụ kiện: hàn nòng, xoay ống, %s" % ("giữ kim" if solo else "hai người giữ hai kim")
+			return "Lắp ba phụ kiện: hàn nòng, xoay ống, %s" % ("hai người ở hai đồng hồ" if pair() else "giữ một đồng hồ")
 		Mire.FIRE:
 			for i in 6:   # phát đạn còn trong súng
 				h._c.draw_rect(Rect2(s.x * 0.5 - 62 + i * 22, 124, 16, 9), Color("ff8a3a") if i < ammo else Color("20262e"))
@@ -724,7 +725,7 @@ func _dry_line(h: Hud, s: Vector2) -> String:
 		Mire.TURN:
 			h._pointer(to, s, GOLD, "Máy xả")
 			h._bar(Rect2(s.x * 0.5 - 150, 124, 300, 8), game.aux[1] / 255.0, UI.GREEN)
-			return "Quay trụ xoay theo nhịp%s" % ("" if alone() else ", hai người cùng quay")
+			return "Quay trụ xoay theo nhịp%s" % (", hai người cùng quay" if pair() else "" if alone() else ", người kia dụ Boss")
 	h._pointer(to, s, UI.RED if halted else GOLD, "Máy xả")
 	h._bar(Rect2(s.x * 0.5 - 150, 124, 300, 8), 1.0 - drain, STEEL)
 	return "VAN BỊ KẸT! Gỡ ra thì nước mới rút tiếp" if halted else "Nước đang rút, giữ máy xả! Đạn ăn %d%%" % takes

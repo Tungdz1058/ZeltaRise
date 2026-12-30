@@ -266,6 +266,19 @@ func _anger() -> void:
 	ok(m.raged == Tuning.RAGE_MAX, "Mỗi giai đoạn nổi điên tối đa hai lần")
 	Dev.a.erase("god")
 
+## Người thứ k đứng giữ đồng hồ who[k], những người khác đứng giữa đảo.
+func _gauge(s: Sim, who: Array, ticks := 1200) -> void:
+	var m: Mire = s.job
+	for i in ticks:
+		if m.sub != Mire.BUILD:
+			break
+		calm(s)
+		s.zs.clear()
+		for k in s.ps.size():
+			put(s, k, s.arena.spots_of(Arena.MOUNT)[who[k]] + Vector2(0, 16) if k < who.size() else Arena.ISLE + Vector2(0, 90))
+			s.ps[k].flags = Sim.F_USE if k < who.size() else 0
+		s.step(1.0 / 60.0)
+
 func _cannon() -> void:
 	var s := fight(2, 1)
 	var m: Mire = s.job
@@ -297,20 +310,16 @@ func _cannon() -> void:
 	s.ps[0].flags = Sim.F_USE
 	calm(s)
 	put(s, 0, at[2] + Vector2(0, 16))
-	run(s, 3)
-	ok(m.mounts[2] == 0.0, "Hai người chơi trở lên: một người giữ đồng hồ thì chưa đủ")
-	s.ps[1].flags = Sim.F_USE
-	put(s, 1, at[3] + Vector2(0, 16))
-	for i in 1200:
-		if m.sub == Mire.FIRE:
-			break
-		m._mob_t = 999.0
-		m._hand_cd = 999.0
-		s.zs.clear()
-		for k in 2:
-			put(s, k, at[2 + k] + Vector2(0, 16))
-		s.step(1.0 / 60.0)
-	ok(m.sub == Mire.FIRE, "Hai người giữ cùng lúc thì lắp xong súng pháo %s" % [m.mounts])
+	_gauge(s, [3])
+	ok(m.sub == Mire.FIRE, "Đội 2 người: một người giữ một đồng hồ, cái nào cũng được, là lắp xong %s" % [m.mounts])
+	var t := fight(3, 1)
+	var w: Mire = t.job
+	w.mounts = [1.0, 1.0, 0.0, 0.0]
+	w.rev = 2
+	_gauge(t, [2], 180)
+	ok(w.mounts[2] == 0.0 and w.aux(t)[6] == 1, "Từ 3 người: một người giữ đồng hồ thì chưa đủ")
+	_gauge(t, [2, 3])
+	ok(w.sub == Mire.FIRE, "Từ 3 người: hai người giữ hai đồng hồ cùng lúc thì lắp xong %s" % [w.mounts])
 	calm(s)
 	for p in s.ps:
 		p.flags = 0
@@ -438,15 +447,22 @@ func _drain() -> void:
 	put(s, 1, to + Vector2(0, 36))
 	run(s, 0.1)
 	ok(m.sub == Mire.TURN and heard("mseat") == 1, "Mang tới nơi thì lắp vào")
-	for i in 60:
-		if m.sub != Mire.TURN:
-			break
-		for k in 2:
-			put(s, k, to + Vector2(-14 + 28 * k, 20))
-			s.ps[k].shocked = -99
-			m.puzzle(s, s.ps[k], true, true)
-		s.step(1.0 / 60.0)
-	ok(m.sub == Mire.RUN and heard("mdrain") == 1, "Quay tay đúng nhịp thì nước rút")
+	put(s, 1, to + Vector2(-90, 0))
+	for i in 12:
+		if m.sub == Mire.TURN:
+			put(s, 0, to + Vector2(-14, 20))
+			s.ps[0].shocked = -99
+			m.puzzle(s, s.ps[0], true, true)
+	ok(m.sub == Mire.RUN and heard("mdrain") == 1, "Đội 2 người: một người quay đúng nhịp thì nước rút")
+	var t := fight(3, 2)
+	var v: Mire = t.job
+	v.sub = Mire.TURN
+	put(t, 0, to + Vector2(-14, 20))
+	v.puzzle(t, t.ps[0], true, true)
+	var one := v.wind
+	put(t, 1, to + Vector2(14, 20))
+	v.puzzle(t, t.ps[1], true, true)
+	ok(one > 0.0 and v.wind - one > one * 2.0, "Từ 3 người: hai người cùng quay thì mới nhanh")
 	calm(s)
 	m.swipe = 0
 	m._valve_cd = 9999.0
