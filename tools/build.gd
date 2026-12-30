@@ -30,6 +30,20 @@ func _make(n: String) -> void:
 	var im := ImporterMesh.new()
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
 	im.generate_lods(25.0, 60.0, [])
+	if n == "runner":      # mô hình gốc 30 nghìn tam giác, lấy bản một nửa làm chuẩn
+		var a2 := im.get_surface_arrays(0)
+		for k in im.get_surface_lod_count(0):
+			if im.get_surface_lod_indices(0, k).size() / 3 < 17000:
+				a2[Mesh.ARRAY_INDEX] = im.get_surface_lod_indices(0, k)
+				break
+		var s2 := SurfaceTool.new()
+		s2.create_from_arrays(a2)
+		s2.deindex()
+		s2.index()
+		im = ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, s2.commit_to_arrays())
+		im.generate_lods(25.0, 60.0, [])
+		print("chuan ", im.get_surface_arrays(0)[Mesh.ARRAY_INDEX].size() / 3)
 	print(n, " lod ", im.get_surface_lod_count(0), " ", range(im.get_surface_lod_count(0)).map(func(k: int) -> int: return im.get_surface_lod_indices(0, k).size() / 3))
 	var root := Node3D.new()
 	root.name = n

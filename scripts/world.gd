@@ -177,6 +177,8 @@ static func shader(f: String, set: Dictionary) -> ShaderMaterial:
 	for k: String in set:
 		m.set_shader_parameter(k, set[k])
 	m.set_shader_parameter("noise", load("res://tex/noise.png"))
+	if f == "metal":
+		m.set_shader_parameter("labels", load("res://tex/labels.png"))
 	return m
 
 static func _sets(a: String, n: String) -> Dictionary:
@@ -285,7 +287,7 @@ func _shell() -> void:
 
 ## Nhiều bản sao của một món, vẽ một lượt cho nhẹ.
 func _many(n: String, part: String, at: Array[Transform3D], off := Vector3.ZERO) -> void:
-	var o: Node = load("res://props/%s/%s_1k.gltf" % [n, n]).instantiate()
+	var o: Node = load("res://lite/%s.scn" % n).instantiate()
 	for m: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
 		if not String(m.name).ends_with(part):
 			continue
@@ -302,7 +304,7 @@ func _many(n: String, part: String, at: Array[Transform3D], off := Vector3.ZERO)
 
 ## Đặt một món đồ thật. only: chỉ giữ các mảnh có tên chứa chuỗi này. mid: dời tâm mảnh về gốc.
 func prop(n: String, xf: Transform3D, only := "", mid := Vector3.ZERO, far := 45.0) -> Node3D:
-	var o: Node3D = load("res://props/%s/%s_1k.gltf" % [n, n]).instantiate()
+	var o: Node3D = load("res://lite/%s.scn" % n).instantiate()
 	for m: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
 		if only != "" and not String(m.name).contains(only):
 			m.free()
@@ -350,6 +352,7 @@ func _ribs(st: SurfaceTool, o: Vector3, a: Vector3, b: Vector3, pitch := 0.262, 
 				_face(st, [p0 + ub * y0, p1 + ub * y0, p1 + ub * y1, p0 + ub * y1], [Vector2(u0, -y0), Vector2(u1, -y0), Vector2(u1, -y1), Vector2(u0, -y1)], [cs[r], cs[r], cs[r + 1], cs[r + 1]])
 
 static var _can: Mesh
+var _shade := BoxMesh.new()
 func _can_mesh() -> Mesh:
 	if _can:
 		return _can
@@ -395,7 +398,11 @@ func _can_mesh() -> Mesh:
 			Geo.block(st, Transform3D(Basis(), Vector3(L - 0.04, 0.35 + q * 0.62, 0.125 if s == 0 else W - 0.125)), Vector3(0.05, 0.13, 0.05), 0.012)
 		st.set_color(Color(0.22, 0, 0))
 	Geo.uvk = 5.0
-	_can = st.commit()
+	var im := ImporterMesh.new()      # có bản thưa để vẽ ở xa
+	st.index()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	im.generate_lods(25.0, 60.0, [])
+	_can = im.get_mesh()
 	return _can
 
 const PAINT := [Color(0.16, 0.33, 0.50), Color(0.55, 0.13, 0.08), Color(0.14, 0.34, 0.22), Color(0.66, 0.43, 0.16), Color(0.42, 0.43, 0.42), Color(0.60, 0.26, 0.06)]
@@ -407,33 +414,36 @@ func _box(o: Vector3, rng: RandomNumberGenerator) -> void:
 	mi.set_instance_shader_parameter("seed", rng.randf() * 9.0)
 	var flip := rng.randf() < 0.5
 	mi.transform = Transform3D(Basis(Vector3.UP, PI), o + Vector3(3.94, 0, 1.92)) if flip else Transform3D(Basis(), o)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	var sh := MeshInstance3D.new()     # đổ bóng bằng một khối hộp trơn, nhẹ hơn nhiều so với vẽ lại từng gân tôn
+	sh.mesh = _shade
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	sh.position = o + Vector3(1.97, BOX * 0.5, 0.96)
+	add_child(sh)
 	if rng.randf() < 0.75:   # tên hãng in trên hông, ăn theo gân tôn
-		var t: Texture2D = load("res://tex/label%d.png" % (c % 4))
-		for s in 2:
-			var dc := Decal.new()
-			dc.texture_albedo = t
-			dc.size = Vector3(2.7, 0.24, 1.35)
-			dc.cull_mask = 1
-			dc.normal_fade = 0.2
-			dc.distance_fade_enabled = true
-			dc.distance_fade_begin = 24.0
-			dc.distance_fade_length = 6.0
-			dc.position = o + Vector3(1.97, 1.45, 1.90 if s == 0 else 0.02)
-			dc.basis = Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN) if s == 0 else Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN)
-			add_child(dc)
+		mi.set_instance_shader_parameter("label", float(c % 4))
 
 func _boxes(rng: RandomNumberGenerator) -> void:
+	_shade.size = Vector3(3.80, BOX - 0.10, 1.78)
 	for z in range(1, d - 1):
 		for x in range(1, w - 1):
 			if cell[z][x] != "B" or cell[z - 1][x] == "B" or (x > 0 and cell[z][x - 1] == "B" and (x - _row_start(x, z)) % 4 != 0):
 				continue
 			_box(Vector3(x + 0.03, 0, z + 0.04), rng)
+			var two := false
 			if rng.randf() < 0.55:   # chồng tầng hai, lệch một chút
 				_box(Vector3(x + rng.randf_range(-0.05, 0.10), BOX, z + rng.randf_range(-0.02, 0.08)), rng)
 				for zz in 2:
 					for xx in 4:
 						high[(z + zz) * w + x + xx] = BOX * 2.0
+				two = true
+			var oc := OccluderInstance3D.new()     # thứ nằm sau container thì khỏi vẽ
+			var bo := BoxOccluder3D.new()
+			bo.size = Vector3(3.7, BOX * (1.96 if two else 0.96), 1.7)
+			oc.occluder = bo
+			oc.position = Vector3(x + 2.0, bo.size.y * 0.5, z + 1.0)
+			add_child(oc)
 
 func _row_start(x: int, z: int) -> int:
 	while x > 0 and cell[z][x - 1] == "B":
@@ -674,7 +684,7 @@ func light_step(dt: float, eye: Vector3) -> void:
 		if absf(e - a.e) > 0.5 and a.at.distance_to(eye) < 9.0 and randf() < 0.3:
 			Snd.at("tink", a.at, -16.0, 0.7)
 		a.e = e
-		var near: bool = a.at.distance_to(eye) < 34.0
+		var near: bool = a.at.distance_to(eye) < 28.0
 		a.l.visible = e > 0.02 and near
 		a.l.light_energy = e * 7.5
 		a.m.emission_energy_multiplier = e * 9.0
@@ -686,7 +696,11 @@ func light_step(dt: float, eye: Vector3) -> void:
 		for q in near_l.size():
 			near_l[q].l.shadow_enabled = q < shadows
 		for m in moons:
-			m.shadow_enabled = shadows > 2 and Vector2(m.position.x - eye.x, m.position.z - eye.z).length() < 12.0
+			m.shadow_enabled = shadows > 3 and Vector2(m.position.x - eye.x, m.position.z - eye.z).length() < 12.0
+		for h in floods:
+			for l: SpotLight3D in h.find_children("*", "SpotLight3D", true, false):
+				l.shadow_enabled = shadows > 0 and h.position.distance_to(eye) < 16.0
+				l.visible = h.position.distance_to(eye) < 34.0
 	for b: Dictionary in breakers:
 		if not b.on:
 			b.light.light_energy = 0.5 + 1.6 * absf(sin(Time.get_ticks_msec() * 0.003))

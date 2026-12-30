@@ -85,3 +85,4 @@ Nhạc viết riêng cho game, chơi bằng nhạc cụ thu thật, tất cả t
 - VSCO 2 Community Edition, Versilian Studios (https://github.com/sgossner/VSCO-2-CE)
 
 Tiếng nền và tiếng quái: một số bản thu lấy qua bộ ESC-50 của Karol J. Piczak, chỉ chọn các bản có giấy phép CC0 hoặc CC BY.
+| blast.wav (Zombie nổ) | ghép từ explosion_default_1 của bmlake và explosion_huge_1 của unfa | CC BY 3.0, CC0 1.0 | như hai dòng trên |

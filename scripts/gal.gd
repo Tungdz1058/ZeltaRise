@@ -18,6 +18,17 @@ func _ready() -> void:
 				z.yaw = -PI * 0.5
 				z.st = Zed.CHASE
 				z.set_meta("pin", z.position)
+		"fat":
+			var z: Zed = main.spawn(Vector3(23.0, 0, 3.4), 3)
+			z.yaw = -PI * 0.5
+			z.st = Zed.CHASE
+			z.set_meta("pin", z.position)
+			for a: Array in [[25.5, 2.2], [26.0, 4.3]]:
+				z = main.spawn(Vector3(a[0], 0, a[1]), 0)
+				z.yaw = -PI * 0.5
+				z.st = Zed.CHASE
+				z.set_meta("pin", z.position)
+			p.pitch = -0.08
 		"low":
 			var z: Zed = main.spawn(Vector3(22.6, 0, 2.5), 0, true)
 			z.yaw = -PI * 0.3
@@ -104,6 +115,10 @@ func _physics_process(_d: float) -> void:
 	if Dev.has("reload") and _k % 200 == 50:
 		p.mags[p.gun.gi] = 1
 		p.reload()
+	if Dev.a.get("gal", "") == "fat" and Dev.has("swell") and main.zeds.size() == 3:
+		main.zeds[0].fat.swell = Dev.num("swell", 1)
+		if Dev.num("swell", 1) > 1.0 and _k == 118:
+			main.burst(main.zeds[0])
 	if Dev.a.get("gal", "") == "dead":
 		for i in main.zeds.size():
 			if _k == 40 + i * 12:

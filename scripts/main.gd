@@ -5,7 +5,7 @@ const ALIVE := [8, 13, 20]          # Dễ, Thường, Khó
 const CROWD := [0.5, 0.75, 1.0]
 const PAINS := [0.4, 0.65, 1.0]
 var lv := 1
-const CORPSES := 16
+const CORPSES := 12
 var state := MENU
 var over := false
 var world: World
@@ -104,12 +104,14 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.main = self
 	ui.add_child(hud)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	_build()
 	_apply()
 	if Dev.has("go") or Dev.has("gal") or Dev.has("bot"):
 		begin()
 	else:
 		_menu()
+		_warm()
 	if Dev.has("opts"):
 		_opts()
 	if Dev.has("keys"):
@@ -171,6 +173,48 @@ func _build() -> void:
 			var p := world.far_cell(player.position, 6.0, 70.0)
 			if p != Vector3.INF:
 				_item(x[0], p)
+
+## Cho máy vẽ thử mọi loại zombie, tia lửa, khói, máu sau tấm màn đen, để lúc đánh nhau không bị khựng vì nạp lần đầu.
+func _warm() -> void:
+	var c := ColorRect.new()
+	c.color = Color.BLACK
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var l := Label.new()
+	l.text = "Đang nạp..."
+	l.add_theme_font_override("font", hud.font)
+	l.add_theme_font_size_override("font_size", 30)
+	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	c.add_child(l)
+	ui.add_child(c)
+	var f := -player.cam.global_transform.basis.z
+	var at := player.position + Vector3(f.x, 0, f.z).normalized() * 3.0
+	var tmp: Array[Zed] = []
+	var old := fx._marks.size()
+	for k in 4:
+		var z := spawn(at + Vector3(k * 0.7 - 1.0, 0, 0), k)
+		zeds.erase(z)
+		tmp.append(z)
+	fx.boom(at + Vector3(0, 1.2, 0))
+	fx.blood(at + Vector3(0, 1.2, 0), Vector3(0, -1, 0), 1.0)
+	fx.wall_hit(at, Vector3.UP, "B")
+	fx.wall_hit(at, Vector3.UP, "c")
+	fx.bit("shell", at, Vector3.UP, Vector3.ONE * 0.01, Color(0.85, 0.62, 0.25))
+	for n in ["ak0", "sg0", "pump", "blast", "fuse_fat", "slime", "gurgle", "screech", "howler", "siren"]:
+		Snd.get_s(n)
+	for k in 16:
+		if k == 8:
+			player.gun.pick(1, true)
+		player.gun.flash.visible = true
+		player.gun.flash_l.light_energy = 3.0
+		fx.step(0.004)
+		await get_tree().process_frame
+	player.gun.pick(0, true)
+	player.gun.flash.visible = false
+	player.gun.flash_l.light_energy = 0.0
+	for z in tmp:
+		z.queue_free()
+	fx.wipe(old)
+	c.queue_free()
 
 func _near(at: Vector3, a: float, b: float, kind: int) -> void:
 	for k in 30:
@@ -281,8 +325,40 @@ func bullet(o: Vector3, dir: Vector3, g: int, first: bool) -> void:
 			fx.bit("shell", at, b * Vector3(1.4, 1.2, 0.2), Vector3(0.009, 0.015, 0.009), Color(0.7, 0.1, 0.08), 6.0)
 		fx.puff("smoke", player.gun.tip(), b * Vector3(0, 0.25, -0.8), 0.05, 0.4, 0.5, Color(0.6, 0.58, 0.55, 0.22))
 
+## Zombie nổ tung: làm đau người chơi và mọi zombie đứng gần.
+const BLAST := 3.4
+func burst(z: Zed) -> void:
+	if not is_instance_valid(z) or z.is_queued_for_deletion():
+		return
+	zeds.erase(z)
+	z.queue_free()
+	var at := z.position + Vector3(0, 1.0, 0)
+	fx.boom(at)
+	Snd.at("blast", at, 10.0)
+	Snd.at("slime", at, 6.0, 0.7)
+	var l := at.distance_to(player.position + Vector3(0, 1.0, 0))
+	player.shake = maxf(player.shake, 4.5 * clampf(1.4 - l / 9.0, 0.0, 1.0))
+	if l < BLAST and world.sees(at, player.eye()):
+		player.hurt(58.0 * clampf(1.15 - l / BLAST, 0.2, 1.0), z.position, 6.0)
+	noise(z.position, 24.0)
+	for o in zeds.duplicate():
+		var v: Vector3 = o.position + Vector3(0, 1.0, 0) - at
+		var d := v.length()
+		if d < BLAST + 0.4 and world.sees(at, at + v):
+			var dir := (v + Vector3(0, 0.35, 0)).normalized()
+			if o.damage(240.0 * clampf(1.1 - d / BLAST, 0.15, 1.0), -1, o.position + Vector3(0, 0.9, 0), dir, 3.4):
+				_killed(o, -1, dir)
+	for o in dead:
+		if o.doll and o.position.distance_to(z.position) < BLAST:
+			o.doll.push(o.position + Vector3(0, 0.2, 0), (o.position - z.position).normalized() * 3.0 + Vector3(0, 2.0, 0), 1.2)
+
 func _killed(z: Zed, part: int, dir: Vector3) -> void:
 	kills += 1
+	if z.kind == 3:
+		if part == 0:
+			heads += 1
+		return
+	z.visible = true
 	zeds.erase(z)
 	dead.append(z)
 	if part == 0:
@@ -323,7 +399,8 @@ func goal() -> String:
 			return "Cầm cự tới khi thang máy xuống: %d giây" % ceili(_wait)
 	return "Thang máy tới rồi! Chạy tới đèn xanh ở góc kho"
 
-func _physics_process(dt: float) -> void:
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
 	if state == PLAY or state == END:
 		if _slow < 1.0:
 			_slow = minf(1.0, _slow + dt * 0.5)
@@ -353,13 +430,51 @@ func _tick(dt: float) -> void:
 		_waves(dt)
 		_mood(dt)
 
-## Máy không theo nổi thì tự hạ một mức đồ họa, tới khi người chơi tự chọn mức.
+## Giữ khung hình mượt: máy nặng thì vẽ cảnh 3D nhỏ lại một chút rồi phóng lên, máy rảnh thì trả về đủ nét.
+## Đã nhỏ hết cỡ mà vẫn chậm thì mới hạ một mức đồ họa.
+var _scale := 1.0
+var _pt := 0.0
+var _good := 0.0
 var _slow_t := 0.0
 func _pace(dt: float) -> void:
-	if not Opt.v.auto or bot or clock < 8.0 or int(Opt.v.gfx) == 0:
+	if bot or clock < 3.0:
 		return
-	_slow_t = _slow_t + dt if Engine.get_frames_per_second() < 45.0 else maxf(0.0, _slow_t - dt * 2.0)
-	if _slow_t > 6.0:
+	_pt += dt
+	if _pt < 0.8:
+		return
+	var fps := Engine.get_frames_per_second()
+	var vp := get_viewport()
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+	var hz := DisplayServer.screen_get_refresh_rate() if Opt.v.vsync else 75.0
+	if not hz >= 60.0:      # có máy trả về giá trị không dùng được
+		hz = 60.0
+	var goal := 1000.0 / minf(hz, 75.0) * 0.92
+	if Dev.has("log"):
+		print("fps %.0f gpu %.1f ms scale %.2f" % [fps, gpu, _scale])
+	var top: float = [0.67, 0.85, 1.0, 1.0][int(Opt.v.gfx)]
+	_pt = 0.0
+	if gpu <= 0.0:
+		return
+	if Opt.v.dyn:
+		var want := _scale
+		if gpu > goal:
+			want = _scale * sqrt(goal / gpu)
+			_good = 0.0
+		elif gpu < goal * 0.72:
+			_good += 0.8
+			if _good > 4.0:
+				want = _scale + 0.08
+				_good = 0.0
+		want = clampf(snappedf(want, 0.04), 0.58, top)
+		if absf(want - _scale) > 0.03:
+			_scale = want
+			vp.scaling_3d_scale = _scale
+			if Dev.has("log"):
+				print("gpu %.1f ms, do phan giai 3D %.2f" % [gpu, _scale])
+	if not Opt.v.auto or int(Opt.v.gfx) == 0:
+		return
+	_slow_t = _slow_t + 0.8 if fps < 50.0 and (gpu > goal * 1.15) and (_scale < 0.63 or not Opt.v.dyn) else maxf(0.0, _slow_t - 1.6)
+	if _slow_t > 5.0:
 		_slow_t = -4.0
 		Opt.v.gfx = int(Opt.v.gfx) - 1
 		_apply()
@@ -482,6 +597,9 @@ func _switch(b: Dictionary) -> void:
 		_queue += roundi((4 + n * 4) * CROWD[lv])
 		_qt = 1.5
 		hud.say("CẦU DAO %d/3" % n, ["", "Tiếng động kéo chúng tới...", "Chúng tới đông hơn rồi!"][n], 3.5)
+		_boomer()
+		if n == 1:
+			hud.say("CẦU DAO 1/3", "Có con bụng phồng đang tới. Bắn nổ nó khi còn ở xa!", 4.5)
 		if n == 2:
 			_leaper()
 		noise(b.at, 26.0)
@@ -496,6 +614,14 @@ func _switch(b: Dictionary) -> void:
 		for z in zeds:
 			z.wake()
 		_leaper()
+
+func _boomer() -> void:
+	if zeds.filter(func(z: Zed) -> bool: return z.kind == 3).size() >= [1, 2, 3][lv]:
+		return
+	var p := world.far_cell(player.position, 13.0, 30.0)
+	if p != Vector3.INF:
+		spawn(p, 3).st = Zed.CHASE
+		Snd.at("gurgle", p + Vector3(0, 1.2, 0), 6.0, 0.75)
 
 func _leaper() -> void:
 	var p := world.far_cell(player.position, 14.0, 34.0)
@@ -516,6 +642,8 @@ func _waves(dt: float) -> void:
 		var p := world.far_cell(player.position, 13.0, 30.0)
 		if p != Vector3.INF:
 			_queue -= 1
+			if randf() < [0.04, 0.08, 0.10][lv]:
+				_boomer()
 			var z := spawn(p, 1 if randf() < (0.35 if stage == 0 else 0.45) else 0)
 			z.st = Zed.CHASE
 	if stage == 0 and zeds.size() < 7 and clock > 40.0 and fmod(clock, 12.0) < dt:
@@ -578,33 +706,35 @@ func _apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, Opt.v.vol)))
 	var q := int(Dev.num("gfx", Opt.v.gfx))
 	var vp := get_viewport()
-	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	vp.mesh_lod_threshold = [5.0, 3.0, 2.0, 1.0][q]
+	vp.use_occlusion_culling = true
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-	vp.scaling_3d_scale = [0.72, 1.0, 1.0, 1.0][q]
-	vp.fsr_sharpness = 0.2
-	vp.anisotropic_filtering_level = Viewport.ANISOTROPY_16X if q > 1 else Viewport.ANISOTROPY_8X
-	vp.positional_shadow_atlas_size = [2048, 4096, 4096, 8192][q]
-	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH, RenderingServer.SHADOW_QUALITY_SOFT_ULTRA][q])
-	RenderingServer.environment_set_volumetric_fog_volume_size([48, 64, 88, 128][q], [40, 64, 80, 96][q])
+	_scale = [0.67, 0.85, 1.0, 1.0][q]
+	vp.scaling_3d_scale = _scale
+	vp.fsr_sharpness = 0.35
+	vp.anisotropic_filtering_level = [Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][q]
+	vp.positional_shadow_atlas_size = [2048, 2048, 4096, 8192][q]
+	RenderingServer.positional_soft_shadow_filter_set_quality([RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	RenderingServer.environment_set_volumetric_fog_volume_size([48, 56, 64, 112][q], [40, 48, 64, 96][q])
 	RenderingServer.environment_set_volumetric_fog_filter_active(true)
-	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_MEDIUM, RenderingServer.ENV_SSAO_QUALITY_HIGH][q], q < 3, 0.5, 2, 50, 300)
+	RenderingServer.environment_set_ssao_quality([RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_VERY_LOW, RenderingServer.ENV_SSAO_QUALITY_LOW, RenderingServer.ENV_SSAO_QUALITY_HIGH][q], q < 3, 0.5, 2, 50, 300)
 	env.volumetric_fog_enabled = q > 0
 	env.fog_enabled = q == 0
 	env.fog_light_color = Color(0.03, 0.04, 0.05)
 	env.fog_density = 0.03
 	env.ssao_enabled = q > 0
 	env.ssr_enabled = q > 1
+	env.ssr_max_steps = 24 if q == 2 else 56
 	env.ssil_enabled = q > 2
 	env.sdfgi_enabled = q > 2
 	Engine.max_fps = [60, 90, 120, 144, 0][int(Opt.v.cap)]
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if Opt.v.vsync else DisplayServer.VSYNC_DISABLED)
 	if world:
-		world.shadows = [0, 1, 3, 5][q]
-		for h in world.floods:
-			for l: SpotLight3D in h.find_children("*", "SpotLight3D", true, false):
-				l.shadow_enabled = q > 0
+		world.shadows = [0, 1, 1, 4][q]
+		world._far_t = 0.0
 	if player:
 		player.torch.shadow_enabled = Opt.v.shadow
 	if DisplayServer.get_name() != "headless" and not Dev.has("shots"):
@@ -685,6 +815,7 @@ func _opts() -> void:
 	g.add_theme_constant_override("v_separation", 8)
 	v.add_child(g)
 	_flip(g, "Mức đồ họa", "gfx", LEVELS)
+	_flip(g, "Tự giữ khung hình mượt", "dyn", ["Tắt", "Bật"])
 	_flip(g, "Kiểu hình", "retro", ["Nét", "Vỡ hạt nhẹ", "PS1"])
 	_flip(g, "Khung hình tối đa", "cap", ["60", "90", "120", "144", "Không giới hạn"])
 	_flip(g, "Đồng bộ dọc", "vsync", ["Tắt", "Bật"])
@@ -710,7 +841,7 @@ func _menu() -> void:
 	state = MENU
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var v := _box("ZELTARISE FPS")
-	_lab(v, "Bản thử 2: một mình trong Kho hàng", 22)
+	_lab(v, "Bản thử 3: một mình trong Kho hàng", 22)
 	_btn(v, "Bắt đầu", begin)
 	_btn(v, "Độ khó: %s" % ["Dễ", "Thường", "Khó"][int(Opt.v.diff)], func() -> void:
 		Opt.v.diff = (int(Opt.v.diff) + 1) % 3
@@ -720,7 +851,7 @@ func _menu() -> void:
 	_btn(v, "Cài đặt", _opts)
 	_btn(v, "Thoát", func() -> void: get_tree().quit())
 	_lab(v, "WASD đi    Shift chạy    Cách lướt né    Ctrl cúi    Chuột trái bắn    Chuột phải ngắm\nR thay đạn    1, 2 hoặc con lăn đổi súng    F đèn pin    H Medkit    E gạt cầu dao    Esc cài đặt", 18)
-	var c := _lab(v, "Súng: quick_loop (CC BY 4.0). Zombie chạy nhanh: David Glynch. Đồ vật và bề mặt: Poly Haven, ambientCG. Động tác: Mixamo.", 14)
+	var c := _lab(v, "Súng: quick_loop (CC BY 4.0). Zombie chạy nhanh: David Glynch. Zombie nổ: THEKICK34 (CC BY 4.0). Đồ vật và bề mặt: Poly Haven, ambientCG. Động tác: Mixamo.", 14)
 	c.modulate.a = 0.55
 
 func pause() -> void:

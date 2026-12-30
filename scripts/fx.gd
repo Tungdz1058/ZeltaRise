@@ -1,7 +1,7 @@
 class_name Fx
 extends Node3D
 ## Máu, tia lửa, khói, vết đạn, vỏ đạn.
-const MARKS := 150
+const MARKS := 80
 var _marks: Array[Decal] = []
 static var _wet: Texture2D
 var _mi := 0
@@ -57,7 +57,7 @@ func mark(t: String, at: Vector3, n: Vector3, size: float) -> void:
 		o.lower_fade = 0.02
 		o.normal_fade = 0.25
 		o.distance_fade_enabled = true
-		o.distance_fade_begin = 22.0
+		o.distance_fade_begin = 15.0
 		o.distance_fade_length = 6.0
 		add_child(o)
 		_marks.append(o)
@@ -106,6 +106,43 @@ func blood(at: Vector3, dir: Vector3, big := 1.0) -> void:
 	if not r.is_empty():
 		var d := (dir + Vector3(0, -0.1, 0)).normalized()
 		mark("blood%d" % (randi() % 4), at + dir * 0.15 + d * r.t, r.n, randf_range(0.45, 1.0) * big)
+
+## Xóa mọi vết và mảnh vụn đang có.
+func wipe(keep := 0) -> void:
+	for m: Decal in _marks.slice(keep):
+		m.queue_free()
+	_marks.resize(keep)
+	_mi = 0
+	for b: Dictionary in _bits + _puffs:
+		b.n.queue_free()
+	_bits.clear()
+	_puffs.clear()
+
+func boom(at: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.78, 0.42)
+	l.light_energy = 9.0
+	l.omni_range = 11.0
+	l.light_volumetric_fog_energy = 1.2
+	add_child(l)
+	l.global_position = at
+	create_tween().tween_property(l, "light_energy", 0.0, 0.22).set_ease(Tween.EASE_OUT)
+	get_tree().create_timer(0.3).timeout.connect(l.queue_free)
+	for i in 5:
+		puff("smoke", at + Vector3(randf_range(-0.4, 0.4), randf_range(-0.4, 0.5), randf_range(-0.4, 0.4)), Vector3(randf_range(-2, 2), randf_range(0.2, 1.6), randf_range(-2, 2)), 0.5, randf_range(2.0, 3.0), randf_range(0.7, 1.3), Color(0.34, 0.03, 0.02, 0.6) if i < 3 else Color(0.34, 0.32, 0.12, 0.42))
+	for i in 2:
+		puff("flash%d" % i, at, Vector3.ZERO, 0.6, 2.6, 0.13, Color(3.0, 2.1, 0.9), true)
+	gibs(at, Vector3.ZERO, 26)
+	for i in 14:
+		var a := randf() * TAU
+		bit("blood", at, Vector3(cos(a) * randf_range(2, 7), randf_range(0.5, 5.0), sin(a) * randf_range(2, 7)), Vector3.ONE * randf_range(0.02, 0.05), Color(0.3, 0.01, 0.01), 1.8)
+	mark("blood0", Vector3(at.x, 0, at.z), Vector3.UP, 3.4)
+	for i in 7:
+		var a := i * TAU / 7.0 + randf()
+		var d := Vector3(cos(a), randf_range(-0.5, 0.25), sin(a)).normalized()
+		var r := world.ray(at, d, 3.4)
+		if not r.is_empty():
+			mark("blood%d" % (randi() % 4), at + d * r.t, r.n, randf_range(0.9, 1.9))
 
 func gibs(at: Vector3, dir: Vector3, n: int) -> void:
 	for i in n:

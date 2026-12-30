@@ -1,11 +1,11 @@
-ZELTARISE FPS, BẢN THỬ 2
+ZELTARISE FPS, BẢN THỬ 3
 Chơi một mình, khoảng 5 phút. Tách khỏi game 2D.
 
 CÁCH MỞ
 Giải nén rồi chạy ZeltaRise_FPS.exe. Nếu Windows chặn: bấm "Thêm thông tin" rồi "Vẫn chạy".
 Máy cần card đồ họa có Vulkan (RTX 2050 có). Laptop có hai card: vào Windows, Cài đặt, Màn hình,
 Đồ họa, thêm file game này và chọn "Hiệu năng cao" để chắc chắn game chạy bằng RTX.
-Vài giây đầu có thể khựng vì máy dựng bóng và vật liệu lần đầu.
+Lần mở đầu tiên màn "Đang nạp..." có thể lâu hơn vì máy dựng sẵn vật liệu.
 
 MỤC TIÊU
 1. Bật 3 cầu dao. Thanh ở giữa cạnh trên màn hình chỉ hướng: vạch đỏ là cầu dao, kèm số mét.
@@ -29,11 +29,17 @@ F3            hiện số khung hình
 F2            đổi kiểu hình: Nét, Vỡ hạt nhẹ, PS1
 F11           toàn màn hình hoặc cửa sổ
 
+ZOMBIE NỔ
+Con bụng phệ, đi chậm. Tới gần khoảng 2 mét là nó phồng lên rồi nổ sau gần 1 giây: lướt né ra xa ngay.
+Bắn chết nó khi đang đứng giữa đàn thì cả đàn dính vụ nổ.
+
 ĐỒ HỌA (Esc, Cài đặt)
-Cao: mức mặc định. Rất cao: thêm ánh sáng dội khắp phòng, nặng hơn nhiều.
-Dưới 45 khung hình một lúc thì game tự hạ một mức. Bạn tự chọn mức thì game không tự đổi nữa.
+Cao: mức mặc định. Vừa: nhẹ hơn. Rất cao: thêm ánh sáng dội khắp phòng, nặng hơn nhiều.
+Tự giữ khung hình mượt (mặc định bật): lúc nặng, game vẽ cảnh 3D nhỏ lại một chút rồi phóng lên,
+lúc nhẹ thì trả về đủ nét. Tắt đi nếu bạn muốn luôn nét hết cỡ.
+Vẫn chậm lâu thì game tự hạ một mức. Bạn tự chọn mức thì game không tự đổi mức nữa.
 
 NGUỒN
 Súng: AK-47 và SPAS 12 của quick_loop (sketchfab.com), CC BY 4.0, đã chỉnh sửa.
-Zombie chạy nhanh: David Glynch (sketchfab.com). Đồ vật, bề mặt: Poly Haven, ambientCG (CC0).
+Zombie chạy nhanh: David Glynch (sketchfab.com). Zombie nổ: THEKICK34 (sketchfab.com), CC BY 4.0, đã sửa bề mặt. Đồ vật, bề mặt: Poly Haven, ambientCG (CC0).
 Tiếng súng: The Free Firearm Sound Library (CC0). Động tác zombie: Adobe Mixamo.

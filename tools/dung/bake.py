@@ -13,7 +13,7 @@ bpy.ops.object.mode_set(mode='OBJECT'); print('sau han',len(lo.data.vertices),le
 g=lo.vertex_groups.new(name='k'); v=np.empty(len(lo.data.vertices)*3,'f'); lo.data.vertices.foreach_get('co',v); v=v.reshape(-1,3)
 face=np.where((v[:,2]>.97)&(v[:,1]<.03))[0]
 g.add(face.tolist(),1.0,'REPLACE')
-m=lo.modifiers.new('d','DECIMATE'); m.ratio=36000/len(lo.data.polygons)
+m=lo.modifiers.new('d','DECIMATE'); m.ratio=13000/len(lo.data.polygons)
 bpy.ops.object.modifier_apply(modifier='d'); lo.vertex_groups.clear()
 print('thap',len(lo.data.vertices),len(lo.data.polygons))
 bpy.ops.object.shade_smooth()
@@ -39,7 +39,7 @@ em=n.new('ShaderNodeEmission'); l.new(c.outputs[0],em.inputs[0]); out=n['Materia
 hi.data.materials.clear(); hi.data.materials.append(hm)
 lm=mat('lm'); lo.data.materials.clear(); lo.data.materials.append(lm); ln=lm.node_tree.nodes
 S=C.scene; S.render.engine='CYCLES'; S.cycles.device='CPU'; S.cycles.samples=1
-S.render.bake.use_selected_to_active=True; S.render.bake.cage_extrusion=0.009; S.render.bake.max_ray_distance=0.02; S.render.bake.margin=5
+S.render.bake.use_selected_to_active=True; S.render.bake.cage_extrusion=0.012; S.render.bake.max_ray_distance=0.028; S.render.bake.margin=5
 bpy.ops.object.select_all(action='DESELECT'); hi.select_set(True); lo.select_set(True); C.view_layer.objects.active=lo
 N=int(sys.argv[1])
 def bake(kind,name,sp,samples,**k):

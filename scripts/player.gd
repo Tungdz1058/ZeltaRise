@@ -39,6 +39,7 @@ var _roll := 0.0
 var _tq := Quaternion.IDENTITY
 var _empty := 0.0
 var _trig := false
+var _sh := 0
 var crouch := 0.0
 var dead_t := 0.0
 var inp := {"move": Vector2.ZERO, "fire": false, "aim": false, "run": false, "crouch": false}
@@ -52,14 +53,15 @@ func _ready() -> void:
 	world.add_child(torch)
 	world.add_child(spill)
 	torch.spot_range = 34.0
-	torch.spot_angle = 36.0
-	torch.spot_angle_attenuation = 0.25
-	torch.spot_attenuation = 0.8
-	torch.light_energy = 16.0
-	torch.light_color = Color(1.0, 0.95, 0.86)
+	torch.spot_angle = 40.0
+	torch.spot_angle_attenuation = 0.3
+	torch.spot_attenuation = 0.9
+	torch.light_energy = 8.0
+	torch.light_specular = 0.45
+	torch.light_color = Color(1.0, 0.93, 0.82)
 	torch.light_projector = load("res://tex/cookie.png")
 	torch.light_size = 0.025
-	torch.light_volumetric_fog_energy = 0.55
+	torch.light_volumetric_fog_energy = 0.4
 	torch.shadow_enabled = true
 	torch.shadow_bias = 0.03
 	torch.shadow_normal_bias = 0.6
@@ -168,10 +170,10 @@ func _light(dt: float) -> void:
 		var l := v.length()
 		if l < near and v.dot(-g.basis.z) > l * 0.88:
 			near = l
-	torch.light_energy = lerpf(torch.light_energy, lerpf(1.1, 26.0, pow(clampf((near - 0.9) / 9.5, 0.0, 1.0), 1.15)), minf(1.0, dt * 7.0))
+	torch.light_energy = lerpf(torch.light_energy, lerpf(0.75, 12.0, pow(clampf((near - 0.9) / 11.0, 0.0, 1.0), 1.1)), minf(1.0, dt * 7.0))
 	var hit := g.origin - g.basis.z * minf(near, 14.0)
 	bounce.global_position = bounce.global_position.lerp(hit + g.basis.z * 0.7 + Vector3(0, 0.25, 0), minf(1.0, dt * 14.0))
-	bounce.light_energy = 0.55 * clampf(1.6 - near / 12.0, 0.15, 1.0)
+	bounce.light_energy = 0.5 * clampf(1.6 - near / 12.0, 0.15, 1.0)
 	bounce.light_color = Color(0.92, 0.88, 0.80)
 	bounce.visible = torch_on
 	torch.visible = torch_on
@@ -267,10 +269,11 @@ func _guns(dt: float) -> void:
 	shake = maxf(shake, 0.35 if g == 0 else 2.6)
 	if g == 1:   # Shotgun giật cả người lùi nửa bước
 		vel += Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.7)
-		get_tree().create_timer(0.30).timeout.connect(func() -> void:
+		get_tree().create_timer(0.26).timeout.connect(func() -> void:
 			if hp > 0 and gun.gi == 1:
-				Snd.ui("shell%d" % (randi() % 4), -7.0, 0.72))
-	Snd.ui("shot%d" % (randi() % 3) if g == 0 else "shotgun", -6.0 if g == 0 else 1.0, randf_range(0.97, 1.03))
+				Snd.gun("pump", -7.0))
+	_sh = (_sh + 1 + randi() % 2) % (5 if g == 0 else 3)
+	Snd.gun("ak%d" % _sh if g == 0 else "sg%d" % _sh, -3.5 if g == 0 else 2.0, randf_range(0.985, 1.015))
 	main.noise(position, 17.0)
 	var base := cam.global_transform
 	var n := 1 if g == 0 else 10

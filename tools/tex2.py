@@ -9,8 +9,8 @@ n=1024   # r: mảng lớn, g: vừa, b: vệt chảy dọc, a không dùng
 Image.fromarray((np.stack([fbm(n,2,5,pw=.9),fbm(n,6,5,pw=.35),fbm(n,3,5,ax=.35,ay=5.0,pw=.6)],-1)*255).astype('u1')).save(R+'noise.png')
 # mặt kính đèn pin: lõi sáng, quầng, vệt bẩn
 m=512; y,x=np.mgrid[0:m,0:m]; x=(x-m/2)/(m/2); y=(y-m/2)/(m/2); r=np.hypot(x,y); th=np.arctan2(y,x)
-v=1.0*np.exp(-(r/.30)**2)+.42*np.exp(-(r/.62)**4)+.10*np.exp(-((r-.70)/.035)**2)+.05*np.exp(-((r-.47)/.03)**2)
-v*=1+.05*np.sin(th*9+1)+.04*np.sin(th*23); q=fbm(m,3,4,pw=.6); v*=.86+.28*q; v*=np.clip((.97-r)/.10,0,1); v=np.clip(v,0,1)
+v=.42*np.exp(-(r/.46)**2)+.46*np.exp(-(r/.72)**4)+.03*np.exp(-((r-.70)/.035)**2)
+v*=1+np.clip(r-.25,0,1)*(.05*np.sin(th*9+1)+.04*np.sin(th*23)); q=fbm(m,3,4,pw=.6); v*=.86+.28*q; v*=np.clip((.97-r)/.10,0,1); v=np.clip(v,0,1)
 Image.fromarray((np.stack([v,v*.985,v*.94],-1)*255).astype('u1')).save(R+'cookie.png')
 # chữ in trên container, tên hãng tự đặt
 f=lambda s: ImageFont.truetype('/home/claude/zf2/ui.ttf',s)

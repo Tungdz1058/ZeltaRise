@@ -3,6 +3,8 @@ extends Node
 var bank := {}
 var pool3: Array[AudioStreamPlayer3D] = []
 var pool: Array[AudioStreamPlayer] = []
+var guns: Array[AudioStreamPlayer] = []
+var _g := 0
 var amb := AudioStreamPlayer.new()
 var mus := AudioStreamPlayer.new()
 var heart := AudioStreamPlayer.new()
@@ -18,6 +20,21 @@ func _ready() -> void:
 	rv.wet = 0.16
 	rv.dry = 0.95
 	AudioServer.add_bus_effect(1, rv)
+	AudioServer.add_bus()          # súng: chỉ thêm chút vang của nhà kho
+	AudioServer.set_bus_name(2, "Gun")
+	var gr := AudioEffectReverb.new()
+	gr.room_size = 0.85
+	gr.damping = 0.6
+	gr.wet = 0.10
+	gr.dry = 1.0
+	gr.predelay_msec = 45.0
+	AudioServer.add_bus_effect(2, gr)
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())   # nhiều tiếng cùng lúc không bị rè
+	for i in 10:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Gun"
+		add_child(p)
+		guns.append(p)
 	for i in 28:
 		var p := AudioStreamPlayer3D.new()
 		p.bus = "World"
@@ -51,6 +68,14 @@ func at(n: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
 			p.pitch_scale = pitch * randf_range(0.95, 1.05)
 			p.play()
 			return
+
+func gun(n: String, db := 0.0, pitch := 1.0) -> void:
+	var p := guns[_g]
+	_g = (_g + 1) % guns.size()
+	p.stream = get_s(n)
+	p.volume_db = db
+	p.pitch_scale = pitch
+	p.play()
 
 func ui(n: String, db := 0.0, pitch := 1.0) -> void:
 	for p in pool:

@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image
 R='/home/claude/fps_src/zr/'
-c=np.array(Image.open(R+'zc.png').convert('RGB')).astype('f4'); n=np.array(Image.open(R+'zn.png').convert('RGB')).astype('f4'); r=np.array(Image.open(R+'zr.png').convert('L')).astype('f4'); o=np.array(Image.open(R+'zo.png').convert('L')).astype('f4')
+c=np.array(Image.open(R+'zc.png').convert('RGB')).astype('f4'); n=np.array(Image.open(R+'zn.png').convert('RGB')).astype('f4'); r=np.array(Image.open(R+'zr.png').convert('L')).astype('f4'); o=np.array(Image.open(R+'zo.png').convert('L').resize((4096,4096),Image.BILINEAR)).astype('f4')
 mask=(r>0)&(c.sum(2)>0)
 def fill(a):
     a=a if a.ndim==3 else a[...,None]; lv=[(a*mask[...,None],mask.astype('f4'))]

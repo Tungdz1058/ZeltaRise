@@ -121,7 +121,7 @@ func _shotgun() -> Node3D:
 	p.get_parent().remove_child(p)
 	pump.add_child(p)
 	_hand(o, false, Vector3(0.022, -0.006, 0.066), Vector3(0.0, -0.20, -1.0), Vector3(-1.0, 0.0, -0.18), Vector3(0.12, -0.26, 0.55), [0.4, 1.0, 1.1, 1.15])
-	left.append(_hand(pump, true, Vector3(-0.004, 0.052, -0.50), Vector3(0.48, 0.10, -0.87), Vector3(0.40, 0.91, 0.08), Vector3(-0.42, -0.36, 0.44), [0.8, 0.8, 0.78, 0.72]))
+	left.append(_hand(pump, true, Vector3(-0.004, 0.052, -0.50), Vector3(0.48, 0.10, -0.87), Vector3(0.40, 0.91, 0.08), Vector3(-0.22, -0.62, 0.42), [0.8, 0.8, 0.78, 0.72]))
 	o.set_meta("tip", Vector3(0, 0.135, -0.93))
 	o.set_meta("eye", Vector3(0, 0.1885, 0))
 	return o
@@ -142,6 +142,72 @@ static func _cloth(n: String, k: float, t: Color) -> StandardMaterial3D:
 	m.metallic_specular = 0.3
 	return m
 
+static var _nm: StandardMaterial3D
+static func _none() -> StandardMaterial3D:
+	if _nm == null:
+		_nm = StandardMaterial3D.new()
+		_nm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		_nm.albedo_color = Color(0, 0, 0, 0)
+		_nm.alpha_scissor_threshold = 0.5
+	return _nm
+
+static var _gm: StandardMaterial3D
+static func _glove() -> StandardMaterial3D:
+	if _gm == null:
+		_gm = _cloth("fabric_leather_02", 9.0, Color(0.17, 0.20, 0.25))
+		_gm.roughness_texture = null
+		_gm.roughness = 0.72
+		_gm.metallic_specular = 0.28
+	return _gm
+
+## Tay áo vải: ống thuôn từ cổ tay ra sau khuỷu, có gấu áo và nếp nhăn xô lại ở hai đầu.
+static var _sl: Mesh
+func _sleeve(o: Node3D, wrist: Vector3, back: Vector3, up: Vector3) -> void:
+	if _sl == null:
+		var st := Geo.begin()
+		var L := 0.62
+		var nr := 72
+		var ns := 36
+		var rad := func(t: float, a: float) -> float:
+			var z := t * L
+			var r := lerpf(0.0365, 0.056, smoothstep(0.0, 0.26, z)) + maxf(0.0, z - 0.26) * 0.055
+			if z < 0.028:      # gấu áo dày hơn
+				r += 0.0028 * smoothstep(0.0, 0.004, z) * (1.0 - smoothstep(0.022, 0.028, z))
+			var w := 0.35 + 0.9 * exp(-pow((z - 0.075) / 0.05, 2.0)) + 1.2 * exp(-pow((z - 0.30) / 0.07, 2.0))
+			var f := sin(z * 150.0 + sin(a * 2.0 + 0.6) * 2.3 + sin(a + z * 11.0) * 1.8)
+			var g := sin(z * 83.0 - sin(a * 1.0 + 2.0) * 2.7 + sin(a * 3.0) * 0.7)
+			r += (maxf(0.0, f) * maxf(0.0, f) * 0.0026 + g * 0.0013) * w * smoothstep(0.028, 0.05, z)
+			return r * (1.0 + 0.05 * cos(a * 2.0))
+		var pt := func(i: int, j: int) -> Vector3:
+			var t := float(i) / nr
+			var a := TAU * j / ns
+			var r: float = rad.call(t, a)
+			return Vector3(cos(a) * r, sin(a) * r * 0.94, t * L)
+		var nm := func(i: int, j: int) -> Vector3:
+			var di: Vector3 = pt.call(i + 1, j) - pt.call(i - 1, j)
+			var dj: Vector3 = pt.call(i, j + 1) - pt.call(i, j - 1)
+			return di.cross(dj).normalized()
+		for i in nr:
+			for j in ns:
+				for q: Array in [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]:
+					st.set_normal(nm.call(i + q[0], j + q[1]))
+					st.add_vertex(pt.call(i + q[0], j + q[1]))
+		for j in ns:      # lòng tay áo ở cổ tay, để không nhìn xuyên vào trong
+			for q: Array in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var p: Vector3 = pt.call(0, j + q[0])
+				st.set_normal(Vector3(0, 0, -1))
+				st.add_vertex(p if q[1] == 0 else Vector3(p.x * 0.7, p.y * 0.7, 0.012))
+		_sl = st.commit()
+	var z := back.normalized()
+	var x := up.cross(z).normalized()
+	var mi := MeshInstance3D.new()
+	mi.mesh = _sl
+	mi.material_override = _cloth("denim_fabric_03", 9.0, Color(0.95, 0.60, 0.36))
+	mi.layers = 4
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = Transform3D(Basis(x, z.cross(x), z), wrist - z * 0.020)
+	o.add_child(mi)
+
 ## Bàn tay thật nắm lấy một chỗ. palm: tâm lòng bàn tay, fd: hướng các ngón, pn: hướng lòng bàn tay, el: hướng về khuỷu tay.
 func _hand(o: Node3D, lefty: bool, palm: Vector3, fd: Vector3, pn: Vector3, el: Vector3, curl: Array) -> Node3D:
 	var hold := Node3D.new()
@@ -155,8 +221,7 @@ func _hand(o: Node3D, lefty: bool, palm: Vector3, fd: Vector3, pn: Vector3, el: 
 	m.layers = 4
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.extra_cull_margin = 3.0
-	m.set_surface_override_material(0, _cloth("denim_fabric_03", 5.0, Color(0.46, 0.38, 0.24)))
-	m.set_surface_override_material(1, _cloth("fabric_leather_02", 7.0, Color(0.20, 0.19, 0.18)))
+	m.set_surface_override_material(1, _glove())
 	var b := func(n: String) -> int: return sk.find_bone("mixamorig_" + s + n)
 	var y := fd.normalized()
 	var x := y.cross(pn).normalized()
@@ -169,12 +234,8 @@ func _hand(o: Node3D, lefty: bool, palm: Vector3, fd: Vector3, pn: Vector3, el: 
 	var fore := Transform3D(fb, wrist - fy * ln)
 	r.transform = fore * sk.get_bone_global_rest(b.call("ForeArm")).affine_inverse()
 	sk.set_bone_pose_rotation(b.call("Hand"), (fb.inverse() * hb).get_rotation_quaternion())
-	# ống tay nối dài ra sau khuỷu để không lộ chỗ cắt
-	var tb := Geo.begin()
-	var ez := (wrist - fy * ln * 0.86)
-	Geo.tube(tb, Transform3D(Basis(Quaternion(Vector3.BACK, -fy)), ez - fy * 0.25), 0.078, 0.047, 0.50, 26, false)
-	var tm := Geo.done(tb, m.get_surface_override_material(0), hold, false)
-	tm.layers = 4
+	m.set_surface_override_material(0, _none())      # tay áo của mô hình cứng như ống nhựa, thay bằng tay áo có nếp
+	_sleeve(hold, wrist, -fy, hb.z)
 	var fg := ["Index", "Middle", "Ring", "Pinky"]
 	for f in 4:
 		for q in 3:
@@ -182,7 +243,7 @@ func _hand(o: Node3D, lefty: bool, palm: Vector3, fd: Vector3, pn: Vector3, el: 
 			sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, curl[f] * [0.85, 1.25, 0.9][q]))
 	for q in 3:
 		var i: int = b.call("HandThumb%d" % (q + 1))
-		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, [0.15, 0.25, 0.35][q]))
+		sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion.from_euler(Vector3(0.12, 0, -0.22 if lefty else 0.55)))
 	return hold
 
 func pick(k: int, now := false) -> void:
@@ -217,7 +278,7 @@ func step(dt: float, vel: float, turn: Vector2, load_k: float, sprint: bool, wan
 	_bob += dt * vel * 1.95
 	_lag = _lag.lerp(turn.limit_length(0.06), minf(1.0, dt * 9.0))
 	var amp := clampf(vel / 4.0, 0.0, 1.3) * (1.0 - aim * 0.8)
-	var hip: Vector3 = [Vector3(0.125, -0.150, -0.335), Vector3(0.135, -0.225, -0.30)][gi]
+	var hip: Vector3 = [Vector3(0.125, -0.150, -0.335), Vector3(0.155, -0.250, -0.235)][gi]
 	var sight: Vector3 = Vector3(0, 0, -0.27 if gi == 0 else -0.33) - body[gi].get_meta("eye")
 	var at := hip.lerp(sight, aim)
 	at += Vector3(cos(_bob) * 0.011, -absf(sin(_bob)) * 0.013, 0) * amp

@@ -1,10 +1,11 @@
 class_name Zed
 extends Node3D
-enum { IDLE, CHASE, HIT, ATTACK, CROUCH, LEAP, DEAD, SCREAM, FALL }
+enum { IDLE, CHASE, HIT, ATTACK, CROUCH, LEAP, DEAD, SCREAM, FALL, SWELL }
 const LEAD := 0.35         # bỏ phần lấy đà của động tác đánh
-const HP := [95.0, 70.0, 190.0]
-const RUN := [1.2, 4.2, 4.6]
-const DMG := [16, 11, 24]
+const HP := [95.0, 70.0, 190.0, 165.0]
+const RUN := [1.2, 4.2, 4.6, 1.35]
+const DMG := [16, 11, 24, 0]
+const FUSE := 0.95          # Zombie nổ phồng lên bao lâu thì nổ
 const SEG := [["Head", "HeadTop_End", 0.125, 0], ["Hips", "Neck", 0.19, 1], ["LeftArm", "LeftForeArm", 0.075, 2], ["LeftForeArm", "LeftHand", 0.06, 2], ["RightArm", "RightForeArm", 0.075, 2], ["RightForeArm", "RightHand", 0.06, 2],
 	["LeftUpLeg", "LeftLeg", 0.1, 3], ["LeftLeg", "LeftFoot", 0.08, 3], ["RightUpLeg", "RightLeg", 0.1, 3], ["RightLeg", "RightFoot", 0.08, 3]]
 var kind := 0
@@ -15,6 +16,11 @@ var world: World
 var main: Node3D
 var rig: Node3D
 var beast: Beast
+var fat: Boomer
+var body: Node3D            # beast hoặc fat: loại có bộ xương riêng
+var seen := true            # người chơi có thể nhìn thấy không, để khỏi vẽ và khỏi cử động thừa
+var _see_t := randf() * 0.1
+var _acc := 0.0
 var _slip := Vector3.ZERO
 var _shove := Vector3.ZERO     # bị đạn đẩy lùi
 var _burst := 0.0             # sát thương dồn trong một phát
@@ -54,7 +60,15 @@ func _ready() -> void:
 	if kind == 2:
 		beast = Beast.new()
 		add_child(beast)
+		body = beast
 		beast.pose(0.02, 0, 0.0, 0.0)
+		return
+	if kind == 3:
+		fat = Boomer.new()
+		add_child(fat)
+		body = fat
+		fat.start()
+		fat.pose(0.02, 0.5)
 		return
 	var dye: Array = [[Color(1, 1, 1), Color(0.82, 0.86, 0.95), Color(0.95, 0.88, 0.78), Color(0.72, 0.75, 0.72)], [Color(1, 1, 1), Color(0.86, 0.92, 0.86), Color(1.0, 0.86, 0.80)]][kind]
 	rig = Rig.make(kind, ["walker", "runner"][kind], dye.pick_random())
@@ -68,8 +82,8 @@ func _ready() -> void:
 	ap.advance(randf() * 4.0)
 
 func bone(n: String) -> Vector3:
-	if beast:
-		return beast.spot(n)
+	if body:
+		return body.spot(n)
 	return sk.global_transform * sk.get_bone_global_pose(id[n]).origin if id.has(n) else sk.global_transform * (sk.get_bone_global_pose(id["Head"]) * Vector3(0, 0.18, 0))
 
 func wake() -> void:
@@ -77,7 +91,7 @@ func wake() -> void:
 		st = CHASE
 		_moan = 0.0
 		t = 0.0
-		if kind != 2 and (kind == 1 or randf() < 0.25) and main.can_scream():
+		if kind < 2 and (kind == 1 or randf() < 0.25) and main.can_scream():
 			st = SCREAM
 			ap.play("scream", 0.2)
 			ap.seek(0.3, true)
@@ -90,7 +104,10 @@ func fly() -> bool:
 func tick(dt: float) -> void:
 	if st == DEAD:
 		if doll:
-			doll.step()
+			_acc = minf(_acc + dt, 0.05)      # khớp xác luôn tính đúng 60 nhịp mỗi giây dù máy vẽ nhanh hay chậm
+			while _acc >= 1.0 / 60.0:
+				_acc -= 1.0 / 60.0
+				doll.step()
 		elif beast and t < 3.0:
 			t += dt
 			_slip = _slip.lerp(Vector3.ZERO, minf(1.0, dt * 4.0))
@@ -130,6 +147,11 @@ func tick(dt: float) -> void:
 				st = CROUCH
 				t = 0.0
 				Snd.at("screech", position + Vector3(0, 1.4, 0), 5.0, 0.85)
+			elif kind == 3:
+				if far < 2.3 and pl.hp > 0 and clear:
+					st = SWELL
+					t = 0.0
+					Snd.at("fuse_fat", position + Vector3(0, 1.3, 0), 6.0, 1.0)
 			elif far < (1.0 if crawler else 1.25) and pl.hp > 0:
 				st = ATTACK
 				t = 0.0
@@ -140,6 +162,14 @@ func tick(dt: float) -> void:
 				if beast:
 					beast.swing()
 				Snd.at("snarl" if kind else "groan%d" % (randi() % 6), position + Vector3(0, 1.5, 0), 1.0, randf_range(0.85, 1.1))
+		SWELL:
+			dir = Vector3(v.x, 0, v.z).normalized()
+			want = 0.35
+			fat.swell = clampf(t / FUSE, 0.0, 1.0)
+			if t >= FUSE:
+				st = DEAD
+				main.burst(self)
+				return
 		CROUCH:
 			dir = Vector3(v.x, 0, v.z).normalized()
 			if t > 0.75:
@@ -195,7 +225,26 @@ func tick(dt: float) -> void:
 		position = world.slide(position, mv * dt, 0.3)
 	rotation.y = yaw
 	_voice(dt, far)
+	_see_t -= dt
+	if _see_t <= 0.0:
+		_see_t = 0.1
+		seen = _look(pl, far)
+		visible = seen
 	_pose(dt, far)
+
+## Có góc nào từ mắt người chơi tới con này không: thử đầu, chân và hai bên.
+func _look(pl: Player, far: float) -> bool:
+	if far < 6.0 or position.y > 0.05:
+		return true
+	var e := pl.eye()
+	var o := (position - e).cross(Vector3.UP).normalized()
+	for a: Array in [[0.0, 1.5], [1.1, 1.2], [-1.1, 1.2], [0.0, 0.3], [2.0, 1.0], [-2.0, 1.0]]:
+		var q: Vector3 = position + o * a[0]
+		if world.solid(q.x, q.z):
+			continue
+		if world.sees(e, Vector3(q.x, a[1], q.z)):
+			return true
+	return false
 
 func _sense(pl: Player, far: float, dt: float) -> void:
 	if st != IDLE or pl.hp <= 0:
@@ -220,19 +269,26 @@ func _voice(dt: float, far: float) -> void:
 			if kind == 1 and st == CHASE:
 				Snd.at("snarl", position + Vector3(0, 1.5, 0), 3.0, randf_range(0.9, 1.15))
 			else:
-				Snd.at("groan%d" % (randi() % 6), position + Vector3(0, 1.5, 0), 1.0 if st != IDLE else -4.0, [0.85, 1.1, 0.7][kind])
+				Snd.at("groan%d" % (randi() % 6), position + Vector3(0, 1.5, 0), 1.0 if st != IDLE else -4.0, [0.85, 1.1, 0.7, 0.62][kind])
+			if kind == 3:
+				Snd.at("gurgle", position + Vector3(0, 1.2, 0), 2.0, 0.8)
 	_step -= dt * speed
 	if _step <= 0.0 and speed > 0.4:
-		_step = 0.75 if kind == 0 else 1.5
+		_step = 0.75 if kind in [0, 3] else 1.5
 		if far < 16.0:
-			Snd.at("knock", position, -20.0 if kind == 0 else -13.0, 0.6)
+			Snd.at("knock", position, -20.0 if kind == 0 else -13.0, 0.6 if kind != 3 else 0.42)
 
 func _pose(dt: float, far: float) -> void:
 	_skip += dt
-	if far > 22.0 and _skip < 0.05 or far > 38.0 and _skip < 0.15:
+	var fwd: Vector3 = -main.player.cam.global_transform.basis.z
+	var away: bool = fwd.dot(position - main.player.position) < 0.15 * far      # ngoài khung hình
+	if _skip < (0.25 if not seen else 0.12 if away and far > 3.0 or far > 28.0 else 0.05 if far > 17.0 else 0.03 if far > 9.0 else 0.0):
 		return
 	var d := _skip
 	_skip = 0.0
+	if fat:
+		fat.pose(d, speed)
+		return
 	if beast:
 		beast.pose(d, 1 if st == CROUCH else 2 if st == LEAP else 3 if st == ATTACK else 0, speed, t)
 		return
@@ -278,11 +334,11 @@ func hit_ray(o: Vector3, dir: Vector3, far: float) -> Dictionary:
 	if tc < -1.0 or tc > far + 1.0 or (o + dir * tc).distance_to(c) > 1.35:
 		return {}
 	var best := {}
-	for s: Array in (beast.segs() if beast else SEG):
+	for s: Array in (body.segs() if body else SEG):
 		if headless and s[3] == 0:
 			continue
-		var a: Vector3 = s[0] if beast else bone(s[0])
-		var b: Vector3 = s[1] if beast else bone(s[1])
+		var a: Vector3 = s[0] if body else bone(s[0])
+		var b: Vector3 = s[1] if body else bone(s[1])
 		var u := b - a
 		var w := a - o
 		var uu := u.dot(u)
@@ -305,15 +361,24 @@ func damage(n: float, part: int, at: Vector3, dir: Vector3, power := 1.0) -> boo
 	wake()
 	hp -= n
 	_burst += n
-	_shove += Vector3(dir.x, 0, dir.z) * power * (0.35 if kind != 2 else 0.2)
+	_shove += Vector3(dir.x, 0, dir.z) * power * (0.35 if kind < 2 else 0.2)
 	var side := signf(dir.cross(Vector3.UP).dot(at - position - Vector3(0, 1, 0)))
-	if beast:
-		beast.flinch += Vector2(0.5, side) * minf(1.0, n / 40.0)
+	if body:
+		body.flinch += Vector2(0.5, side) * minf(1.0, n / 40.0)
 	_flinch = Vector2(-0.45 if Vector3(sin(yaw), 0, cos(yaw)).dot(dir) < 0 else 0.35, side * 0.4) * minf(1.4, 0.7 + n / 60.0)
 	if hp <= 0.0:
+		if kind == 3 and part < 0:      # dính vụ nổ của con khác: phồng lên rồi nổ dây chuyền
+			hp = 1.0
+			st = SWELL
+			t = maxf(t if st == SWELL else 0.0, FUSE - 0.22)
+			return false
+		if kind == 3:
+			st = DEAD
+			main.burst.call_deferred(self)
+			return true
 		die(part, at, dir, power, n)
 		return true
-	if part == 3 and kind != 2 and not crawler:
+	if part == 3 and kind < 2 and not crawler:
 		leg += n
 		if leg > 50.0:   # gãy chân: đổ xuống rồi bò tới
 			crawler = true
@@ -323,9 +388,9 @@ func damage(n: float, part: int, at: Vector3, dir: Vector3, power := 1.0) -> boo
 			speed = 0.0
 			Snd.at("break", position, -2.0, 1.2)
 			return false
-	if crawler:
+	if crawler or st == SWELL:
 		return false
-	if _burst > 60.0 and st not in [LEAP, FALL] or part == 3 and randf() < 0.35 and kind != 2:
+	if _burst > 60.0 and st not in [LEAP, FALL] or part == 3 and randf() < 0.35 and kind < 2:
 		st = HIT
 		t = 0.0
 		speed *= 0.15
