@@ -1,0 +1,35 @@
+ZELTARISE FPS, BẢN THỬ 1
+Chơi một mình, khoảng 5 phút. Đây là bản để thử cảm giác, tách khỏi game 2D.
+
+CÁCH MỞ
+Giải nén rồi chạy ZeltaRise_FPS.exe. Nếu Windows chặn: bấm "Thêm thông tin" rồi "Vẫn chạy".
+Nên đeo tai nghe, tiếng zombie phát ra đúng hướng.
+
+MỤC TIÊU
+1. Bật 3 cầu dao. Thanh ở giữa cạnh trên màn hình chỉ hướng: vạch đỏ là cầu dao, kèm số mét.
+2. Còi hú, cầm cự 45 giây.
+3. Chạy tới thang máy, vạch xanh trên thanh chỉ hướng.
+
+PHÍM
+WASD          đi
+Shift         chạy (tốn thể lực)
+Cách          lướt né
+Ctrl hoặc C   cúi, bước nhẹ
+Chuột trái    bắn (Shotgun: bấm từng phát)
+Chuột phải    ngắm
+R             thay đạn
+1, 2, Q, lăn  đổi súng
+F             đèn pin
+H             dùng Medkit
+E (giữ)       gạt cầu dao
+Esc           tạm dừng, cài đặt
+F2            đổi kiểu hình: Nét, Vỡ hạt nhẹ, PS1
+F11           toàn màn hình hoặc cửa sổ
+
+MẸO
+Tiếng súng và tiếng chạy đánh thức zombie gần đó. Tắt đèn pin thì chúng khó thấy bạn hơn.
+Bắn đầu chết nhanh nhất. Bắn chân thì chúng ngã và bò tới.
+Kẻ Vồ thu mình lại trước khi nhảy: lướt sang bên đúng lúc đó.
+Khó quá thì đổi Độ khó ở màn hình đầu. Máy chậm thì tắt "Bóng đổ của đèn pin".
+
+Mô hình và động tác zombie: Adobe Mixamo.

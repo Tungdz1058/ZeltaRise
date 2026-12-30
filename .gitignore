@@ -1,0 +1,4 @@
+.godot/
+build/
+models/*
+!models/DOC.md
