@@ -3,7 +3,7 @@ extends Control
 ## Bảng cài đặt, dùng chung cho menu chính và trong trận.
 signal closed
 const TABS := ["Âm thanh", "Điều khiển", "Hình ảnh", "Trợ giúp"]
-const GROUPS := [["master", "music", "sfx"], ["keys"], ["fullscreen", "vsync", "fps", "bright", "shadow", "gore", "hud", "shake"], ["use_toggle", "mc", "replay", "cross_color", "cross_size"]]
+const GROUPS := [["master", "music", "sfx"], ["sens", "keys"], ["gfx", "autog", "dyn", "fullscreen", "vsync", "fps", "bright", "shadow", "fov", "gore", "hud", "shake", "bob"], ["use_toggle", "mc", "replay", "cross_color", "cross_size"]]
 var _tab := 0
 var _wait := ""      # việc đang chờ bấm phím
 var _body: VBoxContainer
@@ -31,9 +31,13 @@ func _ready() -> void:
 	_tabs.add_theme_constant_override("separation", 8)
 	v.add_child(_tabs)
 	_body = VBoxContainer.new()
-	_body.custom_minimum_size.y = 392
-	_body.add_theme_constant_override("separation", 10)
-	v.add_child(_body)
+	_body.size_flags_horizontal = SIZE_EXPAND_FILL
+	var sc := ScrollContainer.new()
+	sc.custom_minimum_size.y = 430
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body.add_theme_constant_override("separation", 6)
+	sc.add_child(_body)
+	v.add_child(sc)
 	_msg = UI.label(" ", 16, UI.HOT)
 	v.add_child(_msg)
 	var row := HBoxContainer.new()
@@ -99,6 +103,7 @@ func _show(msg := " ") -> void:
 			_slider("Hiệu ứng", "sfx", 0, 100, 5, func() -> void: Sfx.play("shot"))
 			_own_music()
 		1:
+			_slider("Độ nhạy chuột", "sens", 20, 300, 5)
 			var g := GridContainer.new()
 			g.columns = 2
 			g.add_theme_constant_override("h_separation", 24)
@@ -117,8 +122,11 @@ func _show(msg := " ") -> void:
 					_show("Bấm phím hoặc nút chuột cho \"%s\". Esc để hủy." % Settings.ACTIONS[a]))
 				h.add_child(b)
 				g.add_child(h)
-			_note("Phím mũi tên và Shift vẫn dùng được để đi và né, nếu bạn chưa gán chúng cho việc khác.")
+			_note("Phím mũi tên và Shift vẫn dùng được để đi và né. Con lăn chuột đổi súng.")
 		2:
+			_choice("Đồ họa", "gfx", [["Thấp", 0], ["Vừa", 1], ["Cao", 2], ["Rất cao", 3]])
+			_choice("Tự hạ đồ họa khi giật", "autog", [["Tắt", false], ["Bật", true]])
+			_choice("Độ phân giải tự chỉnh theo máy", "dyn", [["Tắt", false], ["Bật", true]])
 			_choice("Toàn màn hình (F11)", "fullscreen", [["Tắt", false], ["Bật", true]])
 			_choice("V-Sync", "vsync", [["Tắt", false], ["Bật", true]])
 			_choice("Giới hạn FPS", "fps", [["60", 60], ["120", 120], ["165", 165], ["240", 240], ["Không", 0]])
@@ -126,7 +134,9 @@ func _show(msg := " ") -> void:
 			_choice("Mức máu me", "gore", [["Tắt", 0], ["Vừa", 1], ["Đầy đủ", 2]])
 			_choice("Bóng đổ của đèn", "shadow", [["Tắt (máy yếu)", false], ["Bật", true]])
 			_choice("Cỡ chữ trong trận", "hud", [["Nhỏ", 85], ["Vừa", 100], ["Lớn", 120], ["Rất lớn", 140]])
+			_slider("Góc nhìn rộng", "fov", 65, 100, 1)
 			_slider("Rung màn hình", "shake", 0, 100, 10)
+			_slider("Nhún khi đi", "bob", 0, 100, 10)
 		3:
 			_choice("Cứu đồng đội", "use_toggle", [["Giữ phím", false], ["Bấm một lần", true]])
 			_choice("Lời thoại trong trận", "mc", [["Hiện", true], ["Tắt", false]])
@@ -198,12 +208,12 @@ func _slider(t: String, k: String, lo: int, hi: int, step: int, on_end := Callab
 	s.add_theme_stylebox_override("grabber_area", UI.box(UI.HOT, UI.HOT, 0, 5))
 	s.add_theme_stylebox_override("grabber_area_highlight", UI.box(UI.HOT.lightened(0.15), UI.HOT, 0, 5))
 	h.add_child(s)
-	var n := UI.label("%d%%" % Settings.v[k], 19)
+	var n := UI.label(("%d độ" if k == "fov" else "%d%%") % Settings.v[k], 19)
 	n.custom_minimum_size.x = 70
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(n)
 	s.value_changed.connect(func(x: float) -> void:
-		n.text = "%d%%" % int(x)
+		n.text = ("%d độ" if k == "fov" else "%d%%") % int(x)
 		Settings.v[k] = int(x)
 		Settings.apply())
 	s.drag_ended.connect(func(_c: bool) -> void:

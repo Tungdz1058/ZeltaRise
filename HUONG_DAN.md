@@ -1,6 +1,17 @@
-# ZeltaRise 1.4.1
+# ZeltaRise 3D 1.0
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 1.4.1**. Ghi số khác nghĩa là bạn đang mở nhầm bản cũ: giải nén vào một thư mục mới và xóa thư mục cũ.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 3D 1.0**. Đây là bản 3D góc nhìn thứ nhất, tách riêng khỏi bản 2D: file lưu riêng, và hai bản không vào chung phòng được. Bản 2D vẫn còn nguyên, chơi song song được.
+
+## Khác gì bản 2D
+
+- **Nhìn từ mắt nhân vật.** Đồng đội hiện đủ người, có tên và thanh máu trên đầu. Tên và thanh máu của đồng đội thấy được cả qua tường.
+- **Bắn trúng đầu đau gấp 1,35 tới 2,6 lần** tùy súng, trúng chân chỉ còn 75%. Đạn bay gần như tức thì.
+- **Chuột phải để ngắm.** Súng ngắm có ống kính. Ngắm và đứng yên thì đạn chụm.
+- **Zombie chậm hơn khoảng 20% và ít hơn khoảng một phần ba** so với bản 2D, vì bạn không thấy được sau lưng. Tiền thưởng cả tầng giữ như cũ.
+- **Mũi thoi và mũi tên trên màn hình** chỉ chỗ cần tới, kèm số mét. Món nào ở sau lưng thì mũi tên nằm ở mép màn hình.
+- **Vòng đỏ, dải đỏ, hình quạt báo đòn** vẫn vẽ trên mặt đất như bản 2D.
+- **Cú né** lướt theo hướng đang đi, không còn lộn vòng.
+- **Bản đồ, nhiệm vụ, mini game, Boss, chế tạo, nâng cấp** giữ như bản 2D 1.4.1.
 
 ## Chơi cùng bạn bè qua Radmin VPN
 
@@ -17,7 +28,11 @@ Rớt mạng thì game tự vào lại trong khoảng 5 phút. Nếu đã tắt 
 
 ## Hình ảnh và âm thanh
 
-- Máy bị giật thì vào **Cài đặt, Hình ảnh**, tắt **Bóng đổ của đèn**. Màn hình quá tối thì tăng **Độ sáng trong trận** ở cùng chỗ.
+- Game tự hạ bớt độ phân giải trong lúc đông quái để giữ khung hình (**Cài đặt, Hình ảnh**, hai dòng "Tự hạ đồ họa khi giật" và "Độ phân giải tự chỉnh theo máy").
+- Vẫn giật thì hạ **Chất lượng hình** một bậc. Màn hình quá tối thì tăng **Độ sáng trong trận**.
+- **Góc nhìn, độ nhạy chuột và rung đầu khi chạy** chỉnh được trong Cài đặt. Chóng mặt thì giảm "Nhún khi đi" về 0 và tăng góc nhìn.
+- Bấm **F3** để xem số khung hình.
+- Lần đầu vào mỗi tầng có màn "Đang nạp" vài giây.
 - Xác quái văng và nổ đầu quá máu me thì vào **Cài đặt, Hình ảnh, Mức máu me**: Đầy đủ, Vừa hoặc Tắt. Mỗi người tự chỉnh trên máy mình.
 - Nhạc và hiệu ứng chỉnh âm lượng riêng ở **Cài đặt, Âm thanh**.
 - Nên đeo tai nghe: nhạc dồn lên khi đàn đang tới gần, và mỗi loại zombie kêu một kiểu.
@@ -55,7 +70,8 @@ Mỗi cảnh chỉ chiếu một lần cho mỗi tiến trình (một mình và 
 | Phím | Việc |
 |---|---|
 | WASD hoặc mũi tên | Di chuyển |
-| Chuột | Ngắm, giữ chuột trái để bắn |
+| Chuột | Nhìn và ngắm. Giữ chuột trái để bắn, **giữ chuột phải để ngắm kỹ** |
+| V | Bật, tắt đèn pin |
 | Space hoặc Shift | Né. Không trúng đòn ở 2/3 đầu cú lăn, lăn liên tiếp tốn thêm thể lực |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
@@ -69,7 +85,7 @@ Mỗi cảnh chỉ chiếu một lần cho mỗi tiến trình (một mình và 
 | 1 đến 9 | Trong mini game: nhập mã, nối dây, xoay ống, bấm theo đèn |
 | Enter, Space hoặc chuột trái | Sang câu trong cảnh truyện. Giữ Enter để bỏ qua |
 | Enter | Tắt câu thoại đang hiện trong trận |
-| G | Ném lựu đạn tới chỗ con trỏ |
+| G | Ném lựu đạn tới chỗ đang nhìn |
 | B | Mở xưởng từ bất kỳ đâu trong phòng nghỉ |
 | Esc | Menu, cài đặt (trận online không dừng) |
 | F3 | Thông số: FPS, ping, số zombie |
@@ -116,7 +132,7 @@ Ba món ra lần lượt, thứ tự mỗi ván một khác:
 | Bánh răng | Giữ E khoảng 1 giây và đi theo nó để gỡ ra. Nhả tay thì phải gỡ lại, chạm máy dập thì mất |
 | Bảng mạch | Hạ Kẻ Tha Đồ. Nó chui ống 2 lần, mỗi lần gọi thêm zombie. Chia nhau canh, ống nháy đèn là chỗ nó sắp ló ra |
 
-- Người mang đi chậm, không bắn và không lăn được. Bấm E để ném cho đồng đội theo hướng chuột.
+- Người mang đi chậm, không bắn và không lăn được. Bấm E để ném cho đồng đội theo hướng đang nhìn.
 - Ở bàn máy: bấm E để khớp, rồi giữ E để hàn. Làm 3 lần, mỗi lần kéo một đàn tới.
 - **Kẻ Bọc Giáp đỏ** chỉ chết vì máy dập: 2 lần, đội 4 người thì 3 lần. Đứng ở nút phía xa để nó đi qua ô máy dập. Những người còn lại bắn vào lưng cho nó khuỵu xuống ngay trong ô.
 
@@ -214,7 +230,7 @@ Dầu đặc và Chất nhầy thay cho Hóa chất.
 | Công thức | PC | Sắt vụn | Linh kiện điện | Dầu đặc | Chất nhầy |
 |---|---|---|---|---|---|
 | Súng phun lửa | 100 | 12 | 5 | 7 |  |
-| 60 nhiên liệu | 14 | 1 |  | 3 |  |
+| 80 nhiên liệu | 14 | 1 |  | 3 |  |
 | Lựu đạn lửa | 20 | 3 |  | 3 |  |
 | Áo chống độc: độc ngấm chậm hơn 40%, nặng 2 kg | 60 | 6 | 2 |  | 7 |
 | Shotgun | 100 | 16 | 4 |  | 3 |
@@ -361,10 +377,10 @@ Mỗi người mang 2 khẩu khác loại. Không khẩu nào mạnh hơn hẳn,
 
 | Súng | Băng / dự trữ | Dùng khi |
 |---|---|---|
-| Súng trường | 30 / 180 | Mọi lúc |
-| Shotgun | 5 / 25 | Bị vây sát, hoặc có người bị Kẻ Vồ đè. Nạp từng viên, càng xa càng yếu, quá 9 ô sàn thì đạn không tới. Bắn sát thì hạ Kẻ mặc giáp vụn trong 1 phát, yếu trước Kẻ Bọc Giáp |
-| Tiểu liên | 40 / 280 | Vừa chạy vừa bắn, hộ tống đồng đội. Yếu trước giáp |
-| Súng ngắm | 5 / 15 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ Bọc Giáp, lõi Boss |
+| Súng trường | 30 / 300 | Mọi lúc |
+| Shotgun | 5 / 40 | Bị vây sát, hoặc có người bị Kẻ Vồ đè. Nạp từng viên, càng xa càng yếu, quá 16 mét thì đạn không tới. Bắn sát thì hạ Kẻ mặc giáp vụn trong 1 phát, yếu trước Kẻ Bọc Giáp |
+| Tiểu liên | 40 / 400 | Vừa chạy vừa bắn, hộ tống đồng đội. Yếu trước giáp |
+| Súng ngắm | 5 / 24 | Zombie xếp hàng (con sau ăn ít hơn), lưng Kẻ Bọc Giáp, lõi Boss |
 
 Hộp đạn trên sàn cho đủ khẩu đang cầm và 60% cho khẩu còn lại, nên hãy cầm khẩu đang thiếu khi nhặt. Qua tầng được bù đạn tới 60%.
 

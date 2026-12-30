@@ -1,5 +1,5 @@
 class_name UI
-## Kiểu dáng chung cho menu và HUD: thép sờn, đinh tán, rỉ và máu, chữ pixel.
+## Kiểu dáng chung cho menu và HUD.
 const BG := Color("0e1018")
 const PANEL := Color("191c28")
 const LINE := Color("4a5266")
@@ -19,60 +19,43 @@ class Frame extends StyleBox:
 	var hot := false          # nút chính: thép rỉ cam
 	var shade := 0.0          # bóng đổ quanh khung
 	var plain := false
+	## Bản 3D: tấm kính tối, viền mảnh, bốn góc có nét gấp, dải màu bên trái khi khung có màu riêng.
 	func _draw(to: RID, r: Rect2) -> void:
 		var rs := RenderingServer
 		if shade > 0.0:
 			for i in 4:
-				rs.canvas_item_add_rect(to, r.grow(2.0 + i * 3.0), Color(0, 0, 0, shade * 0.16))
-		var body := r
-		if bw > 0 and line.a > 0.0:
-			var t := UI.U * maxf(1.0, bw * 0.6)
-			rs.canvas_item_add_rect(to, r, Color(0.012, 0.012, 0.024, line.a))
-			var q := r.grow(-UI.U)
-			rs.canvas_item_add_rect(to, q, line)
-			rs.canvas_item_add_rect(to, Rect2(q.position, Vector2(q.size.x, UI.U)), line.lightened(0.42))
-			rs.canvas_item_add_rect(to, Rect2(q.position.x, q.end.y - UI.U, q.size.x, UI.U), line.darkened(0.5))
-			q = q.grow(-t)
-			rs.canvas_item_add_rect(to, q, Color(0.012, 0.012, 0.024, line.a))
-			body = q.grow(-UI.U)
-		if fill.a <= 0.0 or body.size.x < 2.0 or body.size.y < 2.0:
+				rs.canvas_item_add_rect(to, r.grow(2.0 + i * 3.0), Color(0, 0, 0, shade * 0.10))
+		if fill.a > 0.0:
+			var c := Color(fill.r * 0.72, fill.g * 0.74, fill.b * 0.78, fill.a * (0.90 if not hot else 1.0))
+			rs.canvas_item_add_rect(to, r, c)
+			var h := minf(r.size.y * 0.5, 46.0)      # sáng nhẹ ở mép trên
+			for i in 6:
+				rs.canvas_item_add_rect(to, Rect2(r.position, Vector2(r.size.x, h * (1.0 - i / 6.0))), Color(1, 1, 1, 0.006 * fill.a * (3.0 if hot else 1.0)))
+		if plain or bw <= 0 or line.a <= 0.0:
 			return
-		rs.canvas_item_add_rect(to, body, fill)
-		if plain or DisplayServer.get_name() == "headless":
-			return
-		if body.size.y > 9.0:
-			var tex := Art.tex("ui_rust" if hot else "ui_steel")
-			var at := Vector2(fmod(absf(r.position.x * 3.0 + r.size.y * 7.0), 40.0), fmod(absf(r.position.y * 5.0 + r.size.x), 40.0))
-			var k := 1.0 / 1.0
-			var y := body.position.y
-			while y < body.end.y:   # lát ảnh thép cho kín khung
-				var x := body.position.x
-				var sy := at.y if y == body.position.y else 0.0
-				var h := minf(64.0 - sy, body.end.y - y)
-				while x < body.end.x:
-					var sx := at.x if x == body.position.x else 0.0
-					var w := minf(64.0 - sx, body.end.x - x)
-					rs.canvas_item_add_texture_rect_region(to, Rect2(x, y, w, h), tex.get_rid(), Rect2(sx, sy, w, h), Color(1, 1, 1, fill.a * k))
-					x += w
-				y += h
-		if bw > 0 and line.a > 0.0:
-			var rnd := RandomNumberGenerator.new()
-			rnd.seed = int(r.size.x * 13.0 + r.size.y * 7.0 + 5.0)
-			for i in int((r.size.x + r.size.y) / 34.0):   # mép sứt và rỉ
-				var w := rnd.randf_range(3.0, 11.0)
-				var top := rnd.randf() < 0.5
-				var x := r.position.x + rnd.randf_range(3.0, maxf(4.0, r.size.x - w - 3.0))
-				rs.canvas_item_add_rect(to, Rect2(x, r.position.y + UI.U if top else r.end.y - UI.U * 2.0, w, UI.U), [Color("08080c"), Color("642c18"), Color("8c4420")][rnd.randi() % 3])
-			if body.size.y > 40.0 and body.size.x > 60.0 and not hot:
-				for c: Vector2 in [body.position + Vector2(4, 4), Vector2(body.end.x - 8, body.position.y + 4), Vector2(body.position.x + 4, body.end.y - 8), body.end - Vector2(8, 8)]:
-					rs.canvas_item_add_rect(to, Rect2(c + Vector2(1.3, 1.3), Vector2(3, 3)), Color(0, 0, 0, 0.8 * fill.a))
-					rs.canvas_item_add_rect(to, Rect2(c, Vector2(2.7, 2.7)), Color("7c869c"))
+		var soft := Color(line, line.a * 0.42)
+		rs.canvas_item_add_rect(to, Rect2(r.position, Vector2(r.size.x, 1)), soft)
+		rs.canvas_item_add_rect(to, Rect2(r.position.x, r.end.y - 1, r.size.x, 1), soft)
+		rs.canvas_item_add_rect(to, Rect2(r.position, Vector2(1, r.size.y)), soft)
+		rs.canvas_item_add_rect(to, Rect2(r.end.x - 1, r.position.y, 1, r.size.y), soft)
+		var own := line.s > 0.3      # khung có màu riêng: nhân vật, cảnh báo, nút chính
+		var t := 3.0 if own else 2.0
+		var l := clampf(minf(r.size.x, r.size.y) * 0.22, 5.0, 16.0)
+		for x: float in [0.0, 1.0]:
+			for y: float in [0.0, 1.0]:
+				rs.canvas_item_add_rect(to, Rect2(r.position.x + x * (r.size.x - l), r.position.y + y * (r.size.y - t), l, t), line)
+				rs.canvas_item_add_rect(to, Rect2(r.position.x + x * (r.size.x - t), r.position.y + y * (r.size.y - l), t, l), line)
+		if own and r.size.y > 26.0:
+			rs.canvas_item_add_rect(to, Rect2(r.position.x, r.position.y, 4.0, r.size.y), line)
 
 static var _font: Font
 
 static func font() -> Font:
 	if _font == null:
-		_font = load("res://assets/font/pixel.ttf")
+		var f := FontVariation.new()
+		f.base_font = load("res://assets/font/ui.ttf")
+		f.spacing_glyph = 0
+		_font = f
 	return _font
 
 static func box(c: Color, border := Color.TRANSPARENT, bw := 0, pad := 0) -> Frame:
@@ -129,12 +112,6 @@ static func field(t: String, hint: String) -> LineEdit:
 	e.add_theme_stylebox_override("normal", box(Color("08090e"), LINE, 2, 10))
 	e.add_theme_stylebox_override("focus", box(Color("08090e"), HOT, 2, 10))
 	return e
-
-## Vết máu bắn trên góc khung. Không nhận chuột.
-static func blood(k: int, at: Vector2, size := 90.0) -> TextureRect:
-	var t := pic("ui_blood", Rect2(k * 50, 0, 50, 50), Vector2(size, size))
-	t.position = at
-	return t
 
 static func pic(name: String, r: Rect2, size: Vector2) -> TextureRect:
 	var a := AtlasTexture.new()

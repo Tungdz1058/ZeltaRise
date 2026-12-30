@@ -194,7 +194,7 @@ func _link_lost() -> void:
 func _tune_peer(id: int) -> void:
 	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if e and e.get_peer(id):
-		e.get_peer(id).set_timeout(16, 3000, 6000)  # phát hiện rớt mạng sau 3-6 giây
+		e.get_peer(id).set_timeout(24, 6000, 12000)  # phát hiện rớt mạng sau 6-12 giây; máy yếu có lúc đứng vài giây khi nạp tầng
 
 func _on_connected() -> void:
 	_tune_peer(1)
@@ -511,17 +511,17 @@ func _state(b: PackedByteArray) -> void:
 	if s > 0 and in_game:
 		sim.player_state(s, b)
 
-func send_shot(p: Vector2, ang: float, g: int) -> void:
+func send_shot(p: Vector2, ang: float, g: int, rise := 0.0) -> void:
 	if mode == HOST:
-		sim.shoot(0, p, ang, g)
+		sim.shoot(0, p, ang, g, rise)
 	elif linked:
-		_shot.rpc_id(1, p, ang, g)
+		_shot.rpc_id(1, p, ang, g, rise)
 
 @rpc("any_peer", "call_remote", "reliable", 4)
-func _shot(p: Vector2, ang: float, g: int) -> void:
+func _shot(p: Vector2, ang: float, g: int, rise: float) -> void:
 	var s := slot_of(multiplayer.get_remote_sender_id())
-	if s > 0 and in_game and p.is_finite() and is_finite(ang):
-		sim.shoot(s, p, ang, g)
+	if s > 0 and in_game and p.is_finite() and is_finite(ang) and is_finite(rise):
+		sim.shoot(s, p, ang, g, rise)
 
 func send_skill(p: Vector2, ang: float) -> void:
 	if mode == HOST:

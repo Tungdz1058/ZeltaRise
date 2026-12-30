@@ -82,6 +82,7 @@ func _init(no := 3) -> void:
 	mire.resize(W * H)
 	[_rest, _depot, _line, _engine, _cellar, _yard, _checkpoint, _lake, _bog, _station, _deep, _rest2][no].call()
 	_finish()
+	dig()
 	_nb = _links(solid)
 	if zone != Vector2.ZERO:
 		var no_go := big.duplicate()  # Boss tìm đường vòng qua cột điện và máy móc, nhưng vẫn lao qua được
@@ -513,11 +514,19 @@ func lake(k: int) -> bool:
 	for y in range(18, 28):
 		for x in range(78, 94):
 			mire[y * W + x] = DRY if grid[y * W + x] == FIX else mire[y * W + x]
+	for m: Vector2 in spots_of(MOUNT):       # lắp xong súng thì tháo bệ, không để vật cản vô hình
+		var c := int(m.y / T) * W + int(m.x / T)
+		grid[c] = FIX if k < BANKS else FLOOR
+		if k >= BANKS and c < solid.size():
+			solid[c] = 0
+	if k >= BANKS and solid.size() > 0:
+		_nb = _links(solid)
 	if k >= BANKS:
 		_dry(61, 4, 8, 36)
 		_dry(101, 4, 8, 36)
 		_dry(69, 21, 7, 3)
 		_dry(95, 21, 6, 3)
+	dig()
 	return true
 
 func _dry(x: int, y: int, w: int, h: int) -> void:
@@ -583,8 +592,61 @@ func is_solid(x: float, y: float) -> bool:
 	var i := int(y / T) * W + int(x / T)
 	return i < 0 or i >= W * H or solid[i] == 1
 
+## Bản 3D: vật ở ô này cao bao nhiêu mét, 0 là trống. Đạn bay trên thùng thấp thì không bị cản.
+func tall(x: float, y: float) -> float:
+	var i := int(y / T) * W + int(x / T)
+	if i < 0 or i >= W * H:
+		return 99.0
+	if solid[i] == 0:
+		return 0.0
+	match grid[i]:
+		CRATE, RED, BLUE:
+			return 0.95
+		MACHINE:
+			return 1.35
+		FIX:
+			return 1.3
+		BOX:
+			return 2.6
+	return 99.0
+
+## Bản 3D: mặt đất ở đây thấp hơn nền bao nhiêu mét (bùn, lòng hồ). Đứng trên thuyền, trên mai rùa thì không lún.
+var deep := PackedFloat32Array()
+func dig() -> void:
+	if floor_no < 6:
+		return
+	deep.resize(W * H)
+	var low: float = 0.3 if bed else 0.62
+	for c in W * H:
+		if mire[c] == DRY:
+			deep[c] = 0.0
+			continue
+		var s := 0.0
+		for o: int in [0, 1, -1, W, -W]:
+			var q := clampi(c + o, 0, W * H - 1)
+			s += [0.0, 0.14, low][mire[q] if grid[q] != WALL else mire[c]]
+		deep[c] = s / 5.0
+
+func sink(p: Vector2) -> float:
+	if deep.is_empty():
+		return 0.0
+	if has_gen and gen_dist(p) < 1.0 or floats.size() > 0 and floats.any(func(f: Array) -> bool: return p.distance_to(f[0]) < f[1]):
+		return -0.35 if docks.size() > 0 or floats.size() > 0 else 0.0
+	return dip(p.x / T, p.y / T)
+
+func dip(x: float, z: float) -> float:
+	if deep.is_empty():
+		return 0.0
+	x -= 0.5
+	z -= 0.5
+	var x0 := clampi(floori(x), 0, W - 2)
+	var z0 := clampi(floori(z), 0, H - 2)
+	var i := z0 * W + x0
+	var u := clampf(x - x0, 0.0, 1.0)
+	return lerpf(lerpf(deep[i], deep[i + 1], u), lerpf(deep[i + W], deep[i + W + 1], u), clampf(z - z0, 0.0, 1.0))
+
 func blocked(x: float, y: float, r: float) -> bool:
-	return is_solid(x - r, y - r * 0.6) or is_solid(x + r, y - r * 0.6) or is_solid(x - r, y + 1.0) or is_solid(x + r, y + 1.0)
+	return is_solid(x - r, y - r) or is_solid(x + r, y - r) or is_solid(x - r, y + r) or is_solid(x + r, y + r)
 
 func slide(p: Vector2, d: Vector2, r: float) -> Vector2:
 	if not blocked(p.x + d.x, p.y, r):

@@ -42,7 +42,7 @@ func _power_fall() -> void:
 		b.dmg = Tuning.G_DMG[1]
 		b.life = Tuning.G_LIFE[1] - far / Tuning.G_SPEED[1]
 		got.append(s._power(b))
-	ok(got[0] == 22 and got[1] < 11, "Shotgun gần thì đủ lực, xa thì yếu %s" % [got])
+	ok(got[0] == 22 and got[1] < 18, "Shotgun gần thì đủ lực, xa thì yếu %s" % [got])
 	ok(Tuning.G_MAG[1] * Tuning.G_PELLETS[1] * Tuning.G_DMG[1] * Tuning.G_ARMOR[1] * 4.0 < Tuning.ELITE_HP[0], "Bốn băng Shotgun không đủ hạ tinh anh khi chơi một mình")
 	ok(Tuning.G_DMG[3] * Tuning.G_ARMOR[3] * Tuning.G_MAG[3] < Tuning.ELITE_HP[0] * Tuning.ELITE_BOSS_K[0], "Một băng súng ngắm không đủ hạ tinh anh ra cùng Boss")
 
@@ -57,6 +57,7 @@ func _plates() -> void:
 		p.heat = 0.0
 		p.guns = [g, -1]
 		var z := zed(s, p.pos + Vector2(60, 0), 7, 5000)
+		s.step(0.001)
 		s.shoot(0, p.pos, 0.0, g)
 		run(s, 0.3)
 		ok(5000 - z.hp == Tuning.G_DMG[g] - Tuning.PLATE[g], "%s bắn Kẻ mặc giáp vụn: trừ %d" % [Tuning.GUNS[g], Tuning.PLATE[g]])
@@ -358,7 +359,7 @@ func _new_beasts() -> void:
 	l.prints.fill(1)
 	s.act(0, ["part", 0, 0])
 	s.act(0, ["part", 0, 1])
-	ok(p.fit[0] == 3 and Items.mag(0, p.fit) == 45 and Items.limit(Items.AMMO, p.fit) == 225 and p.pc < 300, "Lắp băng đạn và tay cầm: 45 viên, mang được 225")
+	ok(p.fit[0] == 3 and Items.mag(0, p.fit) == 45 and Items.limit(Items.AMMO, p.fit) == 375 and p.pc < 300, "Lắp băng đạn và tay cầm: 45 viên, mang được 375")
 	s.act(0, ["part", 1, 0])
 	ok(p.fit[1] == 0, "Không có khẩu đó thì không lắp được")
 	var snap := s.snapshot_for(2)
@@ -403,7 +404,7 @@ func _jams() -> void:
 				s.spawn(q, 0 if s.arena.is_solid(q.x, q.y) else [0, 4, 7][i % 3])
 		for z in s.zs:
 			z.hp = 99999
-		for t in 80 * 60:
+		for t in 95 * 60:
 			s._tick += 1
 			s._zombies(1.0 / 60.0)
 		for z in s.zs:

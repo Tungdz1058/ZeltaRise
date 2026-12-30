@@ -47,8 +47,8 @@ func _cells() -> void:
 	var b := Items.empty()
 	b[Items.SCRAP] = 11
 	b[Items.GUN] = 1
-	b[Items.AMMO] = 46
-	ok(Items.cells(b) == 2 + 3 + 2, "Số ô: chồng 10 sắt vụn, súng 3 ô, chồng 45 viên")
+	b[Items.AMMO] = 76
+	ok(Items.cells(b) == 2 + 3 + 2, "Số ô: chồng 10 sắt vụn, súng 3 ô, chồng 75 viên")
 	ok(Items.room(b, Items.SCRAP, 99, 8) == 19, "Chỗ trống tính cả chồng đang dở")
 	ok(Items.room(b, Items.GUN + 1, 1, 9) == 0 and Items.room(b, Items.GUN + 1, 1, 10) == 1, "Súng cần đủ 3 ô")
 	ok(Items.burden(29.9, 60.0) == 0 and Items.burden(30.0, 60.0) == 1 and Items.burden(48.0, 60.0) == 2 and Items.burden(60.0, 60.0) == 2 and Items.burden(60.1, 60.0) == 3, "Bốn bậc tải của Fort")
@@ -66,6 +66,7 @@ func _guns() -> void:
 		p.guns = [g, -1]
 		var a := zed(s, p.pos + Vector2(60, 0), 0, 5000)
 		var b := zed(s, p.pos + Vector2(85, 0), 0, 5000)
+		s.step(0.001)      # đạn súng ngắm bay 66 px mỗi nhịp, nên lưới tìm zombie phải có sẵn
 		s.shoot(0, p.pos, 0.0, g)
 		ok(s.bs.size() == Tuning.G_PELLETS[g], "%s: %d viên mỗi phát" % [Tuning.GUNS[g], Tuning.G_PELLETS[g]])
 		for i in 40:
@@ -73,17 +74,17 @@ func _guns() -> void:
 				z.knock = Vector2.ZERO
 			s.step(1.0 / 60.0)
 		if g == Items.SNIPER:
-			ok(a.hp == 4875 and b.hp == 5000 - int(125 * 0.65), "Súng ngắm xuyên qua, con sau ăn ít hơn")
+			ok(a.hp == 4875 and b.hp == 5000 - int(125 * 0.65), "Súng ngắm xuyên qua, con sau ăn ít hơn [%d, %d]" % [a.hp, b.hp])
 		elif g == Items.SHOTGUN:
 			ok(5000 - a.hp >= 60, "Shotgun: nhiều viên trúng ở gần (%d)" % (5000 - a.hp))
 		else:
 			ok(5000 - a.hp == Tuning.G_DMG[g] and b.hp == 5000, "%s: dừng ở con đầu tiên" % Tuning.GUNS[g])
 	var s := make(2)
-	var far_z := zed(s, s.ps[0].pos + Vector2(200, 0), 0, 5000)
+	var far_z := zed(s, s.ps[0].pos + Vector2(300, 0), 0, 5000)
 	s.ps[0].guns = [Items.SHOTGUN, -1]
 	s.shoot(0, s.ps[0].pos, 0.0, Items.SHOTGUN)
 	run(s, 0.6)
-	ok(far_z.hp == 5000, "Shotgun không tới được 200 px")
+	ok(far_z.hp == 5000, "Shotgun không tới được 300 px")
 	s = make(2)
 	var k := zed(s, s.ps[1].pos + Vector2(0, 0), 4, 5000)
 	s.ps[0].pos = s.ps[1].pos - Vector2(50, 0)
@@ -116,7 +117,7 @@ func _swap_guns() -> void:
 	var rifle: int = p.bag[Items.AMMO] + 7
 	s.act(0, ["item", Items.HOLD_A, Items.GUN + 3])
 	ok(p.guns == [3, 1] and p.bag[Items.GUN] == 1 and p.bag[Items.GUN + 3] == 0, "Đổi súng: khẩu cũ vào túi")
-	ok(p.bag[Items.AMMO] == mini(180, rifle) and p.mags[0] == 5 and p.mags[1] == 3, "Đạn trong băng cũ về túi, khẩu mới nạp luôn ở phòng nghỉ")
+	ok(p.bag[Items.AMMO] == mini(300, rifle) and p.mags[0] == 5 and p.mags[1] == 3, "Đạn trong băng cũ về túi, khẩu mới nạp luôn ở phòng nghỉ")
 	var old := Sim.pack_state(p.pos, 0.0, 0, p.epoch, [30, 6], 0, p.gv - 1)
 	s.player_state(0, old)
 	ok(p.mags == [5, 3], "Gói cũ gửi trước lúc đổi súng không ghi đè số đạn")
@@ -135,19 +136,19 @@ func _ammo() -> void:
 	var p := s.ps[0]
 	p.mags[0] = 4
 	s.act(0, ["load", 0, 26])
-	ok(p.bag[Items.AMMO] == 154 and p.loads == 1, "Nạp đạn: trừ đúng số viên trong túi")
+	ok(p.bag[Items.AMMO] == 274 and p.loads == 1, "Nạp đạn: trừ đúng số viên trong túi")
 	s.act(0, ["load", 0, 9999])
-	ok(p.bag[Items.AMMO] == 124, "Số viên vô lý bị giới hạn")
+	ok(p.bag[Items.AMMO] == 244, "Số viên vô lý bị giới hạn")
 	p.guns = [0, 2]
 	p.bag[Items.AMMO] = 0
 	p.bag[Items.AMMO + 2] = 0
 	Gear.ammo_box(p)
-	ok(p.bag[Items.AMMO] == 60 and p.bag[Items.AMMO + 2] == 48, "Hộp đạn: đủ cho khẩu đang cầm, 60% cho khẩu kia")
+	ok(p.bag[Items.AMMO] == 90 and p.bag[Items.AMMO + 2] == 72, "Hộp đạn: đủ cho khẩu đang cầm, 60% cho khẩu kia")
 	Gear.refill(p)
-	ok(p.bag[Items.AMMO] == 108 and p.bag[Items.AMMO + 2] == 168, "Qua tầng: bù tới 60% dự trữ")
-	p.bag[Items.AMMO] = 170
+	ok(p.bag[Items.AMMO] == 180 and p.bag[Items.AMMO + 2] == 240, "Qua tầng: bù tới 60% dự trữ")
+	p.bag[Items.AMMO] = 200
 	Gear.refill(p)
-	ok(p.bag[Items.AMMO] == 170, "Đang có nhiều hơn thì giữ nguyên")
+	ok(p.bag[Items.AMMO] == 200, "Đang có nhiều hơn thì giữ nguyên")
 	p.mags = [0, 40]
 	p.bag[Items.AMMO] = 0
 	ok(not Gear.low(p), "Còn một khẩu đầy đạn thì chưa tiếp tế")

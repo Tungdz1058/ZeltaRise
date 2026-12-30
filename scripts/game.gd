@@ -22,6 +22,7 @@ class ZV:
 	var burn := false
 
 var boot: Dictionary
+var v3: View3              # phần nhìn 3D, không có khi chạy không màn hình
 var arena: Arena
 var world := Node2D.new()
 var decals := Fx.Decals.new()
@@ -158,6 +159,17 @@ func _ready() -> void:
 	gi = boot.gi
 	epoch = boot.epoch
 	add_child(arena)
+	if DisplayServer.get_name() != "headless" and not Dev.has("lean") and not Dev.has("flat") or Dev.has("v3"):
+		visible = false      # sân 2D vẫn chạy ngầm để giữ trạng thái, nhưng không vẽ
+		v3 = View3.new()
+		v3.game = self
+		add_child(v3)
+		fx = v3.fx3
+		decals = Decals3.new()
+		(decals as Decals3).v3 = v3
+		gore = Gore3.new()
+		(gore as Gore3).v3 = v3
+		Sfx.hall(arena.floor_no)
 	decals.z_index = -5
 	add_child(decals)
 	gore.game = self
@@ -373,6 +385,8 @@ func _apply_settings() -> void:
 
 ## Cảnh cắt chỉnh độ sáng của sân: k = 1 là sáng như thường.
 func dim(k: float, night := Color.BLACK) -> void:
+	if v3:
+		v3.dim(k)
 	_dark.color = (night * (Settings.v.bright / 100.0)).lerp(_day, k)
 
 func max_stamina() -> float:
@@ -500,7 +514,8 @@ func read_input() -> Dictionary:
 		o.heal = bot.wants_heal(o)
 		return o
 	var gun := Mire.PIVOT if mire and mire.mounted() else pos + Fx.UP
-	return {"move": Input.get_vector("left", "right", "up", "down"), "aim": (get_global_mouse_position() - gun).angle(),
+	var go := Input.get_vector("left", "right", "up", "down")
+	return {"move": v3.move(go) if v3 else go, "aim": v3.aim() if v3 else (get_global_mouse_position() - gun).angle(),
 		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
 		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "heal": _heal_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
 
@@ -762,7 +777,7 @@ func _nade() -> void:
 	if my_bank()[2] <= 0:
 		Sfx.play("empty")
 		return
-	var to := pos + Vector2.from_angle(aim) * 120.0 if bot else get_global_mouse_position()
+	var to := pos + Vector2.from_angle(aim) * 120.0 if bot else v3.spot() if v3 else get_global_mouse_position()
 	Net.act(["nade", pos, pos + (to - pos).limit_length(Tuning.NADE_RANGE)])
 
 func _place_time() -> float:
@@ -831,11 +846,19 @@ func _gun(i: Dictionary, dt: float) -> void:
 		var a := mine()
 		cool = maxf(cool, -0.02) + Tuning.G_DELAY[g] * (Tuning.RAGE_FIRE if a.chr == Skills.BUCKER and a.marks & Skills.M_BOOST else 1.0)
 		mag -= 1
-		var ang: float = aim + randf_range(-1, 1) * spread()
+		var wob := spread()
+		var ang: float = aim + randf_range(-1, 1) * wob
+		var up := rise() + randf_range(-1, 1) * wob * 0.8
 		kick = minf(0.07, kick + Tuning.G_KICK[g])
 		shake = minf(3.0, shake + Tuning.G_SHAKE[g])
-		_show_shot(Net.my_slot, pos, ang, g)
-		Net.send_shot(pos, ang, g)
+		_show_shot(Net.my_slot, pos, ang, g, up)
+		Net.send_shot(pos, ang, g, up)
+
+## Bản 3D: nòng súng chúc hay ngẩng, tính bằng độ cao đổi được trên mỗi mét ngang.
+func rise() -> float:
+	if v3 and not bot:
+		return v3.rise()
+	return -0.42 * 16.0 / maxf(24.0, _range_to()) if bot else 0.0
 
 func my_fit() -> int:
 	return my_bag().fit[guns[gi]] if guns[gi] >= 0 else 0
@@ -1089,7 +1112,17 @@ func _helping() -> Actor:
 				return a
 	return null
 
+## Chỗ trên màn hình của một điểm trong sân, cao h mét.
+func screen(p: Vector2, h := 1.0) -> Vector2:
+	return v3.screen(p, h) if v3 else get_global_transform_with_canvas() * p
+
 func _camera(dt: float) -> void:
+	if v3:
+		if mine().state == Sim.OUT and Input.is_action_just_pressed("shoot"):
+			watch += 1
+		cam.position = pos
+		shake = maxf(0.0, shake - dt * 14.0)
+		return
 	var v: Array = intro.shot() if is_instance_valid(intro) else []
 	if v.is_empty() and mire and phase == Sim.PLAY:
 		v = mire.shot()
@@ -1423,7 +1456,16 @@ func zombie_near(p: Vector2) -> bool:
 			return true
 	return false
 
-func _show_shot(slot: int, p: Vector2, ang: float, g: int) -> void:
+func _show_shot(slot: int, p: Vector2, ang: float, g: int, up := 0.0) -> void:
+	if v3:
+		v3.shot(slot, p, ang, g, up)
+		if slot == Net.my_slot:
+			Sfx.gun(g)
+		else:
+			Sfx.play(["shot", "shotgun", "smg", "sniper", "flame"][g], p, -2.0)
+		if actors.has(slot):
+			actors[slot].fire()
+		return
 	fx.shot(p, ang, g)
 	Sfx.play(["shot", "shotgun", "smg", "sniper", "flame"][g], p, -3.0 if slot == Net.my_slot else -8.0)
 	if slot == Net.my_slot and g != Items.SHOTGUN and g != Items.FLAME and randf() < 0.5:
@@ -1497,11 +1539,14 @@ func _on_event(e: Array) -> void:
 	match e[0]:
 		"shot":
 			if e[1] != Net.my_slot:
-				_show_shot(e[1], e[2], e[3], e[4])
+				_show_shot(e[1], e[2], e[3], e[4], e[5])
 		"hit":
 			if zv.has(e[1]):
 				zv[e[1]].flash = 1.0
-			fx.burst(e[2], e[3], 6, Color("8e1a22"), 110.0)
+			if v3:
+				v3.struck(e)
+			else:
+				fx.burst(e[2], e[3], 6, Color("8e1a22"), 110.0)
 			if randf() < 0.22:
 				decals.add(e[2] + Vector2.from_angle(e[3]) * randf_range(4, 18), true)
 			Sfx.play("hit", e[2], -6.0)
@@ -1514,9 +1559,14 @@ func _on_event(e: Array) -> void:
 			if zv.has(e[1]):
 				var v: ZV = zv[e[1]]
 				at = v.node.position
-				if v.node.visible:
+				if v3:
+					v3.killed(e[1], e)
+				elif v.node.visible:
 					gore.die(v.kind, v.look, at, v.node.flip_h, e[3], e[4])
 				_drop_zv(e[1])
+			if v3:
+				Sfx.play("kill", at, -4.0)
+				return
 			if Settings.v.gore == 0:
 				fx.burst(at, e[3], 22, Color("8e1a22"), 150.0)
 			fx.burst(at, -PI / 2, 8, Color("5a0c14"), 120.0)

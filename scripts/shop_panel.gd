@@ -22,12 +22,6 @@ func _ready() -> void:
 	frame.add_theme_stylebox_override("panel", UI.box(Color(UI.BG, 0.97), UI.LINE, 3, 20))
 	(frame.get_theme_stylebox("panel") as UI.Frame).shade = 1.0
 	cc.add_child(frame)
-	for b: Array in [[0, Vector2(-52, -50)], [3, Vector2(930, 498)]]:
-		var hold := Control.new()   # vết máu đè lên góc khung
-		hold.mouse_filter = MOUSE_FILTER_IGNORE
-		hold.z_index = 1
-		frame.add_child(hold)
-		hold.add_child(UI.blood(b[0], b[1], 96.0))
 	_box = VBoxContainer.new()
 	_box.custom_minimum_size = Vector2(980, 540)
 	_box.add_theme_constant_override("separation", 12)

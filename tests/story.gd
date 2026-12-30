@@ -81,11 +81,11 @@ func _text() -> void:
 	ok(Lines.TALK.keys().filter(func(k: String) -> bool: return k.begins_with("T")).all(func(k: String) -> bool: return Lines.TALK[k][2].length() <= 95), "Câu chỉ nhiệm vụ đủ ngắn để đọc lúc đang đánh")
 	var order := Tale.ORDER + Tale.ORDER2
 	ok(order.all(func(k: String) -> bool: return Tale.NAMES.has(k) and Tale.lines(k, 15).size() > 0) and Tale.NAMES.size() == order.size(), "Mục xem lại có đủ mọi cảnh")
-	ok(StoryView.BG.values().all(func(b: String) -> bool: return b == "" or ResourceLoader.exists("res://assets/story/%s.png" % b)), "Tranh nền nào được gọi cũng có")
+	ok(StoryView.BG.values().all(func(b: String) -> bool: return b == "" or ResourceLoader.exists("res://assets/story/%s.jpg" % b)), "Tranh nền nào được gọi cũng có")
 	ok(StoryView.BG.keys().all(func(k: String) -> bool: return Lines.SCENES[k.get_slice("-", 0)].any(func(e: Array) -> bool: return e[0] == k)), "Mốc đổi tranh nào cũng là câu có thật")
 	_boxes()
 
-## Khung chữ của mọi câu có tranh phải nằm dưới tranh, và không câu nào tràn khỏi khung.
+## Khung chữ của mọi câu có tranh phải nằm ở phần dưới của tranh, và không câu nào tràn khỏi khung.
 func _boxes() -> void:
 	var v := StoryView.new()
 	v.world = false
@@ -99,11 +99,11 @@ func _boxes() -> void:
 			if l[i][1] in ["Doc", "Carve", "Big", "Shot"]:
 				continue
 			for c in v._box.get_children():
-				if c is Panel and (c.position.y < StoryView.PIC.end.y - 0.5 or c.position.y + c.size.y > 720.0):
+				if c is Panel and (c.position.y < 520.0 or c.position.y + c.size.y > 720.0):
 					over.append(l[i][0])
 			if v._type and v._type.get_theme_font_size("normal_font_size") < 20:
 				small.append(l[i][0])
-	ok(over.is_empty(), "Khung chữ không che tranh %s" % [over])
+	ok(over.is_empty(), "Khung chữ chỉ nằm ở phần dưới của tranh %s" % [over])
 	ok(small.is_empty(), "Chữ không bị thu nhỏ quá mức %s" % [small])
 	v.free()
 

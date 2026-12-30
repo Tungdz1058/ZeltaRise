@@ -157,6 +157,9 @@ class B:
 	var pierce := 1
 	var struck: Array[Z] = []
 	var burnt: Array[Elite] = []
+	var h := Tuning.EYE      # độ cao hiện tại, mét
+	var rise := 0.0          # đi 1 mét ngang thì lên hay xuống bao nhiêu
+	var part := 1            # trúng đầu 0, thân 1, chân 2
 
 ## Khiên của Fort và thiết bị của Kenza.
 class G:
@@ -758,7 +761,7 @@ func player_state(s: int, b: PackedByteArray) -> void:
 			p.gi = b[9] & 1
 
 ## g: loại súng, vì gói đổi súng có thể tới sau phát bắn.
-func shoot(s: int, from: Vector2, ang: float, g := -1) -> void:
+func shoot(s: int, from: Vector2, ang: float, g := -1, rise := NAN) -> void:
 	var p := get_p(s)
 	if p == null or p.state != NORMAL or p.pin or p.carry and not free_hands() or p.heat > Tuning.HEAT_MAX or from.distance_to(p.pos) > 60.0:
 		return
@@ -766,17 +769,21 @@ func shoot(s: int, from: Vector2, ang: float, g := -1) -> void:
 		g = p.guns[p.gi]
 	var mad := p.chr == Skills.BUCKER and p.boost > 0.0
 	p.heat += Tuning.G_DELAY[g] * (Tuning.RAGE_FIRE if mad else 1.0)
+	var n := 0
 	for a in Items.fan(g, ang):
 		var b := B.new()
+		b.rise = clampf(rise, -6.0, 6.0) + Items.lift(g, ang, n) if not is_nan(rise) else 0.0
+		n += 1
 		b.slot = s
 		b.gun = g
 		b.pos = from
+		b.h = Tuning.EYE - arena.sink(from) if not is_nan(rise) else 0.85
 		b.vel = Vector2.from_angle(a) * Tuning.G_SPEED[g]
 		b.life = Tuning.G_LIFE[g]
 		b.pierce = Tuning.G_PIERCE[g]
 		b.dmg = int(int(Tuning.G_DMG[g] * (Tuning.RAGE_DMG if mad else 1.0)) * bank.gun())
 		bs.append(b)
-	Net.send_fx(["shot", s, from, ang, g], Net.roster[s].get("peer", 0))
+	Net.send_fx(["shot", s, from, ang, g, 0.0 if is_nan(rise) else rise], Net.roster[s].get("peer", 0))
 
 ## Chơi một mình ở phòng 4: đèn lọc đeo bên hông nên vẫn bắn được.
 func free_hands() -> bool:
@@ -1091,17 +1098,20 @@ func _bullets(dt: float) -> void:
 	for b in bs:
 		b.life -= dt
 		var gone := b.life <= 0.0
-		for k in 2:
+		var leap := b.vel.length() * dt
+		var cuts := maxi(2, ceili(leap / 5.0))      # đạn nhanh thì chia nhỏ quãng bay để không nhảy qua zombie
+		for k in cuts:
 			if gone:
 				break
-			b.pos += b.vel * dt * 0.5
-			if arena.is_solid(b.pos.x, b.pos.y):
+			b.pos += b.vel * dt / cuts
+			b.h += b.rise * leap / cuts / 16.0
+			if b.h < -1.0 or b.h > 14.0 or arena.tall(b.pos.x, b.pos.y) > b.h:
 				gone = true
 				break
 			if haz and haz.shot(self, b):
 				gone = true
 				break
-			if boss and boss.touch(b.pos):
+			if boss and b.h < 5.0 and boss.touch(b.pos):
 				gone = true
 				Net.send_fx(["bhit", b.pos, b.vel.angle(), boss.open <= 0.0])
 				if boss.open > 0.0:
@@ -1109,7 +1119,7 @@ func _bullets(dt: float) -> void:
 				boss.hit(self, _power(b) * Tuning.G_ARMOR[b.gun])
 				break
 			for e: Elite in elites:
-				if e.touch(b.pos) and not e in b.burnt:
+				if b.h < 3.0 and e.touch(b.pos) and not e in b.burnt:
 					gone = b.gun != Items.FLAME
 					b.burnt.append(e)
 					if not gone:
@@ -1126,7 +1136,7 @@ func _bullets(dt: float) -> void:
 			if gone:
 				break
 			for z in _near(b.pos):
-				if z.hp > 0 and not z.hid and z.pos.distance_squared_to(b.pos) < (190.0 if b.gun == Items.FLAME else 81.0) and not z in b.struck:
+				if z.hp > 0 and not z.hid and z.pos.distance_squared_to(b.pos) < (190.0 if b.gun == Items.FLAME else Tuning.Z_WIDE[z.kind]) and not z in b.struck and (b.gun == Items.FLAME or _level(z, b)):
 					b.pierce -= 1
 					b.struck.append(z)
 					gone = b.pierce <= 0
@@ -1138,6 +1148,21 @@ func _bullets(dt: float) -> void:
 	bs = keep
 
 ## Sát thương của viên đạn ở chỗ nó đang bay. Shotgun càng xa càng yếu.
+## Đạn bay ngang tầm con này không, và trúng phần nào.
+func _level(z: Z, b: B) -> bool:
+	var top: float = Tuning.Z_TALL[z.kind] * (0.75 if z.state == RISE else 1.0)
+	var h := b.h + arena.sink(z.pos)      # tính từ chân con này
+	if h > top + 0.06 or h < -0.1:
+		return false
+	b.part = 1
+	if z.kind != 4 and h > top - 0.30:
+		if z.pos.distance_squared_to(b.pos) > 16.0 and b.gun != Items.SHOTGUN:   # đầu nhỏ hơn thân
+			return false
+		b.part = 0
+	elif h < 0.72 and z.kind != 4:
+		b.part = 2
+	return true
+
 func _power(b: B) -> int:
 	if b.gun != Items.SHOTGUN:
 		return b.dmg
@@ -1167,12 +1192,12 @@ func _hit(z: Z, b: B) -> void:
 	Skills.rage(get_p(b.slot), Tuning.RAGE_HIT)
 	if b.gun == Items.FLAME:
 		haz.ignite(z, b.slot)
-	var dmg := _power(b)
+	var dmg := int(_power(b) * (Tuning.HEAD_K[b.gun] if b.part == 0 else Tuning.LEG_K if b.part == 2 else 1.0))
 	if z.kind == 7 and reg:  # chất nhầy nuốt bớt đạn, súng nào cũng như nhau
 		dmg = maxi(1, roundi(dmg * (1.0 if z.bare or b.gun == Items.FLAME else Tuning.GOO_TAKEN)))
 	elif z.kind == 7:
 		dmg = maxi(1, dmg - Tuning.PLATE[b.gun])
-	harm(z, dmg, b.slot, b.vel.angle(), b.pos, _wound(b))
+	harm(z, dmg, b.slot, b.vel.angle(), b.pos, _wound(b), b.h, b.part)
 
 ## Vết thương để máy khách vẽ xác: xem Gore.
 func _wound(b: B) -> int:
@@ -1186,7 +1211,7 @@ func _wound(b: B) -> int:
 	return Gore.BULLET
 
 ## Mọi sát thương lên zombie đi qua đây. slot = -1 nghĩa là không ai được tính.
-func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2, how := Gore.PLAIN) -> void:
+func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2, how := Gore.PLAIN, h := 1.1, part := 1) -> void:
 	if z.hp <= 0:
 		return
 	if z.kind == 10 and how != Gore.FIRE and dmg < 900:   # nhựa cứng: đạn và mảnh nổ chỉ đẩy lùi, phải đốt
@@ -1198,7 +1223,7 @@ func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2, how := Gore.PLAIN)
 	if z.hp <= 0 and z.prey:
 		_release(z, false)
 	if z.hp > 0:
-		Net.send_fx(["hit", z.id, at, ang])
+		Net.send_fx(["hit", z.id, at, ang, h, part])
 		return
 	var p := get_p(slot)
 	if z.kind == 5 and job:
@@ -1213,7 +1238,7 @@ func harm(z: Z, dmg: int, slot: int, ang: float, at: Vector2, how := Gore.PLAIN)
 		Skills.rage(p, Tuning.RAGE_KILL)
 		if not z.free:
 			bank.earn(self, z.kind)
-	Net.send_event(["kill", z.id, z.pos, ang, how])
+	Net.send_event(["kill", z.id, z.pos, ang, how, h, part])
 	if z.kind == 2:
 		if reg:
 			haz.spores(self, z.pos)

@@ -1,5 +1,39 @@
 # Nhật ký thay đổi
 
+## 3D 1.0 (2026-12-31): Cả game chuyển sang 3D góc nhìn thứ nhất, từ tầng 1 tới The Mireborn
+
+Bản này đứng riêng ở nhánh `3d`. Bản 2D 1.4.1 ở nhánh `main` giữ nguyên.
+
+### Thêm
+- **Góc nhìn thứ nhất** cho toàn bộ nội dung: 5 tầng khu vực 1, The Furnace Warden, 4 phòng Đầm Lầy Độc, The Mireborn 4 giai đoạn, phòng nghỉ, cảnh cắt và đoạn kết.
+- **Mô hình thật:** 4 nhân vật, 11 loại zombie, tinh anh, Kẻ Tái Sinh, hai Boss và Mister V đều có thân người 3D, động tác, vết thương, mặt mũi riêng.
+- **5 khẩu súng 3D** có tay cầm, giật, nạp đạn, vỏ đạn rơi. Chuột phải để ngắm, súng ngắm có ống kính.
+- **Bắn theo bộ phận:** trúng đầu đau hơn, trúng chân yếu hơn, đạn có độ cao thật và bị vật cản thấp che.
+- **Xác quái ngã theo lực đạn,** đứt tay chân, nổ đầu, máu loang trên tường và sàn.
+- **Đèn pin, bóng đổ, khói, sương, lửa, nước và bùn** dựng theo thời gian thực. Bốn mức chất lượng hình và tự giữ khung hình.
+- **Tiếng súng thu thật** và âm thanh định hướng theo ba chiều.
+- **61 tranh truyện, chân dung, biểu tượng súng và đồ, màn hình chính** dựng lại từ mô hình 3D.
+- Mũi thoi chỉ đường trên màn hình có số mét, tên và máu đồng đội thấy qua tường.
+- Cài đặt mới: độ nhạy chuột, góc nhìn, chất lượng hình, tự hạ đồ họa khi giật, nhún khi đi.
+
+### Sửa
+- Zombie chậm hơn khoảng 20%, số lượng ít hơn khoảng một phần ba. Tiền cả tầng giữ như cũ.
+- Đạn bay nhanh và xa hơn, Shotgun có lực ở tầm xa hơn.
+- Cú vồ của Kẻ Vồ và cú lao của The Furnace Warden chậm lại một chút cho kịp né ở góc nhìn thứ nhất.
+- Giao diện đổi sang khung kính tối và phông chữ mới, đọc rõ hơn ở độ phân giải cao.
+- Mang được nhiều đạn hơn (súng trường 300 viên dự trữ, trước là 180) và mỗi hộp đạn cho nhiều hơn khoảng một nửa.
+- Trận The Mireborn: bệ lắp súng biến mất hẳn từ giai đoạn 3, không còn vật cản vô hình trên đảo.
+- Vật cản nào chặn người thì đều có hình đúng chỗ đó.
+
+### Xóa
+- Hình pixel art, máy quay nhìn từ trên và bóng tối 2D (vẫn còn ở nhánh `main`).
+- Phím T cho đèn pin, đổi thành V.
+
+### Cách sử dụng
+- Giải nén file zip, mở `ZeltaRise3D.exe`. Cả nhóm phải dùng cùng bản này, không vào chung phòng với bản 2D được.
+- File lưu tách riêng khỏi bản 2D. Muốn chơi thẳng khu vực 2 thì chọn ở menu, dòng **Chơi mới ở**.
+- Máy yếu: vào **Cài đặt, Hình ảnh**, hạ **Chất lượng hình**. Bấm F3 để xem số khung hình.
+
 ## 1.4.1 (2026-12-30): Đội 2 người luôn có một người rảnh tay dụ The Mireborn
 
 ### Thêm

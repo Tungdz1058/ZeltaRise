@@ -59,6 +59,10 @@ static func room(bag: Array, i: int, n: int, cap: int) -> int:
 	return clampi(stacks * Tuning.STACK[i] - bag[i], 0, n)
 
 ## Các hướng đạn của một phát. Tính từ hướng ngắm nên mọi máy vẽ giống nhau.
+## Bản 3D: mảnh đạn Shotgun và luồng lửa xòe cả theo chiều dọc.
+static func lift(g: int, ang: float, i: int) -> float:
+	return sin(ang * 613.0 + i * 1.9) * 0.55 * Tuning.G_SPREAD[g] if Tuning.G_PELLETS[g] > 1 else 0.0
+
 static func fan(g: int, ang: float) -> Array[float]:
 	var o: Array[float] = []
 	var n: int = Tuning.G_PELLETS[g]

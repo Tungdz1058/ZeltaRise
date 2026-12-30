@@ -14,7 +14,7 @@ class Scene extends Control:
 	var _t := 0.0
 	var _k := 0.0
 	var _bits: Array = []
-	var _pics := [load("res://assets/img/menu.png"), load("res://assets/img/menu2.png")]
+	var _pics := [load("res://assets/img/menu.jpg"), load("res://assets/img/menu2.jpg")]
 	func _ready() -> void:
 		set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		mouse_filter = MOUSE_FILTER_IGNORE
@@ -24,7 +24,7 @@ class Scene extends Control:
 	func _process(dt: float) -> void:
 		_t += dt
 		_k = move_toward(_k, float(Net.start_reg), dt * 2.5)
-		texture_filter = TEXTURE_FILTER_NEAREST if absf(fmod(get_viewport().get_screen_transform().get_scale().x * size.x / 960.0, 1.0) - 0.5) > 0.45 else TEXTURE_FILTER_LINEAR
+		texture_filter = TEXTURE_FILTER_LINEAR
 		queue_redraw()
 	func _draw() -> void:
 		var s := size
@@ -57,12 +57,23 @@ func _ready() -> void:
 	_root.custom_minimum_size.x = 590
 	_root.add_theme_constant_override("separation", 6)
 	frame.add_child(_root)
-	add_child(UI.blood(1, Vector2(596, 78), 110.0))
 	var ver := UI.label("Phiên bản %s" % Door.version(), 16, UI.DIM)
 	ver.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
 	ver.grow_horizontal = GROW_DIRECTION_BEGIN
 	ver.grow_vertical = GROW_DIRECTION_BEGIN
 	add_child(ver)
+	var ld := UI.label("", 16, UI.DIM)
+	ld.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 16)
+	ld.grow_horizontal = GROW_DIRECTION_BEGIN
+	ld.position.y -= 26
+	add_child(ld)
+	var tk := Timer.new()
+	tk.wait_time = 0.2
+	tk.autostart = true
+	tk.timeout.connect(func() -> void:
+		var k: float = get_parent().ready_k
+		ld.text = "Đang nạp hình ảnh %d%%, vào trận bây giờ thì phải chờ thêm" % int(k * 100.0) if k > 0.0 and k < 1.0 else "")
+	add_child(tk)
 	Net.joined_lobby.connect(_lobby)
 	Net.roster_changed.connect(func() -> void:
 		if Net.mode != Net.OFF:

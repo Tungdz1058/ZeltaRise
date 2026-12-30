@@ -22,7 +22,7 @@ const BG := {"MD1-01": "city", "MD1-02": "rise", "MD1-03": "horde", "MD1-04": "w
 ## Tranh thay cho trận đấu khi xem lại ở menu.
 const REPLAY := {"P": "rest", "X": "lift", "V": "tv", "V4": "dark", "BS": "dark", "BS-10": "warden", "KT": "warden",
 	"2P": "rest2", "2X": "door", "2V": "tv", "2V4": "dark", "2BS": "deep", "2BS-09": "mireborn", "2V5": "deep", "2KT": "deep"}
-const PIC := Rect2(160, 0, 960, 540)  # tranh 320x180 phóng 3 lần, chữ nằm ở dải bên dưới nên không che tranh
+const PIC := Rect2(0, 0, 1280, 720)  # tranh phủ kín màn hình, chủ thể nằm phần trên, chữ đè lên phần dưới
 
 var world := true          # có trận đấu ở phía sau
 var info := ""             # dòng nhỏ: ai đã đọc xong
@@ -46,6 +46,7 @@ var _tip := UI.label("", 15, Color("98a2ad"))
 var _bar := ColorRect.new()
 var _edge: Array = []
 var _age := 0.0
+var _pan := 0.0                 # tranh phóng chậm vào giữa cho đỡ tĩnh
 static var _italic: Font
 
 func _ready() -> void:
@@ -67,6 +68,7 @@ func _ready() -> void:
 	for t: TextureRect in [_old, _bg]:
 		t.position = PIC.position
 		t.size = PIC.size
+		t.pivot_offset = Vector2(640, 300)
 		_root.add_child(t)
 	for y: float in [-400.0, 690.0]:  # viền đen trên dưới như phim
 		var c := ColorRect.new()
@@ -198,8 +200,10 @@ func _backdrop() -> void:
 		return
 	_old.texture = _bg.texture
 	_old.modulate.a = 1.0 if _pic != "" else 0.0
+	_old.scale = _bg.scale
+	_pan = 0.0
 	_pic = name
-	_bg.texture = load("res://assets/story/%s.png" % name) if name != "" else null
+	_bg.texture = load("res://assets/story/%s.jpg" % name) if name != "" else null
 	_wide.texture = _bg.texture if name != "" else _old.texture
 	_bg.modulate.a = 0.0
 	var tw := create_tween().set_parallel()
@@ -280,14 +284,14 @@ func _card(t: String) -> void:
 func _carve(t: String, slow := true) -> void:
 	var rows := t.split("\n")
 	for i in rows.size():
-		var l := UI.label(rows[i], 27, Color("dfe5ec"))
+		var l := UI.label(rows[i], 38, Color("dfe5ec"))
 		l.add_theme_font_override("font", font(false, true))
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 		l.add_theme_constant_override("shadow_offset_x", 2)
 		l.add_theme_constant_override("shadow_offset_y", 3)
 		l.size.x = PIC.size.x
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.position = PIC.position + Vector2([-90.0, 60.0, 0.0][i % 3], 110.0 + i * 118.0)
+		l.position = PIC.position + Vector2([-90.0, 60.0, 0.0][i % 3], 95.0 + i * 118.0)
 		l.rotation = [-0.03, 0.02, -0.015][i % 3]
 		if slow:
 			l.modulate.a = 0.0
@@ -345,6 +349,8 @@ func _process(dt: float) -> void:
 	_root.scale = Vector2(k, k)
 	_root.position = Vector2((v.x - 1280.0 * k) * 0.5, v.y - 720.0 * k)
 	_age += dt
+	_pan = minf(1.0, _pan + dt / 16.0)
+	_bg.scale = Vector2.ONE * (1.0 + 0.05 * _pan)
 	if _type:
 		var before := int(_shown)
 		_shown = minf(_n, _shown + dt * 58.0)

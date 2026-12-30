@@ -6,20 +6,22 @@ const DEFAULTS := {
 	"master": 80, "music": 55, "sfx": 90,
 	"fullscreen": false, "vsync": true, "fps": 165, "bright": 100, "shadow": true, "gore": 2, "hud": 100, "shake": 100,
 	"use_toggle": false, "mc": true, "replay": false, "cross_color": 0, "cross_size": 100,
+	"sens": 100, "fov": 80, "gfx": 2, "dyn": true, "autog": true, "bob": 100,
 }
+const GFX := ["Thấp", "Vừa", "Cao", "Rất cao"]
 const CROSS := [Color("fff4d0"), Color("7bff9b"), Color("5fe1ff"), Color("ff6bd6"), Color("ffe14a")]
 const ACTIONS := {
 	"up": "Đi lên", "down": "Đi xuống", "left": "Sang trái", "right": "Sang phải",
 	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "skill": "Kỹ năng", "use": "Cứu đồng đội", "heal": "Dùng Medkit",
 	"nade": "Ném lựu đạn", "shop": "Mở xưởng",
-	"gun1": "Súng thứ nhất", "gun2": "Súng thứ hai", "spike": "Đặt bẫy gai", "mine": "Đặt mìn", "bag": "Mở túi đồ",
+	"gun1": "Súng thứ nhất", "gun2": "Súng thứ hai", "spike": "Đặt bẫy gai", "mine": "Đặt mìn", "bag": "Mở túi đồ", "aim": "Ngắm", "torch": "Đèn pin",
 }
 const KEYS := {
 	"up": "k%d" % KEY_W, "down": "k%d" % KEY_S, "left": "k%d" % KEY_A, "right": "k%d" % KEY_D,
 	"shoot": "m%d" % MOUSE_BUTTON_LEFT, "reload": "k%d" % KEY_R, "dodge": "k%d" % KEY_SPACE,
 	"skill": "k%d" % KEY_Q, "use": "k%d" % KEY_E, "heal": "k%d" % KEY_F,
 	"nade": "k%d" % KEY_G, "shop": "k%d" % KEY_B,
-	"gun1": "k%d" % KEY_1, "gun2": "k%d" % KEY_2, "spike": "k%d" % KEY_3, "mine": "k%d" % KEY_4, "bag": "k%d" % KEY_TAB,
+	"gun1": "k%d" % KEY_1, "gun2": "k%d" % KEY_2, "spike": "k%d" % KEY_3, "mine": "k%d" % KEY_4, "bag": "k%d" % KEY_TAB, "aim": "m%d" % MOUSE_BUTTON_RIGHT, "torch": "k%d" % KEY_V,
 }
 ## Phím phụ, chỉ có tác dụng khi chưa bị gán cho việc khác.
 const SPARE := {"up": "k%d" % KEY_UP, "down": "k%d" % KEY_DOWN, "left": "k%d" % KEY_LEFT, "right": "k%d" % KEY_RIGHT, "dodge": "k%d" % KEY_SHIFT}

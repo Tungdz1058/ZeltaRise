@@ -4,9 +4,9 @@ extends Node
 const NAMES := ["reload", "reload_smg", "reload_sniper", "empty", "roll", "down_m", "down_f", "pickup", "revive", "round", "clear", "lose", "groan0", "groan1", "groan2", "groan3", "groan4", "groan5",
 	"boom", "barrier", "clang", "zap", "beep", "rage", "dash", "ready", "reflex", "fuse", "phoenix", "alarm", "repair", "sweep", "genlost", "saved",
 	"roar", "slam", "break", "rush", "tink", "buy", "vote", "upgrade", "throw", "lift", "power", "siren", "spit", "stamp", "blip", "wrong", "shotgun", "sniper", "spike", "swap", "breath",
-	"hiss", "burn", "bubble", "splash", "wave", "hum", "flame", "knock", "tick", "screech", "howler", "snarl", "gurgle", "chitter", "slime", "heart", "drip", "far0", "far1", "far2", "far3", "far4", "far5"]
+	"hiss", "burn", "bubble", "splash", "wave", "hum", "flame", "knock", "tick", "screech", "howler", "snarl", "gurgle", "chitter", "slime", "heart", "drip", "fuse_fat", "blast", "tread", "pump", "bolt", "far0", "far1", "far2", "far3", "far4", "far5"]
 ## Tiếng có nhiều bản thay phiên nhau để không nghe lặp.
-const MANY := {"shot": 3, "smg": 3, "hit": 3, "kill": 3, "cough": 2, "shell": 4, "brass": 2, "hurt_fort": 4, "hurt_kenza": 4, "hurt_bucker": 4, "hurt_renna": 4}
+const MANY := {"ak": 5, "sg": 3, "mp": 3, "sn": 3, "step": 6, "shot": 3, "smg": 3, "hit": 3, "kill": 3, "cough": 2, "shell": 4, "brass": 2, "hurt_fort": 4, "hurt_kenza": 4, "hurt_bucker": 4, "hurt_renna": 4}
 const WHO := ["fort", "kenza", "bucker", "renna"]   # theo thứ tự nhân vật trong Skills
 const LOADS := ["reload", "", "reload_smg", "reload_sniper", "reload_smg"]
 const SONGS := {"menu": -11.9, "calm": -12.6, "boss": -9.5, "factory_a": -13.2, "factory_b": -9.9, "factory_c": -14.1, "swamp_a": -13.9, "swamp_b": -9.6, "swamp_c": -14.0, "amb1": -18.6, "amb2": -18.1}
@@ -48,6 +48,7 @@ func _ready() -> void:
 		_pool.append(p)
 	_load.bus = &"SFX"
 	add_child(_load)
+	_room()
 	for n: String in SONGS:
 		var s: AudioStreamOggVorbis = load("res://assets/music/%s.ogg" % n)
 		s.loop = true
@@ -171,6 +172,81 @@ func _process(dt: float) -> void:
 			_far = randf_range(11.0, 24.0)
 			play((["far0", "far1", "far2", "far3", "far4", "far5"] if floor_no < 6 else ["far1", "far4", "drip", "splash", "bubble"]).pick_random(), Vector2.INF, -9.0 if _heat < 0.4 else -14.0, 0.14)
 
+## Bản 3D: tiếng phát ra từ đúng chỗ trong không gian, nên nghe được bên trái, bên phải, sau lưng.
+var stage: View3
+var _pool3: Array[AudioStreamPlayer3D] = []
+var _guns: Array[AudioStreamPlayer] = []
+var _i3 := 0
+var _ig := 0
+func _room() -> void:
+	for x: Array in [[&"World", 0.75, 0.16, 20.0], [&"Gun", 0.85, 0.10, 45.0]]:
+		AudioServer.add_bus()
+		var k := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(k, x[0])
+		AudioServer.set_bus_send(k, &"SFX")
+		var rv := AudioEffectReverb.new()
+		rv.room_size = x[1]
+		rv.damping = 0.55
+		rv.wet = x[2]
+		rv.dry = 1.0
+		rv.predelay_msec = x[3]
+		AudioServer.add_bus_effect(k, rv)
+	for i in 10:
+		var p := AudioStreamPlayer.new()
+		p.bus = &"Gun"
+		add_child(p)
+		_guns.append(p)
+
+## Độ vang theo từng nơi: nhà kho vang, hầm hẹp vang ngắn, ngoài trời gần như không vang.
+func hall(n: int) -> void:
+	var a: Array = [[0.3, 0.10], [0.80, 0.18], [0.78, 0.18], [0.70, 0.17], [0.50, 0.24], [0.85, 0.09], [0.6, 0.06], [0.7, 0.07], [0.5, 0.05], [0.45, 0.18], [0.9, 0.08], [0.3, 0.09]][clampi(n, 0, 11)]
+	for b: Array in [[&"World", 1.0], [&"Gun", 0.6]]:
+		var rv: AudioEffectReverb = AudioServer.get_bus_effect(AudioServer.get_bus_index(b[0]), 0)
+		rv.room_size = a[0]
+		rv.wet = a[1] * b[1]
+
+func at3(n: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
+	if stage == null:
+		return
+	if MANY.has(n):
+		_turn[n] = (_turn.get(n, 0) + randi_range(1, MANY[n] - 1)) % MANY[n]
+		n += str(_turn[n])
+	if _pool3.size() < 34:
+		var q := AudioStreamPlayer3D.new()
+		q.bus = &"World"
+		q.unit_size = 5.0
+		q.max_distance = 70.0
+		q.max_db = 6.0
+		q.attenuation_filter_cutoff_hz = 6500
+		add_child(q)
+		_pool3.append(q)
+	_i3 = (_i3 + 1) % _pool3.size()
+	for k in _pool3.size():
+		if not _pool3[(_i3 + k) % _pool3.size()].playing:
+			_i3 = (_i3 + k) % _pool3.size()
+			break
+	var p := _pool3[_i3]
+	p.stream = _bank[n]
+	p.global_position = pos
+	p.volume_db = db
+	p.pitch_scale = pitch * randf_range(0.96, 1.04)
+	p.play()
+
+## Tiếng súng trên tay mình: phát thẳng, không qua không gian.
+func gun(g: int) -> void:
+	var n: String = ["ak", "sg", "mp", "sn", "flame"][g]
+	if MANY.has(n):
+		_turn[n] = (_turn.get(n, 0) + randi_range(1, MANY[n] - 1)) % MANY[n]
+		n += str(_turn[n])
+	_ig = (_ig + 1) % _guns.size()
+	var p := _guns[_ig]
+	p.stream = _bank[n]
+	p.volume_db = [-5.0, 0.0, -7.0, 0.0, -8.0][g]
+	p.pitch_scale = randf_range(0.985, 1.015)
+	p.play()
+	if g in [Items.SHOTGUN, Items.SNIPER]:
+		_quiet = 1.0
+
 func play(n: String, at := Vector2.INF, db := 0.0, vary := 0.08) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(n, -999)) < 28:
@@ -184,6 +260,9 @@ func play(n: String, at := Vector2.INF, db := 0.0, vary := 0.08) -> void:
 	if n in ["boom", "slam", "roar", "sniper", "stamp"] and v > -14.0:
 		_quiet = 1.0
 	_last[n] = now
+	if stage and at != Vector2.INF and at.distance_to(ear) > 8.0:
+		at3({"shot": "ak", "shotgun": "sg", "smg": "mp", "sniper": "sn"}.get(n, n), stage.at3(at, 1.2), db + (4.0 if n in ["groan0", "groan1", "groan2", "groan3", "groan4", "groan5", "snarl", "screech", "howler"] else 0.0), randf_range(1.0 - vary, 1.0 + vary))
+		return
 	if MANY.has(n):   # không phát lại bản vừa phát
 		_turn[n] = (_turn.get(n, 0) + randi_range(1, MANY[n] - 1)) % MANY[n]
 		n += str(_turn[n])

@@ -162,19 +162,18 @@ func _txt(p: Vector2, t: String, size: int, c: Color, align := HORIZONTAL_ALIGNM
 	_c.draw_string(_font, p, t, align, w, size, c)
 
 func _bar(r: Rect2, k: float, c: Color) -> void:
-	_c.draw_rect(r.grow(UI.U * 2.0), Color("05050a"))
-	_c.draw_rect(r.grow(UI.U), UI.LINE.darkened(0.25))
-	_c.draw_rect(r, Color("0d0b12"))
+	_c.draw_rect(r.grow(1.0), Color(0, 0, 0, 0.55))
+	_c.draw_rect(r, Color(0.16, 0.17, 0.19, 0.55))
 	var w := r.size.x * clampf(k, 0, 1)
 	if w > 0.5:
-		_c.draw_rect(Rect2(r.position, Vector2(w, r.size.y)), c.darkened(0.12))
-		_c.draw_rect(Rect2(r.position, Vector2(w, minf(2.0, r.size.y * 0.3))), c.lightened(0.35))
-		_c.draw_rect(Rect2(r.position.x, r.end.y - r.size.y * 0.28, w, r.size.y * 0.28), c.darkened(0.42))
-	if r.size.y >= 10.0:   # chia vạch
-		for i in int(r.size.x / 13.0):
-			_c.draw_rect(Rect2(r.position.x + (i + 1) * 13.0, r.position.y, 1.3, r.size.y), Color(0.03, 0.02, 0.04, 0.75))
+		_c.draw_rect(Rect2(r.position, Vector2(w, r.size.y)), c)
+		_c.draw_rect(Rect2(r.position, Vector2(w, maxf(1.0, r.size.y * 0.22))), c.lightened(0.28))
+		_c.draw_rect(Rect2(r.position.x + w - 2.0, r.position.y, 2.0, r.size.y), c.lightened(0.6))
+	if r.size.y >= 14.0:   # chia bốn đoạn
+		for i in 3:
+			_c.draw_rect(Rect2(r.position.x + r.size.x * (i + 1) / 4.0, r.position.y, 2.0, r.size.y), Color(0, 0, 0, 0.55))
 
-func _frame(r: Rect2, c := UI.LINE, fill := Color(0.055, 0.062, 0.095, 0.9)) -> void:
+func _frame(r: Rect2, c := UI.LINE, fill := Color(0.05, 0.058, 0.07, 0.62)) -> void:
 	_c.draw_style_box(UI.box(fill, c, 2), r)
 
 ## Ô đồ dùng ở thanh dưới: hình, phím và số lượng.
@@ -252,8 +251,10 @@ func _draw_hud() -> void:
 			_c.draw_rect(r, UI.LINE, false, 1.0)
 		_cross(me)
 		for x: Array in game.nags:
-			var body: Vector2 = game.get_global_transform_with_canvas() * (game.pos + Vector2(0, -18)) / _c.scale
+			var body: Vector2 = Vector2(_c.size.x * 0.5, _c.size.y * 0.62) if game.v3 else game.get_global_transform_with_canvas() * (game.pos + Vector2(0, -18)) / _c.scale
 			var way: Vector2 = (x[0] - game.pos).normalized()
+			if game.v3:
+				way = way.rotated(-PI / 2 - game.v3.aim())
 			var tip: Vector2 = body + way * (74.0 + 5.0 * sin(Time.get_ticks_msec() / 60.0))
 			_c.draw_colored_polygon(PackedVector2Array([tip + way * 20, tip + way.orthogonal() * 11, tip - way.orthogonal() * 11]), Color("ffcf4a"))
 	# Trên giữa: round
@@ -380,12 +381,44 @@ func _arrow(t: Actor, s: Vector2) -> void:
 	var down := t.state == Sim.DOWNED
 	_pointer(t.position, s, UI.RED if down else Tuning.COLORS[t.chr], "%ds" % t.bleed if down else "")
 
+## Tâm ngắm giữa màn hình: khe hở đúng bằng độ tản thật của phát đạn tiếp theo.
+func _cross3() -> void:
+	var v := game.v3
+	if v.film or v.aiming() and v._aimk > 0.6 and game.guns[game.gi] != Items.FLAME or v.gun and not v.gun.visible and v.scope() < 0.5:
+		return
+	var to := _c.size * 0.5
+	if game.fear() == 2:
+		to += Vector2(randf_range(-3, 3), randf_range(-3, 3))
+	var k := _c.size.y * 0.5 / tan(deg_to_rad(v.cam.fov) * 0.5)
+	var gap := clampf(tan(game.spread() if game.guns[game.gi] != Items.SHOTGUN else Tuning.G_SPREAD[1] * 0.6) * k, 4.0, 120.0) + 3.0
+	var c: Color = Settings.CROSS[clampi(Settings.v.cross_color, 0, 4)]
+	c = [Color(c, 0.9), Color(1, 0.75, 0.4, 0.9), Color(1, 0.4, 0.3, 0.95)][game.fear()]
+	var l: float = 9.0 * Settings.v.cross_size / 100.0
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		_c.draw_line(to + d * (gap - 1.0), to + d * (gap + l + 1.0), Color(0, 0, 0, 0.55), 4.0)
+		_c.draw_line(to + d * gap, to + d * (gap + l), c, 2.0)
+	_c.draw_circle(to, 1.6, c)
+
 func _pointer(at: Vector2, s: Vector2, c: Color, note: String) -> void:
-	var p := game.get_global_transform_with_canvas() * at / _c.scale
+	var p := game.screen(at, 1.2) / _c.scale
 	if Rect2(Vector2.ZERO, s).grow(-20).has_point(p):
+		if game.v3:      # mục tiêu nằm trong tầm nhìn nhưng có thể khuất sau tường: đánh dấu kèm khoảng cách
+			var far := at.distance_to(game.pos) / 16.0
+			var k := clampf((far - 2.5) / 3.0, 0.0, 0.9)
+			if note in ["Boss", "Bắn!"] and game.v3.land.sees(game.v3.eye, game.v3.at3(at, 1.6)):
+				k = 0.0
+			if k > 0.0:
+				var m := PackedVector2Array([p + Vector2(0, -9), p + Vector2(9, 0), p + Vector2(0, 9), p + Vector2(-9, 0)])
+				_c.draw_colored_polygon(m, Color(0.03, 0.04, 0.05, k * 0.7))
+				m.append(m[0])
+				_c.draw_polyline(m, Color(c, k), 2.5)
+				var t := ("%s %d m" % [note, roundi(far)]).strip_edges()
+				_txt(p + Vector2(-60, 28), t, 15, Color(c, k), HORIZONTAL_ALIGNMENT_CENTER, 120)
 		return
 	var mid := s * 0.5
 	var d := p - mid
+	if d.length() < 1.0:
+		return
 	var k := minf((mid.x - 46) / maxf(absf(d.x), 1), (mid.y - (130 if d.y > 0.0 else 100)) / maxf(absf(d.y), 1))
 	var q := mid + d * k
 	var n := d.normalized()
@@ -465,6 +498,8 @@ func _arms(s: Vector2) -> void:
 func _cross(me: Actor) -> void:
 	if me.state != Sim.NORMAL or shop or menu_open or game.puzzle or me.marks & Skills.M_CARRY and not game.free_hands() or game.guns[game.gi] < 0:
 		return
+	if game.v3:
+		return _cross3()
 	var to := game.get_viewport().get_mouse_position() / _c.scale
 	var gun: Vector2 = game.get_global_transform_with_canvas() * (game.pos + Fx.UP) / _c.scale
 	if game.bot:

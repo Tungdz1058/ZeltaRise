@@ -67,8 +67,10 @@ func _process(_dt: float) -> void:
 
 func _shot(t: String) -> void:
 	RenderingServer.render_loop_enabled = true
-	for i in 6:
+	for i in int(num("fr", 6)):
+		var t0 := Time.get_ticks_msec()
 		await RenderingServer.frame_post_draw
+		say("khung %d ms, tam giac %dk" % [Time.get_ticks_msec() - t0, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
 	say("ve %d lenh, %d vat the, %.0f MB hinh, den %d" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, get_tree().root.find_children("*", "PointLight2D", true, false).size()])
 	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [a["shots"], t])
 	RenderingServer.render_loop_enabled = false

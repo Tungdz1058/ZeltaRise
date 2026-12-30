@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 
 ## Khung đang nằm đè lên nhân vật mình điều khiển, hoặc lên chỗ sát bên.
 func _covers() -> bool:
-	if game == null or not game.is_inside_tree() or game.mine() == null:
+	if game == null or game.v3 or not game.is_inside_tree() or game.mine() == null:
 		return false
 	var k := get_global_transform_with_canvas().affine_inverse() * game.get_global_transform_with_canvas()
 	var a := k * (game.mine().position + Vector2(-13, -40))

@@ -2,6 +2,7 @@ class_name Art
 extends RefCounted
 ## Hình vẽ của game. Mỗi pixel thế giới gồm 3x3 điểm ảnh, nên sprite.hframes, offset, region vẫn tính theo pixel thế giới như thường.
 const K := 3
+const FINE := {"guns": 12, "items": 8, "items6": 8, "items7": 8, "items8": 8, "items9": 8, "bag": 8, "skills": 8, "shop": 8}   # biểu tượng chụp từ mô hình 3D, nét hơn
 const DIR := "res://assets/img/hd/"
 static var _tex := {}
 static var _im := {}
@@ -20,7 +21,7 @@ static func tex(name: String, mip := false) -> ImageTexture:
 		if mip:
 			im.generate_mipmaps()
 		var t := ImageTexture.create_from_image(im)
-		t.set_size_override(im.get_size() / K)
+		t.set_size_override(im.get_size() / int(FINE.get(name, K)))
 		_tex[key] = t
 	return _tex[key]
 

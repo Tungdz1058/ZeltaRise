@@ -5,3 +5,9 @@ build/*
 .DS_Store
 Thumbs.db
 __pycache__/
+# Bản 3D: mô hình và bề mặt nặng, một phần không được đăng lại. Xem DOC_3D.md
+models/
+guns/
+props/
+mat/
+lite/
