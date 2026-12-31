@@ -209,9 +209,9 @@ func _settings() -> void:
 	ok(InputMap.event_is_action(e, "reload") and not InputMap.event_is_action(e, "use"), "Phím mới có tác dụng ngay")
 	e.physical_keycode = KEY_ESCAPE
 	ok(Settings.code_of(e) == "", "Không cho gán phím Esc")
-	Settings.rebind("skill", "k%d" % KEY_SHIFT)
-	e.physical_keycode = KEY_SHIFT
-	ok(InputMap.event_is_action(e, "skill") and not InputMap.event_is_action(e, "dodge"), "Shift hết là phím né phụ khi gán cho việc khác")
+	Settings.rebind("skill", "k%d" % KEY_C)
+	e.physical_keycode = KEY_C
+	ok(InputMap.event_is_action(e, "skill") and not InputMap.event_is_action(e, "sit"), "C hết là phím ngồi phụ khi gán cho việc khác")
 	Settings.put("music", 0)
 	ok(AudioServer.is_bus_mute(AudioServer.get_bus_index(&"Music")), "Nhạc 0% thì tắt hẳn")
 	Settings.keys = {}

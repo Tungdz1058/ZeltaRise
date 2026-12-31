@@ -205,7 +205,7 @@ func _voice(dt: float) -> void:
 	if _step <= 0.0 and speed > 0.4:
 		_step = 0.8 if kind in [0, 2] else 1.5
 		if v3.eye.distance_to(position) < 14.0:
-			v3.sound("tread", position, -13.0 if kind == 0 else -8.0, 0.62 if kind != 2 else 0.42)
+			v3.sound("tread", position, Sfx.foot(-18.0 if kind == 0 else -13.0), 0.62 if kind != 2 else 0.42)
 
 func _pose(dt: float) -> void:
 	_skip += dt

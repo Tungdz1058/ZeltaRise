@@ -1039,7 +1039,7 @@ func _open_panel(kind: int) -> void:
 			v.add_child(UI.label("Trận online vẫn tiếp tục khi menu mở.", 16, UI.RED))
 		var k := func(a: String) -> String: return Settings.key_name(a)
 		for l: String in ["%s %s %s %s: di chuyển      %s: bắn" % [k.call("up"), k.call("left"), k.call("down"), k.call("right"), k.call("shoot")],
-				"%s: né      %s: nạp đạn      %s: %s" % [k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
+				"%s: nhảy      %s: ngồi      %s: né      %s: nạp đạn      %s: %s" % [k.call("jump"), k.call("sit"), k.call("dodge"), k.call("reload"), k.call("skill"), Tuning.SKILLS[game.mine().chr].to_lower()],
 				"%s: cứu, sửa, dùng đồ      %s: hồi máu      %s: lựu đạn      %s: xưởng" % [_use_text(), k.call("heal"), k.call("nade"), k.call("shop")],
 				"%s, %s hoặc lăn chuột: đổi súng      %s: túi đồ      %s: bẫy gai      %s: mìn" % [k.call("gun1"), k.call("gun2"), k.call("bag"), k.call("spike"), k.call("mine")]]:
 			v.add_child(UI.label(l, 18, UI.DIM))

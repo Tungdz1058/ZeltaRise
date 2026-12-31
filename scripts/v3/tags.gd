@@ -23,7 +23,7 @@ func _draw() -> void:
 	for a: Actor in g.actors.values():
 		if a.me or not a.visible and a.state != Sim.OUT or Actor.plain:
 			continue
-		var w := v3.at3(a.position, 2.12 if a.state == Sim.NORMAL else 0.9)
+		var w := v3.at3(a.position, 2.12 + v3.lift(a) if a.state == Sim.NORMAL else 0.9)
 		if not v3.shown(w) or a.state == Sim.OUT and not a.keep:
 			continue
 		var p := v3.cam.unproject_position(w)

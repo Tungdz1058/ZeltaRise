@@ -511,17 +511,17 @@ func _state(b: PackedByteArray) -> void:
 	if s > 0 and in_game:
 		sim.player_state(s, b)
 
-func send_shot(p: Vector2, ang: float, g: int, rise := 0.0) -> void:
+func send_shot(p: Vector2, ang: float, g: int, rise := 0.0, high := Tuning.EYE) -> void:
 	if mode == HOST:
-		sim.shoot(0, p, ang, g, rise)
+		sim.shoot(0, p, ang, g, rise, high)
 	elif linked:
-		_shot.rpc_id(1, p, ang, g, rise)
+		_shot.rpc_id(1, p, ang, g, rise, high)
 
 @rpc("any_peer", "call_remote", "reliable", 4)
-func _shot(p: Vector2, ang: float, g: int, rise: float) -> void:
+func _shot(p: Vector2, ang: float, g: int, rise: float, high: float) -> void:
 	var s := slot_of(multiplayer.get_remote_sender_id())
-	if s > 0 and in_game and p.is_finite() and is_finite(ang) and is_finite(rise):
-		sim.shoot(s, p, ang, g, rise)
+	if s > 0 and in_game and p.is_finite() and is_finite(ang) and is_finite(rise) and is_finite(high):
+		sim.shoot(s, p, ang, g, rise, clampf(high, 0.6, 2.8))
 
 func send_skill(p: Vector2, ang: float) -> void:
 	if mode == HOST:

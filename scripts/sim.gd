@@ -10,6 +10,8 @@ const F_MOVE := 4
 const F_SHOOT := 8
 const F_RELOAD := 16
 const F_HEAL := 32    # đang giữ phím dùng Medkit cho mình
+const F_SIT := 128     # đang ngồi
+const F_AIR := 256     # đang nhảy, chân đã rời đất đủ cao
 const F_DUTY := 64     # đang làm nhiệm vụ, do host đặt
 const CELL := 16.0
 const D_MAT := 7       # đồ rơi 7, 8, 9: đống nguyên liệu
@@ -737,11 +739,11 @@ static func pack_state(p: Vector2, aim: float, flags: int, epoch: int, mags: Arr
 	b.encode_u16(0, int(clampf(p.x, 0, 4000) * 16))
 	b.encode_u16(2, int(clampf(p.y, 0, 4000) * 16))
 	b[4] = int(fposmod(aim, TAU) / TAU * 256.0) & 255
-	b[5] = flags
+	b[5] = flags & 255
 	b[6] = epoch
 	b[7] = mags[0]
 	b[8] = mags[1]
-	b[9] = gi | (gv & 63) << 1
+	b[9] = gi | (gv & 63) << 1 | (128 if flags & F_AIR else 0)
 	return b
 
 func player_state(s: int, b: PackedByteArray) -> void:
@@ -752,8 +754,8 @@ func player_state(s: int, b: PackedByteArray) -> void:
 	if not arena.is_solid(to.x, to.y) and not p.pin:
 		p.pos = to
 	p.aim = b[4] / 256.0 * TAU
-	p.flags = b[5]
-	if b[9] >> 1 == p.gv & 63:
+	p.flags = b[5] | (F_AIR if b[9] & 128 else 0)
+	if b[9] >> 1 & 63 == p.gv & 63:
 		for k in 2:
 			if p.guns[k] >= 0:
 				p.mags[k] = mini(b[7 + k], Items.mag(p.guns[k], p.fit))
@@ -761,7 +763,7 @@ func player_state(s: int, b: PackedByteArray) -> void:
 			p.gi = b[9] & 1
 
 ## g: loại súng, vì gói đổi súng có thể tới sau phát bắn.
-func shoot(s: int, from: Vector2, ang: float, g := -1, rise := NAN) -> void:
+func shoot(s: int, from: Vector2, ang: float, g := -1, rise := NAN, high := Tuning.EYE) -> void:
 	var p := get_p(s)
 	if p == null or p.state != NORMAL or p.pin or p.carry and not free_hands() or p.heat > Tuning.HEAT_MAX or from.distance_to(p.pos) > 60.0:
 		return
@@ -777,7 +779,7 @@ func shoot(s: int, from: Vector2, ang: float, g := -1, rise := NAN) -> void:
 		b.slot = s
 		b.gun = g
 		b.pos = from
-		b.h = Tuning.EYE - arena.sink(from) if not is_nan(rise) else 0.85
+		b.h = high - arena.sink(from) if not is_nan(rise) else 0.85
 		b.vel = Vector2.from_angle(a) * Tuning.G_SPEED[g]
 		b.life = Tuning.G_LIFE[g]
 		b.pierce = Tuning.G_PIERCE[g]
@@ -2077,9 +2079,9 @@ func _send() -> void:
 		b.encode_u16(o + 1, int(p.pos.x * 16))
 		b.encode_u16(o + 3, int(p.pos.y * 16))
 		b[o + 5] = int(fposmod(p.aim, TAU) / TAU * 256.0) & 255
-		b[o + 6] = p.flags | (F_DUTY if p.duty > 0.0 else 0)
+		b[o + 6] = p.flags & 255 | (F_DUTY if p.duty > 0.0 else 0)
 		b[o + 7] = p.hp
-		b[o + 8] = p.state | (4 if p.on else 0)
+		b[o + 8] = p.state | (4 if p.on else 0) | (8 if p.flags & F_AIR else 0)
 		b[o + 9] = p.medkits | p.guns[p.gi] << 4
 		b[o + 10] = ceili(maxf(0.0, p.bleed))
 		b[o + 11] = int(clampf(p.bind if p.gash > 0.0 and p.bind > 0.0 else p.prog, 0, 1) * 255)

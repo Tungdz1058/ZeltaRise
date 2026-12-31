@@ -62,6 +62,14 @@ const PARTS_COST := [[25, 8, 2], [15, 5, 0], [25, 8, 3]]   # PC, sắt vụn, li
 const GRIP_K := 0.7
 const STOCK_K := 0.7
 # --- Bản 3D: đạn có độ cao. 16 đơn vị là 1 mét ---
+const SIT_DROP := 0.60                             # ngồi thì mắt thấp đi bao nhiêu mét
+const SIT_SPEED := 0.5                             # ngồi thì đi chậm còn một nửa
+const SIT_AIM := 0.68                              # ngồi bắn chụm hơn
+const JUMP_V := 4.5                                # lực bật và trọng lực: cao khoảng 0,78 mét, bay khoảng 0,7 giây
+const JUMP_G := 13.0
+const JUMP_COST := 14.0                            # thể lực mỗi cú nhảy
+const JUMP_AIM := 1.8                              # đang bay thì đạn tản hơn
+const JUMP_SAFE := 0.18                            # chân cao hơn chừng này mét thì sóng sát đất lướt qua dưới chân
 const EYE := 1.62                                  # mắt người chơi cao bao nhiêu mét
 const HEAD_K := [2.0, 1.35, 1.8, 2.6, 1.0]          # trúng đầu thì sát thương nhân bấy nhiêu, theo loại súng
 const LEG_K := 0.75

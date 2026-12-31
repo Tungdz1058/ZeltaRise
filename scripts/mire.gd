@@ -583,8 +583,10 @@ func _waves(s: Sim, dt: float) -> void:
 			if not _able(p) or w[2].has(p.slot) or d < was - 5.0 or d > w[1] + 5.0:
 				continue
 			w[2][p.slot] = true
-			if p.flags & Sim.F_ROLL:
+			if p.flags & (Sim.F_ROLL | Sim.F_AIR):
 				gain(4.0)
+			if p.flags & Sim.F_AIR:      # nhảy qua được
+				continue
 			var lost := p.lost
 			s._hurt(p, 14)
 			if p.lost > lost:

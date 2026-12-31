@@ -1,6 +1,6 @@
-# ZeltaRise 3D 1.0
+# ZeltaRise 3D 1.0.1
 
-Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 3D 1.0**. Đây là bản 3D góc nhìn thứ nhất, tách riêng khỏi bản 2D: file lưu riêng, và hai bản không vào chung phòng được. Bản 2D vẫn còn nguyên, chơi song song được.
+Mở game, góc phải dưới màn hình chính phải ghi **Phiên bản 3D 1.0.1**. Đây là bản 3D góc nhìn thứ nhất, tách riêng khỏi bản 2D: file lưu riêng, và hai bản không vào chung phòng được. Bản 2D vẫn còn nguyên, chơi song song được.
 
 ## Cài đặt
 
@@ -80,7 +80,9 @@ Mỗi cảnh chỉ chiếu một lần cho mỗi tiến trình (một mình và 
 | WASD hoặc mũi tên | Di chuyển |
 | Chuột | Nhìn và ngắm. Giữ chuột trái để bắn, **giữ chuột phải để ngắm kỹ** |
 | V | Bật, tắt đèn pin |
-| Space hoặc Shift | Né. Không trúng đòn ở 2/3 đầu cú lăn, lăn liên tiếp tốn thêm thể lực |
+| Space | Nhảy, tốn ít thể lực. Nhảy đúng lúc thì sóng chạy sát đất của hai Boss lướt qua dưới chân. Đang bay thì đạn tản hơn. Không leo lên thùng hay container được |
+| Giữ Ctrl hoặc C | Ngồi: đi chậm còn một nửa, bắn chụm hơn, tiếng chân nhỏ hơn. Đổi sang bấm một lần ở **Cài đặt, Trợ giúp** |
+| Shift | Né. Không trúng đòn ở 2/3 đầu cú lăn, lăn liên tiếp tốn thêm thể lực |
 | R | Nạp đạn |
 | Q | Kỹ năng của nhân vật |
 | **Giữ F** | **Dùng Medkit để tự hồi 60 HP, mất 2 giây.** Vẫn đi chậm được, không bắn được. Trúng đòn thì khựng lại, chưa xong thì không mất Medkit |

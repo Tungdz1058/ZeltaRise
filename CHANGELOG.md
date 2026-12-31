@@ -1,5 +1,25 @@
 # Nhật ký thay đổi
 
+## 3D 1.0.1 (2026-12-31): Ngồi, nhảy và tiếng chân nhỏ lại
+
+### Thêm
+- **Nhảy (Space):** tốn 14 thể lực, cao khoảng 0,8 mét. Đang ở trên không thì không dính sóng chạy sát đất của The Furnace Warden và The Mireborn. Đạn bắn lúc bay tản hơn.
+- **Ngồi (giữ Ctrl hoặc C):** đi chậm còn một nửa, bắn chụm hơn khoảng một phần ba, đạn bay ra thấp hơn, tiếng chân nhỏ hơn. Chọn được kiểu bấm một lần.
+- Đồng đội nhìn thấy nhau ngồi và nhảy.
+- Thanh **Tiếng bước chân** trong Cài đặt, Âm thanh.
+- Bài kiểm tra `tests/stance.tscn`.
+
+### Sửa
+- Tiếng chân của mình nhỏ đi nhiều, tiếng chân zombie nhỏ đi một ít.
+- **Né chuyển từ Space sang Shift.** Ai đã tự đổi phím né thì giữ nguyên.
+
+### Xóa
+- Không có.
+
+### Cách sử dụng
+- Đang có bản 3D 1.0 thì chỉ cần tải lại phần 1, giải nén đè lên thư mục cũ. File `ZeltaRise3D_du_lieu.pck` giữ nguyên.
+- Cả nhóm phải cùng lên 3D 1.0.1 mới vào chung phòng được.
+
 ## 3D 1.0 (2026-12-31): Cả game chuyển sang 3D góc nhìn thứ nhất, từ tầng 1 tới The Mireborn
 
 Bản này đứng riêng ở nhánh `3d`. Bản 2D 1.4.1 ở nhánh `main` giữ nguyên.

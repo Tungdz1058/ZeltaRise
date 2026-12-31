@@ -6,25 +6,25 @@ const DEFAULTS := {
 	"master": 80, "music": 55, "sfx": 90,
 	"fullscreen": false, "vsync": true, "fps": 165, "bright": 100, "shadow": true, "gore": 2, "hud": 100, "shake": 100,
 	"use_toggle": false, "mc": true, "replay": false, "cross_color": 0, "cross_size": 100,
-	"sens": 100, "fov": 80, "gfx": 2, "dyn": true, "autog": true, "bob": 100,
+	"sens": 100, "fov": 80, "gfx": 2, "dyn": true, "autog": true, "bob": 100, "foot": 60, "sit_toggle": false,
 }
 const GFX := ["Thấp", "Vừa", "Cao", "Rất cao"]
 const CROSS := [Color("fff4d0"), Color("7bff9b"), Color("5fe1ff"), Color("ff6bd6"), Color("ffe14a")]
 const ACTIONS := {
 	"up": "Đi lên", "down": "Đi xuống", "left": "Sang trái", "right": "Sang phải",
-	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "skill": "Kỹ năng", "use": "Cứu đồng đội", "heal": "Dùng Medkit",
+	"shoot": "Bắn", "reload": "Nạp đạn", "dodge": "Né", "jump": "Nhảy", "sit": "Ngồi", "skill": "Kỹ năng", "use": "Cứu đồng đội", "heal": "Dùng Medkit",
 	"nade": "Ném lựu đạn", "shop": "Mở xưởng",
 	"gun1": "Súng thứ nhất", "gun2": "Súng thứ hai", "spike": "Đặt bẫy gai", "mine": "Đặt mìn", "bag": "Mở túi đồ", "aim": "Ngắm", "torch": "Đèn pin",
 }
 const KEYS := {
 	"up": "k%d" % KEY_W, "down": "k%d" % KEY_S, "left": "k%d" % KEY_A, "right": "k%d" % KEY_D,
-	"shoot": "m%d" % MOUSE_BUTTON_LEFT, "reload": "k%d" % KEY_R, "dodge": "k%d" % KEY_SPACE,
+	"shoot": "m%d" % MOUSE_BUTTON_LEFT, "reload": "k%d" % KEY_R, "dodge": "k%d" % KEY_SHIFT, "jump": "k%d" % KEY_SPACE, "sit": "k%d" % KEY_CTRL,
 	"skill": "k%d" % KEY_Q, "use": "k%d" % KEY_E, "heal": "k%d" % KEY_F,
 	"nade": "k%d" % KEY_G, "shop": "k%d" % KEY_B,
 	"gun1": "k%d" % KEY_1, "gun2": "k%d" % KEY_2, "spike": "k%d" % KEY_3, "mine": "k%d" % KEY_4, "bag": "k%d" % KEY_TAB, "aim": "m%d" % MOUSE_BUTTON_RIGHT, "torch": "k%d" % KEY_V,
 }
 ## Phím phụ, chỉ có tác dụng khi chưa bị gán cho việc khác.
-const SPARE := {"up": "k%d" % KEY_UP, "down": "k%d" % KEY_DOWN, "left": "k%d" % KEY_LEFT, "right": "k%d" % KEY_RIGHT, "dodge": "k%d" % KEY_SHIFT}
+const SPARE := {"up": "k%d" % KEY_UP, "down": "k%d" % KEY_DOWN, "left": "k%d" % KEY_LEFT, "right": "k%d" % KEY_RIGHT, "sit": "k%d" % KEY_C}
 const RESERVED := [KEY_ESCAPE, KEY_F3, KEY_F9, KEY_F11, KEY_ENTER]
 
 var v := DEFAULTS.duplicate()
@@ -51,6 +51,17 @@ func read() -> void:
 	for a: String in KEYS:
 		var x := str(c.get_value("keys", a, KEYS[a]))
 		keys[a] = x if to_event(x) else KEYS[a]
+	if not c.has_section_key("keys", "jump"):  # phím mới của bản 3D 1.0.1: Space thành nhảy, né về Shift, trừ khi người chơi đã tự đổi
+		if keys.dodge == "k%d" % KEY_SPACE:
+			keys.dodge = ""
+		for x: Array in [["jump", [KEY_SPACE, KEY_ALT, KEY_X, KEY_Z]], ["dodge", [KEY_SHIFT, KEY_ALT, KEY_X, KEY_Z]], ["sit", [KEY_CTRL, KEY_C, KEY_X, KEY_Z]]]:
+			if x[0] == "dodge" and keys.dodge != "":
+				continue
+			keys[x[0]] = ""
+			for k: int in x[1]:
+				if not "k%d" % k in keys.values():
+					keys[x[0]] = "k%d" % k
+					break
 	if not c.has_section_key("keys", "heal"):  # phím mới của bản 1.1.2: phím mặc định đã bị gán cho việc khác thì lấy phím còn trống
 		for k: int in [KEY_F, KEY_H, KEY_C, KEY_X, KEY_V, KEY_T]:
 			keys.heal = "k%d" % k

@@ -325,6 +325,8 @@ func _ripple(s: Sim, dt: float) -> void:
 			if w[2].has(p.slot) or d > w[1] + 5.0 or d < was - 5.0:
 				continue
 			w[2][p.slot] = true  # sóng chỉ lướt qua mỗi người một lần
+			if p.flags & Sim.F_AIR:      # nhảy qua được
+				continue
 			if Skills.wall(s, w[0], p.pos) == null:
 				s._hurt(p, Tuning.BOSS_WAVE_DMG)
 	waves = waves.filter(func(w: Array) -> bool: return w[1] < Tuning.BOSS_WAVE_MAX)

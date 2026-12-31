@@ -3,7 +3,7 @@ extends Control
 ## Bảng cài đặt, dùng chung cho menu chính và trong trận.
 signal closed
 const TABS := ["Âm thanh", "Điều khiển", "Hình ảnh", "Trợ giúp"]
-const GROUPS := [["master", "music", "sfx"], ["sens", "keys"], ["gfx", "autog", "dyn", "fullscreen", "vsync", "fps", "bright", "shadow", "fov", "gore", "hud", "shake", "bob"], ["use_toggle", "mc", "replay", "cross_color", "cross_size"]]
+const GROUPS := [["master", "music", "sfx", "foot"], ["sens", "keys"], ["gfx", "autog", "dyn", "fullscreen", "vsync", "fps", "bright", "shadow", "fov", "gore", "hud", "shake", "bob"], ["use_toggle", "sit_toggle", "mc", "replay", "cross_color", "cross_size"]]
 var _tab := 0
 var _wait := ""      # việc đang chờ bấm phím
 var _body: VBoxContainer
@@ -101,6 +101,7 @@ func _show(msg := " ") -> void:
 			_slider("Âm lượng tổng", "master", 0, 100, 5)
 			_slider("Nhạc nền", "music", 0, 100, 5)
 			_slider("Hiệu ứng", "sfx", 0, 100, 5, func() -> void: Sfx.play("shot"))
+			_slider("Tiếng bước chân", "foot", 0, 100, 5, func() -> void: Sfx.play("step", Vector2.INF, Sfx.foot(-14.0)))
 			_own_music()
 		1:
 			_slider("Độ nhạy chuột", "sens", 20, 300, 5)
@@ -122,7 +123,7 @@ func _show(msg := " ") -> void:
 					_show("Bấm phím hoặc nút chuột cho \"%s\". Esc để hủy." % Settings.ACTIONS[a]))
 				h.add_child(b)
 				g.add_child(h)
-			_note("Phím mũi tên và Shift vẫn dùng được để đi và né. Con lăn chuột đổi súng.")
+			_note("Phím mũi tên vẫn dùng được để đi, C để ngồi. Con lăn chuột đổi súng.")
 		2:
 			_choice("Đồ họa", "gfx", [["Thấp", 0], ["Vừa", 1], ["Cao", 2], ["Rất cao", 3]])
 			_choice("Tự hạ đồ họa khi giật", "autog", [["Tắt", false], ["Bật", true]])
@@ -139,11 +140,12 @@ func _show(msg := " ") -> void:
 			_slider("Nhún khi đi", "bob", 0, 100, 10)
 		3:
 			_choice("Cứu đồng đội", "use_toggle", [["Giữ phím", false], ["Bấm một lần", true]])
+			_choice("Ngồi", "sit_toggle", [["Giữ phím", false], ["Bấm một lần", true]])
 			_choice("Lời thoại trong trận", "mc", [["Hiện", true], ["Tắt", false]])
 			_choice("Cảnh truyện (host)", "replay", [["Chỉ lần đầu", false], ["Mỗi lần chơi", true]])
 			_choice("Màu tâm ngắm", "cross_color", [["Kem", 0], ["Lục", 1], ["Lam", 2], ["Hồng", 3], ["Vàng", 4]])
 			_choice("Cỡ tâm ngắm", "cross_size", [["Nhỏ", 70], ["Vừa", 100], ["Lớn", 150], ["Rất lớn", 200]])
-			_note("Bấm một lần: bấm để bắt đầu cứu, bấm lại hoặc di chuyển để dừng.")
+			_note("Cứu đồng đội, bấm một lần: bấm để bắt đầu, bấm lại hoặc di chuyển để dừng.")
 
 ## Nhạc riêng của người chơi và danh sách nguồn âm thanh.
 func _own_music() -> void:

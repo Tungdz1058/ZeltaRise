@@ -205,6 +205,11 @@ func hall(n: int) -> void:
 		rv.room_size = a[0]
 		rv.wet = a[1] * b[1]
 
+## Tiếng chân theo mức người chơi chọn trong Cài đặt (60 là vừa).
+func foot(db: float) -> float:
+	var k: float = Settings.v.foot / 60.0
+	return db + (linear_to_db(k * k) if k > 0.0 else -80.0)
+
 func at3(n: String, pos: Vector3, db := 0.0, pitch := 1.0) -> void:
 	if stage == null:
 		return

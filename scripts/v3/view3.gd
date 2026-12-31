@@ -39,6 +39,7 @@ var _bob := 0.0
 var _roll := 0.0
 var _punch := Vector2.ZERO
 var _foot := 0.0
+var _dip := 0.0              # máy quay nhún khi chạm đất
 var _aimk := 0.0
 var _held := -1
 var _dash := 0.0
@@ -426,6 +427,20 @@ func _look(d: Vector2) -> void:
 func aim() -> float:
 	return atan2(-cos(yaw), -sin(yaw))
 
+## Đồng đội đang ngồi hay nhảy thì tên và thanh máu theo xuống, theo lên.
+func lift(a: Actor) -> float:
+	var m: Man = crew.get(a.slot) if "slot" in a else null
+	return m.lift() if m else 0.0
+
+## Bật lên và chạm đất.
+func hopped() -> void:
+	Sfx.at3("step", at3(game.pos, 0.1), Sfx.foot(-17.0), 1.18)
+
+func landed() -> void:
+	var wet := reg and game.arena.ground(game.pos) != Arena.DRY
+	Sfx.at3("splash" if wet else "step", at3(game.pos, 0.1), Sfx.foot(-20.0 if wet else -14.0), 1.2 if wet else 0.80)
+	_foot = 1.2
+
 func rise() -> float:
 	return tan(clampf(pitch, -1.4, 1.4))
 
@@ -498,10 +513,10 @@ func _camera(me: Actor, dt: float) -> void:
 			third = true
 	var pace := game.vel.length() / 16.0 if not third else 0.0
 	_foot -= pace * dt
-	if _foot <= 0.0 and pace > 0.8 and me.state == Sim.NORMAL and game.roll_t <= 0.0:
+	if _foot <= 0.0 and pace > 0.8 and me.state == Sim.NORMAL and game.roll_t <= 0.0 and not game.jumping:
 		_foot = 1.55
 		var wet := reg and game.arena.ground(pos) != Arena.DRY
-		Sfx.at3("splash" if wet else "step", at3(pos, 0.1), -17.0 if wet else -7.0, randf_range(1.3, 1.6) if wet else randf_range(0.9, 1.08))
+		Sfx.at3("splash" if wet else "step", at3(pos, 0.1), Sfx.foot((-25.0 if wet else -20.0) - 9.0 * game.sit_k), randf_range(1.3, 1.6) if wet else randf_range(0.9, 1.08))
 	_bob += dt * pace * 1.95
 	_dash = lerpf(_dash, 1.0 if game.roll_t > 0.0 else 0.0, minf(1.0, dt * 14.0))
 	var down := me.state == Sim.DOWNED
@@ -510,7 +525,10 @@ func _camera(me: Actor, dt: float) -> void:
 	var mv := Input.get_vector("left", "right", "up", "down") if _live and not game.bot else Vector2.ZERO
 	_roll = lerpf(_roll, -mv.x * 0.014, minf(1.0, dt * 7.0))
 	var amp: float = clampf(pace / 4.0, 0.0, 1.2) * Settings.v.bob / 100.0
-	var h := EYE - _low - absf(sin(_bob)) * 0.034 * amp - _dash * 0.62 - smoothstep(0.0, 1.0, _fall) * 1.12
+	if game.jumping:
+		amp = 0.0
+	_dip = lerpf(_dip, sin(clampf(game.land_t / 0.22, 0.0, 1.0) * PI) * 0.11, minf(1.0, dt * 22.0))
+	var h := (game.high() if not down and not third else EYE) - _dip - _low - absf(sin(_bob)) * 0.034 * amp - _dash * 0.62 - smoothstep(0.0, 1.0, _fall) * 1.12
 	var s: float = shake * 0.0085 * Settings.v.shake / 100.0
 	var rot := Vector3(pitch + _punch.y + randf_range(-1, 1) * s, yaw + _punch.x + randf_range(-1, 1) * s, _roll + cos(_bob) * 0.004 * amp + _fall * 0.32 + _dash * 0.10 * signf(mv.x + 0.001))
 	if pinned():
@@ -839,7 +857,7 @@ func _blaze(o: Array, p: Vector2, r: float, k: float) -> void:
 # ---------- Bắn ----------
 func shot(slot: int, p: Vector2, ang: float, g: int, up: float) -> void:
 	var mine := slot == Net.my_slot
-	var o := at3(p, EYE)
+	var o := at3(p, game.high() if mine else EYE)
 	var tip := o
 	if mine and not film:
 		gun.fire()

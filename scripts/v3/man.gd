@@ -23,6 +23,10 @@ var _kick := 0.0
 var _g := -1
 var _state := -1
 var _dash := 0.0
+var _sit := 0.0
+var _air := 0.0              # cao bao nhiêu mét
+var _air_v := 0.0
+var _flew := false
 var _t := randf() * 9.0
 var hide_gun := false
 var talk := false             # cảnh cắt: đứng yên
@@ -161,6 +165,50 @@ func _gun_model(g: int) -> Node3D:
 		guns[g] = o
 	return guns[g]
 
+func lift() -> float:
+	return _air - _sit * 0.45
+
+## Máy của người đó chỉ báo "đang bay"; đường bay thì vẽ lại ở đây cho mượt.
+func _hop(dt: float) -> void:
+	var up := a.flags & Sim.F_AIR != 0
+	if a.me:
+		_air = v3.game.air
+	else:
+		if up and not _flew and _air <= 0.0:
+			_air = Tuning.JUMP_SAFE
+			_air_v = sqrt(maxf(0.0, Tuning.JUMP_V * Tuning.JUMP_V - 2.0 * Tuning.JUMP_G * Tuning.JUMP_SAFE))
+		elif _air > 0.0:
+			_air_v -= Tuning.JUMP_G * dt
+			_air = maxf(0.0, _air + _air_v * dt)
+	_flew = up
+	_sit = move_toward(_sit, 1.0 if a.flags & Sim.F_SIT and a.state == Sim.NORMAL else 0.0, dt * 6.0)
+
+## Hạ hông mà bàn chân vẫn đứng yên một chỗ: gập hai đầu gối ra trước. tuck: co chân lên khi đang nhảy.
+func _legs(drop: float, tuck: float) -> void:
+	for s: String in ["Left", "Right"]:
+		var ia: int = bone[s + "UpLeg"]
+		var ib: int = bone[s + "Leg"]
+		var ih: int = bone[s + "Foot"]
+		var ga := sk.get_bone_global_pose(ia)
+		var gb := sk.get_bone_global_pose(ib)
+		var gh := sk.get_bone_global_pose(ih)
+		var l1 := ga.origin.distance_to(gb.origin)
+		var l2 := gb.origin.distance_to(gh.origin)
+		var side := 1.0 if s == "Left" else -1.0
+		var t := gh.origin + Vector3(side * 0.05 * minf(1.0, drop * 2.0), drop + tuck * (1.0 if s == "Left" else 0.6), (0.14 if s == "Left" else -0.16) * minf(1.0, drop * 2.0))
+		var v := t - ga.origin
+		var ln := clampf(v.length(), absf(l1 - l2) + 0.03, l1 + l2 - 0.004)
+		var u := v.normalized()
+		var pole := Vector3(side * 0.22, 0.15, 1.0)
+		pole = (pole - u * pole.dot(u)).normalized()
+		var x := (l1 * l1 - l2 * l2 + ln * ln) / (2.0 * ln)
+		var e := ga.origin + u * x + pole * sqrt(maxf(0.0, l1 * l1 - x * x))
+		_glob(ia, Basis(Quaternion((gb.origin - ga.origin).normalized(), (e - ga.origin).normalized())) * ga.basis.orthonormalized())
+		gb = sk.get_bone_global_pose(ib)
+		var now := sk.get_bone_global_pose(ih)
+		_glob(ib, Basis(Quaternion((now.origin - gb.origin).normalized(), (ga.origin + u * ln - gb.origin).normalized())) * gb.basis.orthonormalized())
+		_glob(ih, gh.basis)
+
 func tick(dt: float) -> void:
 	_t += dt
 	var p := a.position
@@ -177,7 +225,8 @@ func tick(dt: float) -> void:
 	lamp.visible = visible and a.state == Sim.NORMAL and a.on
 	if not visible:
 		return
-	position = v3.at3(p, 0.0)
+	_hop(dt)
+	position = v3.at3(p, _air)
 	var speed := _vel.length()
 	var stay := talk or speed < 0.35
 	var look := PI * 0.5 - (v3.film3.look if v3.film and v3.film3.look != INF else a.aim)
@@ -194,7 +243,8 @@ func tick(dt: float) -> void:
 	_yaw += wrapf(look + turn - _yaw, -PI, PI) * minf(1.0, dt * 11.0)
 	rotation = Vector3(0, _yaw, 0)
 	rig.rotation.x = _dash * 0.55
-	rig.position.y = -_dash * 0.25
+	var drop := 0.45 * smoothstep(0.0, 1.0, _sit) if a.state == Sim.NORMAL else 0.0
+	rig.position.y = -_dash * 0.25 - drop
 	var w := ""
 	var sp := 1.0
 	var prone := a.state != Sim.NORMAL or a.marks & Skills.M_PIN != 0
@@ -204,7 +254,7 @@ func tick(dt: float) -> void:
 		w = "z/crawl"
 		sp = clampf(speed / 0.46, 0.12, 2.2)
 	elif stay:
-		w = "m_crouch" if a.flags & (Sim.F_USE | Sim.F_HEAL) else _clip("idle")
+		w = "m_crouch" if a.flags & (Sim.F_USE | Sim.F_HEAL) and _sit < 0.1 else _clip("idle")
 	elif speed < 2.6:
 		w = _clip("walk")
 		sp = speed / 1.4
@@ -231,13 +281,16 @@ func tick(dt: float) -> void:
 		load_.visible = carry and not prone
 	if prone:
 		return
+	if drop > 0.01 or _air > 0.02:
+		_legs(drop, 0.24 * smoothstep(0.0, 0.5, _air))
+		_lean("Spine", 0.30 * _sit)
 	var twist := wrapf(look - _yaw, -PI, PI)
 	for n: String in ["Spine", "Spine1", "Spine2"]:
 		_spin(n, twist / 3.0)
 	var face := Basis(Vector3.UP, twist)
 	if carry:
 		hold.visible = false
-		load_.transform = Transform3D(face, face * Vector3(0, 1.0, 0.38))
+		load_.transform = Transform3D(face, face * Vector3(0, 1.0 + rig.position.y, 0.38))
 		_arm("Right", face * Vector3(-0.16, 1.08, 0.36), face)
 		_arm("Left", face * Vector3(0.16, 1.08, 0.36), face)
 		return
@@ -261,12 +314,19 @@ func tick(dt: float) -> void:
 	_arm("Right", hold.transform * (g[0] + Vector3(0.01, 0.0, 0.05)), face)
 	_arm("Left", hold.transform * (g[1] + Vector3(-0.02, -0.03, 0.05)), face)
 	lamp.transform = Transform3D(face * Basis(Vector3.UP, PI), at + face * Vector3(0, 0.05, 0.35))
+	var dy := Vector3(0, rig.position.y, 0)      # tay tính theo người đứng thẳng, xong mới hạ cả súng xuống cùng thân
+	hold.position += dy
+	lamp.position += dy
 	flash.position = hold.transform * TIPS[_g]
 
 func _spin(n: String, k: float) -> void:
 	var b: int = bone[n]
 	var g := sk.get_bone_global_pose(b)
 	_glob(b, Basis(Vector3.UP, k) * g.basis.orthonormalized())
+
+func _lean(n: String, k: float) -> void:
+	var b: int = bone[n]
+	_glob(b, Basis(Vector3.RIGHT, k) * sk.get_bone_global_pose(b).basis.orthonormalized())
 
 func _glob(b: int, bs: Basis) -> void:
 	var par := sk.get_bone_parent(b)

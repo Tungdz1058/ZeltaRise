@@ -89,6 +89,12 @@ var reserve: int:
 	get: return spare(guns[gi])
 var epoch := 0
 var roll_t := 0.0
+var air := 0.0             # chân cách đất bao nhiêu mét
+var air_v := 0.0
+var jumping := false
+var land_t := 0.0          # vừa chạm đất, để máy quay nhún
+var sit_k := 0.0           # 0 đứng, 1 ngồi
+var _sit_on := false
 var roll_dir := Vector2.ZERO
 var reload_t := 0.0
 var _loading := false      # đang nghe tiếng thay băng đạn
@@ -483,6 +489,10 @@ func _process(dt: float) -> void:
 			f |= Sim.F_SHOOT
 		if reload_t > 0.0:
 			f |= Sim.F_RELOAD
+		if sit_k > 0.5:
+			f |= Sim.F_SIT
+		if air > Tuning.JUMP_SAFE:
+			f |= Sim.F_AIR
 		mine().flags = f | (Sim.F_DUTY if _on_duty() else 0) | (Sim.F_ROLL if roll_t > 0.0 else 0)
 		Net.send_state(Sim.pack_state(pos, aim, f, epoch, mags, gi, gv))
 	_story_t = maxf(0.0, _story_t - dt)
@@ -512,11 +522,13 @@ func read_input() -> Dictionary:
 	if bot:
 		var o := bot.think()
 		o.heal = bot.wants_heal(o)
+		o.sit = Dev.has("ngoi")          # để chụp hình lúc thử nghiệm
+		o.jump = Dev.has("nhay") and Engine.get_process_frames() % 40 == 0
 		return o
 	var gun := Mire.PIVOT if mire and mire.mounted() else pos + Fx.UP
 	var go := Input.get_vector("left", "right", "up", "down")
 	return {"move": v3.move(go) if v3 else go, "aim": v3.aim() if v3 else (get_global_mouse_position() - gun).angle(),
-		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"),
+		"shoot": Input.is_action_pressed("shoot"), "dodge": Input.is_action_just_pressed("dodge"), "jump": Input.is_action_just_pressed("jump"), "sit": _sit_key(),
 		"reload": Input.is_action_just_pressed("reload"), "use": _use_key(), "heal": _heal_key(), "tap": Input.is_action_just_pressed("use"), "skill": Input.is_action_just_pressed("skill"), "nade": Input.is_action_just_pressed("nade"), "gun": _gun_key(), "trap": _trap_key()}
 
 ## Muốn cầm khẩu nào: 0, 1, hoặc -1 là không đổi. Đang chơi mini game thì phím số dành cho nó.
@@ -543,6 +555,47 @@ func _use_key() -> bool:
 	if not self_heal and (use_target() in ["", "shop", "crane", "wait", "part", "putdown", "button", "pressing", "read", "crate", "locker", "stand", "ride", "riding", "shaft", "putshaft", "relic", "mountpipe", "gauge", "gunfix", "wind", "locked"] or use_target() != "catch" and Input.get_vector("left", "right", "up", "down") != Vector2.ZERO):
 		_use_on = false
 	return _use_on
+
+## Ngồi: giữ phím, hoặc bấm một lần nếu người chơi chọn vậy.
+func _sit_key() -> bool:
+	if not Settings.v.sit_toggle:
+		return Input.is_action_pressed("sit")
+	if Input.is_action_just_pressed("sit"):
+		_sit_on = not _sit_on
+	elif Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("dodge"):
+		_sit_on = false
+	return _sit_on
+
+## Mắt đang cao bao nhiêu mét so với mặt đất dưới chân.
+func high() -> float:
+	return Tuning.EYE - Tuning.SIT_DROP * smoothstep(0.0, 1.0, sit_k) + air
+
+## Bay và rơi. Luật va chạm vẫn là mặt phẳng, nên nhảy chỉ để tránh đòn sát đất chứ không leo được.
+func _hop(i: Dictionary, dt: float) -> void:
+	var ok_: bool = mine().state == Sim.NORMAL and not mine().marks & Skills.M_PIN and hooked < 0 and not (mire and mire.mounted())
+	land_t = maxf(0.0, land_t - dt)
+	sit_k = move_toward(sit_k, 1.0 if ok_ and i.get("sit", false) and roll_t <= 0.0 and not jumping else 0.0, dt * 6.5)
+	if jumping:
+		air_v -= Tuning.JUMP_G * dt
+		air += air_v * dt
+		if air <= 0.0:
+			air = 0.0
+			jumping = false
+			land_t = 0.22
+			if v3:
+				v3.landed()
+	elif i.get("jump", false) and ok_ and not i.use and roll_t <= 0.0 and phase <= Sim.REST:
+		if web_t > 0.0 or burden() == 3 or stamina < Tuning.JUMP_COST or mine().marks & Skills.M_CARRY and online() > 1:
+			if _empty_t <= 0.0:
+				_empty_t = 1.2
+				hud.toast("Dính tơ, không nhảy được" if web_t > 0.0 else "Quá tải, không nhảy được. Mở túi (%s) để vứt bớt" % Settings.key_name("bag") if burden() == 3 else "Hết thể lực" if stamina < Tuning.JUMP_COST else "Ôm đồ nặng không nhảy được")
+				Sfx.play("empty")
+			return
+		stamina -= Tuning.JUMP_COST
+		jumping = true
+		air_v = Tuning.JUMP_V * (0.8 if swamp and arena.ground(pos) != Arena.DRY else 1.0)
+		if v3:
+			v3.hopped()
 
 ## Dùng Medkit cho mình. Theo cùng cài đặt giữ phím hay bấm một lần với phím cứu.
 var _heal_on := false
@@ -577,6 +630,7 @@ func _control(dt: float) -> void:
 		i.skill = false
 		i.trap = -1
 	_tap_lock -= dt
+	_hop({} if puzzle else i, dt)
 	_play(i, dt)
 	cool -= dt
 	web_t = maxf(0.0, web_t - dt)
@@ -658,6 +712,7 @@ func _control(dt: float) -> void:
 		sp *= Tuning.WEB_SLOW if web_t > 0.0 else 1.0
 		sp *= 0.3 if cast_t > 0.0 else 1.0
 		sp *= Tuning.HEAL_MOVE if healing else 1.0
+		sp *= lerpf(1.0, Tuning.SIT_SPEED, sit_k)
 		sp *= Tuning.LOAD_SPEED[load]
 		sp *= (Tuning.G_MOVE[guns[gi]] if i.shoot and mag > 0 and reload_t <= 0.0 else 1.0)
 		vel = vel.lerp(i.move * (0.0 if busy else sp), minf(1.0, dt * 16.0))
@@ -685,7 +740,7 @@ func _control(dt: float) -> void:
 			if cast_t <= 0.0:
 				_gun(i, dt)
 	a.cast = 1.0 - cast_t / _place_time() if cast_t > 0.0 else 0.0
-	var ground := arena.push(pos) if roll_t <= 0.0 else Vector2.ZERO
+	var ground := arena.push(pos) if roll_t <= 0.0 and air <= 0.05 else Vector2.ZERO
 	if hooked >= 0:  # bị xích kéo về phía nó, đi ngược lại chỉ chậm được chút ít
 		if elites.has(hooked) and a.state == Sim.NORMAL:
 			vel *= 0.35
@@ -852,7 +907,7 @@ func _gun(i: Dictionary, dt: float) -> void:
 		kick = minf(0.07, kick + Tuning.G_KICK[g])
 		shake = minf(3.0, shake + Tuning.G_SHAKE[g])
 		_show_shot(Net.my_slot, pos, ang, g, up)
-		Net.send_shot(pos, ang, g, up)
+		Net.send_shot(pos, ang, g, up, high())
 
 ## Bản 3D: nòng súng chúc hay ngẩng, tính bằng độ cao đổi được trên mỗi mét ngang.
 func rise() -> float:
@@ -904,6 +959,7 @@ func spread() -> float:
 	var moving := vel.length() > 20.0
 	if g == Items.SNIPER:
 		var s: float = Tuning.G_SPREAD[g] + (Tuning.AIM_SNIPER_MOVE if moving else 0.0)
+		s *= _stance()
 		return s * _scare(fit) if moving else s
 	var k: float = 0.03 if g == Items.SHOTGUN else Tuning.G_SPREAD[g]
 	k += kick * (Tuning.GRIP_K if fit & Items.P_GRIP else 1.0)
@@ -911,7 +967,10 @@ func spread() -> float:
 	if g < Items.SNIPER and g != Items.SHOTGUN:
 		var u := clampf((_range_to() - Tuning.AIM_NEAR) / (Tuning.G_REACH[g] - Tuning.AIM_NEAR), 0.0, 1.0)
 		k *= 1.0 + (Tuning.AIM_FAR - 1.0) * u * (Tuning.STOCK_K if fit & Items.P_STOCK else 1.0)
-	return k * _scare(fit)
+	return k * _scare(fit) * _stance()
+
+func _stance() -> float:
+	return Tuning.JUMP_AIM if air > 0.05 else lerpf(1.0, Tuning.SIT_AIM, sit_k)
 
 func _scare(fit: int) -> float:
 	var f := fear()
@@ -1271,7 +1330,7 @@ func _on_snapshot(b: PackedByteArray) -> void:
 			a.gash = b[o + 17] & 128 != 0
 			if not a.me:
 				a.aim = b[o + 5] / 256.0 * TAU
-				a.flags = b[o + 6]
+				a.flags = b[o + 6] | (Sim.F_AIR if b[o + 8] & 8 else 0)
 				_push(a.trail, t, Vector2(b.decode_u16(o + 1), b.decode_u16(o + 3)) / 16.0)
 	elif b[0] == 4 and mire:
 		mire.read(b.slice(6))
